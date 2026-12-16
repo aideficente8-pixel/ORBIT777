@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT 777 · Bento Panoramica Progetto (Opzione 1)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --bg-deep: #07090e;
+      --bg-card: rgba(18, 24, 38, 0.88);
+      --bg-card-hover: rgba(26, 35, 54, 0.95);
+      --border-card: rgba(255, 255, 255, 0.09);
+      --border-glow: rgba(56, 189, 248, 0.4);
+      --lime-neon: #d4ff33;
+      --cyan-neon: #38bdf8;
+      --green-neon: #34d399;
+      --purple-neon: #c084fc;
+      --amber-neon: #fbbf24;
+      --red-neon: #f87171;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --radius-card: 14px;
+      --gap-tight: 8px; /* Ultra-compatto come richiesto */
+    }
+
+    body {
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 16px 24px 40px;
+      overflow-x: hidden;
+    }
+
+    /* Top Hub Bar */
+    .hub-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: rgba(15, 21, 34, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      position: sticky;
+      top: 12px;
+      z-index: 100;
+    }
+
+    .hub-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--lime-neon);
+    }
+
+    .hub-tag {
+      background: rgba(212, 255, 51, 0.15);
+      color: var(--lime-neon);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      border: 1px solid rgba(212, 255, 51, 0.3);
+    }
+
+    .hub-tabs {
+      display: flex;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .hub-tab-link {
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hub-tab-link:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .hub-tab-link.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .hub-back-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 7px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .hub-back-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* macOS Window Shell */
+    .bento-window-shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      background: rgba(11, 16, 26, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.8), 0 0 40px rgba(56, 189, 248, 0.1);
+      overflow: hidden;
+    }
+
+    .window-header {
+      background: rgba(15, 22, 36, 0.9);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .window-dots {
+      display: flex;
+      gap: 7px;
+    }
+
+    .window-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .window-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: 0.3px;
+    }
+
+    .window-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      font-weight: 600;
+    }
+
+    /* Bento Grid: ultra-dense 8px gap */
+    .bento-grid-dense {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: var(--gap-tight);
+    }
+
+    .b-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .b-card:hover {
+      border-color: var(--border-glow);
+    }
+
+    .b-eyebrow {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .b-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Col spans */
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-7 { grid-column: span 7; }
+    .col-8 { grid-column: span 8; }
+    .col-9 { grid-column: span 9; }
+    .col-12 { grid-column: span 12; }
+
+    /* Card 1: Hero Focus Switcher */
+    .hero-switcher-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 3px;
+      border-radius: 8px;
+      margin: 8px 0 10px 0;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .hero-tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .hero-tab-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .hero-preview-box {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .hero-thumb {
+      width: 100px;
+      height: 64px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    /* Stat Big Number Cards */
+    .stat-number-big {
+      font-size: 32px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      line-height: 1;
+      margin: 6px 0 4px;
+      background: linear-gradient(180deg, #ffffff 40%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stat-tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    /* Radar / Concentric Rings Background Effect */
+    .radar-circles {
+      position: absolute;
+      top: -30px;
+      right: -30px;
+      width: 120px;
+      height: 120px;
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    /* Neon Bar Chart (Activity by day) */
+    .neon-bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+      height: 70px;
+      margin-top: 10px;
+      padding-bottom: 4px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .bar-stem {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      position: relative;
+      transition: all 0.2s ease;
+    }
+
+    .bar-stem.highlight {
+      background: linear-gradient(180deg, var(--cyan-neon) 0%, rgba(56, 189, 248, 0.4) 100%);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+    }
+
+    .bar-label {
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Neon Wave Chart (Progress line) */
+    .neon-wave-box {
+      margin-top: 8px;
+      position: relative;
+    }
+
+    .neon-wave-svg {
+      width: 100%;
+      height: 70px;
+      overflow: visible;
+    }
+
+    /* Compact Task List */
+    .task-compact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      margin-bottom: 5px;
+      font-size: 11px;
+    }
+
+    .task-compact-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .task-check-dot {
+      color: var(--green-neon);
+      margin-right: 6px;
+    }
+
+    /* Section Progress Bars */
+    .sec-prog-item {
+      margin-bottom: 7px;
+    }
+    .sec-prog-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .sec-header-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .sec-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .sec-fill-lime {
+      height: 100%;
+      background: linear-gradient(90deg, #a3e635 0%, var(--lime-neon) 100%);
+      box-shadow: 0 0 8px rgba(212, 255, 51, 0.5);
+    }
+
+    /* Action Chip Bar */
+    .action-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .bento-chip-btn {
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 7px;
+      color: #e2e8f0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .bento-chip-btn:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--cyan-neon);
+      color: #fff;
+    }
+
+    .bento-chip-btn.accent {
+      background: rgba(212, 255, 51, 0.15);
+      border-color: rgba(212, 255, 51, 0.4);
+      color: var(--lime-neon);
+    }
+
+    .bento-chip-btn.accent:hover {
+      background: rgba(212, 255, 51, 0.25);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Hub Selector -->
+  <nav class="hub-nav-bar">
+    <div class="hub-title">
+      <span>🪐 ORBIT 777 · Bento Lab</span>
+      <span class="hub-tag">OPZIONE 1: PANORAMICA</span>
+    </div>
+
+    <div class="hub-tabs">
+      <a href="orbit-bento-panoramica.html" class="hub-tab-link active">
+        📌 Opzione 1: Panoramica Progetto
+      </a>
+      <a href="orbit-bento-overview.html" class="hub-tab-link">
+        🌐 Opzione 2: Overview Globale
+      </a>
+      <a href="raycast-bento-wrapped-hd.html" class="hub-tab-link">
+        ✨ Riferimento Bentogrids HD
+      </a>
+    </div>
+
+    <a href="http://localhost:5777/?section=projects" class="hub-back-btn">
+      ← Torna a ORBIT (:5777)
+    </a>
+  </nav>
+
+  <!-- macOS Bento Window Container -->
+  <div class="bento-window-shell">
+    
+    <!-- Window Bar -->
+    <div class="window-header">
+      <div class="window-dots">
+        <span class="window-dot dot-red"></span>
+        <span class="window-dot dot-yellow"></span>
+        <span class="window-dot dot-green"></span>
+      </div>
+      <div class="window-title">
+        <span>ORBIT 777 — Nuovo Spatial & Execution OS</span>
+        <span class="window-pill">● In corso / Attivo 100%</span>
+      </div>
+      <div style="font-size: 11px; color: #64748b; font-family: var(--font-mono);">
+        BENTO GRID COMPATTA (GAP 8PX)
+      </div>
+    </div>
+
+    <!-- The Dense Bento Grid -->
+    <div class="bento-grid-dense">
+
+      <!-- ROW 1: Hero Card (Col 8) + Metric Concentric Rings (Col 4) -->
+      <div class="b-card col-8">
+        <div class="b-eyebrow">
+          <span>HERO DEL PROGETTO · CONTENUTI RAPIDI</span>
+          <span style="color: var(--cyan-neon);">2.1 Panoramica</span>
+        </div>
+        <div class="b-title" style="font-size: 15px;">
+          ORBIT 777 — Spatial Architecture & Execution Framework
+        </div>
+
+        <!-- Switcher Buttons -->
+        <div class="hero-switcher-tabs">
+          <button class="hero-tab-btn active">📝 Note Progetto</button>
+          <button class="hero-tab-btn">🖼️ Immagine & Mockup</button>
+          <button class="hero-tab-btn">ℹ️ Obiettivo & Focus</button>
+        </div>
+
+        <div class="hero-preview-box">
+          <img
+            src="http://localhost:5777/personal-design/orbit-mockup-full.png"
+            alt="Orbit Mockup"
+            class="hero-thumb"
+            onerror="this.style.display='none'"
+          />
+          <div style="flex: 1; font-size: 11px; line-height: 1.5; color: #cbd5e1;">
+            <strong style="color: var(--lime-neon);">Architettura e coordinamento completati al 100%:</strong>
+            Tutti i 4 rami operativi (Sidebar, Architettura, Automazioni, Test) sono allineati. Card compatte con gap snello a 8px e supporto multi-vista.
+          </div>
+        </div>
+      </div>
+
+      <!-- Card KPI: Task Eseguite con Concentric Radar -->
+      <div class="b-card col-4">
+        <!-- SVG Radar Concentrico stile Bentogrids -->
+        <svg class="radar-circles" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="18" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="2,3" />
+          <circle cx="50" cy="50" r="32" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.6" />
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.3" />
+        </svg>
+
+        <div class="b-eyebrow">
+          <span>TASK COMPLETATE</span>
+          <span class="stat-tag-pill">✓ 100% DONE</span>
+        </div>
+        <div class="stat-number-big" style="color: var(--green-neon);">24 / 24</div>
+        <div class="stat-sub">
+          <span>Tutte le task foglia completate con successo</span>
+        </div>
+        <div style="margin-top: 10px; font-size: 10px; color: var(--text-muted); font-family: var(--font-mono);">
+          0 Task da iniziare · 0 In corso
+        </div>
+      </div>
+
+      <!-- ROW 2: Micro-Grafico Barre Neon (Col 4) + Micro-Grafico Onda Neon (Col 4) + KPI Risorse (Col 4) -->
+      
+      <!-- Micro-Grafico a Barre Neon (Task completate per giorno) -->
+      <div class="b-card col-4">
+        <div class="b-eyebrow">
+          <span>ATTIVITÀ PER GIORNO</span>
+          <span style="font-size: 10px; color: var(--cyan-neon);">Ultimi 7 gg</span>
+        </div>
+        <div style="font-size: 12px; font-weight: 700; color: #fff;">
+          Picco: <span style="color: var(--cyan-neon);">Giovedì (8 task chiuse)</span>
+        </div>
+
+        <div class="neon-bar-chart">
+          <div class="bar-col">
+            <div class="bar-stem" style="height: 35%;"></div>
+            <span class="bar-label">L</span>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stem" style="height: 50%;"></div>
+            <span class="bar-label">M</span>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stem" style="height: 40%;"></div>
+            <span class="bar-label">M</span>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stem highlight" style="height: 90%;"></div>
+            <span class="bar-label" style="color: var(--cyan-neon); font-weight: 700;">G</span>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stem" style="height: 65%;"></div>
+            <span class="bar-label">V</span>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stem" style="height: 30%;"></div>
+            <span class="bar-label">S</span>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stem" style="height: 20%;"></div>
+            <span class="bar-label">D</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Micro-Grafico ad Onda Fluida con Pallino Luminoso -->
+      <div class="b-card col-4">
+        <div class="b-eyebrow">
+          <span>FLUSSO DI LAVORO & VELOCITÀ</span>
+          <span class="stat-tag-pill" style="background: rgba(56, 189, 248, 0.15); color: var(--cyan-neon); border-color: rgba(56, 189, 248, 0.3);">
+            ⚡ ALTA
+          </span>
+        </div>
+        <div style="font-size: 12px; font-weight: 700; color: #fff;">
+          Rendimento: <span style="color: var(--green-neon);">99.2% Focus</span>
+        </div>
+
+        <div class="neon-wave-box">
+          <svg class="neon-wave-svg" viewBox="0 0 240 70">
+            <defs>
+              <linearGradient id="waveGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0" />
+              </linearGradient>
+            </defs>
+            <!-- Area Fill -->
+            <path
+              d="M 0 50 Q 30 45, 60 55 T 120 30 T 180 15 T 240 38 L 240 70 L 0 70 Z"
+              fill="url(#waveGradient)"
+            />
+            <!-- Glowing Line -->
+            <path
+              d="M 0 50 Q 30 45, 60 55 T 120 30 T 180 15 T 240 38"
+              fill="none"
+              stroke="#38bdf8"
+              stroke-width="2.5"
+            />
+            <!-- Glowing Peak Dot (Green Neon) -->
+            <circle cx="180" cy="15" r="4.5" fill="#34d399" />
+            <circle cx="180" cy="15" r="9" fill="none" stroke="#34d399" stroke-width="1.5" opacity="0.6">
+              <animate attributeName="r" values="6;11;6" dur="2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
+            </circle>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Card KPI: Risorse Collegate & Pics -->
+      <div class="b-card col-4">
+        <div class="b-eyebrow">
+          <span>ECOSISTEMA & RISORSE</span>
+          <a href="#" style="color: var(--lime-neon); text-decoration: none; font-size: 10px;">Gestisci →</a>
+        </div>
+        <div class="stat-number-big" style="color: var(--lime-neon);">513</div>
+        <div class="stat-sub">
+          <span>Risorse e reference collegate nel catalogo</span>
+        </div>
+        <div style="display: flex; gap: 6px; margin-top: 10px;">
+          <span style="background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 6px; font-size: 10px;">
+            🖼️ 3 Pics & Web
+          </span>
+          <span style="background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 6px; font-size: 10px;">
+            🗺️ 8 Blocchi Mappa
+          </span>
+        </div>
+      </div>
+
+      <!-- ROW 3: Avanzamento Rami & Sezioni (Col 6) + Task List Rapida (Col 6) -->
+      
+      <div class="b-card col-6">
+        <div class="b-eyebrow">
+          <span>PROGRESSO PER SEZIONI & AREE</span>
+          <span style="color: var(--lime-neon);">4 / 4 Rilasciati</span>
+        </div>
+
+        <div style="margin-top: 8px;">
+          <div class="sec-prog-item">
+            <div class="sec-header-row">
+              <span>📁 SIDEBAR & RAIL DI SINISTRA</span>
+              <span style="color: var(--lime-neon); font-family: var(--font-mono);">3/3 100%</span>
+            </div>
+            <div class="sec-track"><div class="sec-fill-lime" style="width: 100%;"></div></div>
+          </div>
+
+          <div class="sec-prog-item">
+            <div class="sec-header-row">
+              <span>📁 ARCHITETTURA & RISORSE</span>
+              <span style="color: var(--lime-neon); font-family: var(--font-mono);">5/5 100%</span>
+            </div>
+            <div class="sec-track"><div class="sec-fill-lime" style="width: 100%;"></div></div>
+          </div>
+
+          <div class="sec-prog-item">
+            <div class="sec-header-row">
+              <span>📁 AUTOMAZIONI & WORKFLOW</span>
+              <span style="color: var(--lime-neon); font-family: var(--font-mono);">3/3 100%</span>
+            </div>
+            <div class="sec-track"><div class="sec-fill-lime" style="width: 100%;"></div></div>
+          </div>
+
+          <div class="sec-prog-item">
+            <div class="sec-header-row">
+              <span>📁 TEST & VERIFICHE FINALI</span>
+              <span style="color: var(--lime-neon); font-family: var(--font-mono);">4/4 100%</span>
+            </div>
+            <div class="sec-track"><div class="sec-fill-lime" style="width: 100%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="b-card col-6">
+        <div class="b-eyebrow">
+          <span>ULTIME TASK COMPLETATE (TASK DONE)</span>
+          <a href="#" style="color: var(--cyan-neon); text-decoration: none; font-size: 10px;">Tutte le task →</a>
+        </div>
+
+        <div style="margin-top: 6px;">
+          <div class="task-compact-row">
+            <div><span class="task-check-dot">✓</span> <strong>Disposizioni e colori cartelle</strong></div>
+            <span style="color: var(--green-neon); font-family: var(--font-mono);">100%</span>
+          </div>
+          <div class="task-compact-row">
+            <div><span class="task-check-dot">✓</span> <strong>Verificare leggibilità e contrasto</strong></div>
+            <span style="color: var(--green-neon); font-family: var(--font-mono);">100%</span>
+          </div>
+          <div class="task-compact-row">
+            <div><span class="task-check-dot">✓</span> <strong>Collegamenti con altri widget</strong></div>
+            <span style="color: var(--green-neon); font-family: var(--font-mono);">100%</span>
+          </div>
+          <div class="task-compact-row">
+            <div><span class="task-check-dot">✓</span> <strong>Tightening layout compatto 8px</strong></div>
+            <span style="color: var(--green-neon); font-family: var(--font-mono);">100%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 4: AI Handoff & Quick Actions Chip Bar (Col 12) -->
+      <div class="b-card col-12" style="background: rgba(14, 20, 32, 0.95); border-color: rgba(56, 189, 248, 0.25);">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+          
+          <!-- Left: AI Handoff Status -->
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+              🤖
+            </div>
+            <div>
+              <div style="font-size: 12px; font-weight: 700; color: #fff;">
+                ChatGPT Plus · Bridge Connesso ad ORBIT 777
+              </div>
+              <div style="font-size: 10px; color: var(--text-muted);">
+                Sincronizzato · 1 nota in bozza pronta per il Form Progetto
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Action Chip Buttons -->
+          <div class="action-chips-wrap">
+            <button class="bento-chip-btn accent">+ Nuova Task</button>
+            <button class="bento-chip-btn">📋 Copia per Nuova AI</button>
+            <button class="bento-chip-btn">📝 Apri Note (1)</button>
+            <button class="bento-chip-btn">🌿 Studio Rami</button>
+            <button class="bento-chip-btn">📊 Esporta Snapshot</button>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</body>
+</html>

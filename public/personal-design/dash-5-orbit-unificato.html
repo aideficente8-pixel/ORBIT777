@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <title>Dashboard 5 · ORBIT 777 Unificato (La Sintesi con i Tuoi Dati)</title>
+  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --cyan-neon: #38bdf8;
+      --green-neon: #34d399;
+      --lime-neon: #d4ff33;
+      --purple-neon: #c084fc;
+      --red-neon: #f87171;
+      --amber-neon: #fbbf24;
+      --blue-bg: #070d18;
+      --crimson-bg: #14080a;
+      --wrapped-bg: #090e17;
+      --yeti-bg: #071216;
+      --orbit-bg: #07090e;
+    }
+
+    body {
+      background: #05070c;
+      color: #f8fafc;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 12px 18px 40px;
+    }
+
+    /* Top Sticky Nav */
+    .top-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(13, 18, 30, 0.95);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      position: sticky;
+      top: 10px;
+      z-index: 1000;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      text-decoration: none;
+      letter-spacing: 0.5px;
+    }
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .nav-switcher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .nav-link {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-link:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .nav-link.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .nav-link.orbit-glow {
+      color: var(--lime-neon);
+    }
+    .nav-link.orbit-glow.active {
+      background: rgba(212, 255, 51, 0.16);
+      color: var(--lime-neon);
+      border: 1px solid rgba(212, 255, 51, 0.45);
+      box-shadow: 0 0 12px rgba(212, 255, 51, 0.25);
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-btn {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 5px 11px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+    .nav-btn.btn-orbit {
+      background: rgba(212, 255, 51, 0.15);
+      border-color: rgba(212, 255, 51, 0.35);
+      color: var(--lime-neon);
+    }
+
+    /* Container Shell */
+    .bento-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    /* macOS Window Shell */
+    .mac-window {
+      background: rgba(14, 20, 32, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+    }
+    .mac-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: rgba(18, 25, 40, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .mac-dots {
+      display: flex;
+      gap: 7px;
+    }
+    .mac-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .window-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .window-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+  </style>
+
+  <style>
+    body {
+      background: #07090e;
+    }
+    .orbit-window {
+      background: rgba(12, 17, 27, 0.96);
+      border: 1px solid rgba(212, 255, 51, 0.25);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 35px rgba(212, 255, 51, 0.08);
+    }
+    .orbit-header {
+      background: rgba(16, 23, 36, 0.95);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Bento Grid ULTRA-COMPATTO (gap 8px) */
+    .orbit-grid {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 8px; /* TIGHT 8PX GAP */
+    }
+    .o-card {
+      background: rgba(18, 26, 40, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px 14px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.15s ease;
+    }
+    .o-card:hover {
+      border-color: rgba(212, 255, 51, 0.35);
+    }
+    .o-eyebrow {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #94a3b8;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .o-num-big {
+      font-size: 30px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      line-height: 1;
+      margin: 4px 0;
+      color: #fff;
+    }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-7 { grid-column: span 7; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+
+    /* Switcher Pills */
+    .switcher-pill-box {
+      display: inline-flex;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 2px;
+      border-radius: 7px;
+      margin: 6px 0 8px 0;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .sw-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .sw-btn.active {
+      background: rgba(212, 255, 51, 0.15);
+      color: var(--lime-neon);
+      border: 1px solid rgba(212, 255, 51, 0.3);
+    }
+
+    /* Radar Concentrico */
+    .radar-svg {
+      position: absolute;
+      top: -24px;
+      right: -24px;
+      width: 120px;
+      height: 120px;
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    /* Action Chip Buttons */
+    .chip-btn {
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 7px;
+      color: #e2e8f0;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .chip-btn:hover {
+      background: rgba(212, 255, 51, 0.15);
+      border-color: var(--lime-neon);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  
+  <header class="top-nav-bar">
+    <div class="nav-brand">
+      <a href="index.html" class="brand-title">🪐 ORBIT 777 · BENTO LAB</a>
+      <span class="brand-badge">Opzione 5 di 5</span>
+    </div>
+    <nav class="nav-switcher">
+      <a href="dash-1-productivity.html" class="nav-link">1. Productivity (Blu)</a><a href="dash-2-crimson.html" class="nav-link">2. Crimson Recap (Rosso)</a><a href="dash-3-wrapped.html" class="nav-link">3. Wrapped Astronaut (Finestra)</a><a href="dash-4-yeti.html" class="nav-link">4. Night Shift Yeti (Teal)</a><a href="dash-5-orbit-unificato.html" class="nav-link active orbit-glow">⚡ 5. ORBIT UNIFICATO</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="index.html" class="nav-btn">📑 Indice Tutti</a>
+      <a href="http://localhost:5777/?section=projects" class="nav-btn btn-orbit">← ORBIT (:5777)</a>
+    </div>
+  </header>
+
+
+  <div class="bento-shell">
+    <div class="orbit-window">
+      <div class="orbit-header">
+        <div class="mac-dots">
+          <span class="mac-dot dot-red"></span>
+          <span class="mac-dot dot-yellow"></span>
+          <span class="mac-dot dot-green"></span>
+        </div>
+        <div class="window-title" style="color: var(--lime-neon);">
+          <span>🪐 ORBIT 777 · BENTO COCKPIT UNIFICATO (LA SINTESI COMPLETA)</span>
+          <span class="window-tag" style="background: rgba(212, 255, 51, 0.15); color: var(--lime-neon); border-color: rgba(212, 255, 51, 0.3);">
+            ● Layout Ultra-Compatto (Gap 8px)
+          </span>
+        </div>
+        <div style="font-size: 11px; color: #94a3b8; font-family: var(--font-mono);">
+          STATO: 100% IN CORSO / ATTIVO
+        </div>
+      </div>
+
+      <div class="orbit-grid">
+        
+        <!-- ROW 1: Hero Card (Col 8) + KPI Concentric Radar (Col 4) -->
+        <div class="o-card col-8">
+          <div class="o-eyebrow">
+            <span>PROGETTO ATTIVO · HERO FOCUS</span>
+            <span style="color: var(--lime-neon);">ORBIT 777</span>
+          </div>
+          <div style="font-size: 15px; font-weight: 800; color: #fff;">
+            ORBIT 777 — Nuovo Spatial Architecture & Execution OS
+          </div>
+
+          <div class="switcher-pill-box">
+            <button class="sw-btn active">📝 Note Progetto</button>
+            <button class="sw-btn">🖼️ Immagine & Mockup</button>
+            <button class="sw-btn">ℹ️ Obiettivo & Focus</button>
+          </div>
+
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 9px; padding: 9px 12px; display: flex; align-items: center; gap: 12px;">
+            <div style="width: 80px; height: 50px; border-radius: 6px; background: #000; border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;">
+              🪐
+            </div>
+            <div style="font-size: 11.5px; line-height: 1.45; color: #cbd5e1;">
+              <strong style="color: var(--lime-neon);">Architettura completata al 100%:</strong>
+              Tutte le 24 task foglia sono state chiuse, il Form Progetto è sincronizzato e i 4 rami operativi sono allineati.
+            </div>
+          </div>
+        </div>
+
+        <!-- Task Done Radar KPI (Col 4) -->
+        <div class="o-card col-4">
+          <svg class="radar-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="16" fill="none" stroke="#d4ff33" stroke-width="1.2" stroke-dasharray="2,3" />
+            <circle cx="50" cy="50" r="30" fill="none" stroke="#d4ff33" stroke-width="1.2" opacity="0.6" />
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#d4ff33" stroke-width="1.2" opacity="0.3" />
+          </svg>
+          <div class="o-eyebrow">
+            <span>TASK COMPLETATE</span>
+            <span style="color: var(--green-neon); font-size: 10px;">✓ 100% DONE</span>
+          </div>
+          <div class="o-num-big" style="color: var(--green-neon);">24 / 24</div>
+          <div style="font-size: 11px; color: #94a3b8;">Tutte le task sono state completate</div>
+          <div style="margin-top: 8px; font-size: 10px; color: #64748b; font-family: var(--font-mono);">
+            0 Task da iniziare · 0 In corso
+          </div>
+        </div>
+
+        <!-- ROW 2: Micro-Bar Neon (Col 4) + Micro-Wave Neon (Col 4) + Risorse (Col 4) -->
+        <div class="o-card col-4">
+          <div class="o-eyebrow">
+            <span>ATTIVITÀ TASK / GG</span>
+            <span style="color: var(--cyan-neon);">Picco: Giovedì</span>
+          </div>
+          <div style="display: flex; align-items: flex-end; gap: 8px; height: 75px; margin-top: 6px;">
+            <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;">
+              <div style="width:100%; height:30%; background:rgba(255,255,255,0.08); border-radius:4px;"></div>
+              <span style="font-size:9px; color:#64748b; font-family:var(--font-mono);">L</span>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;">
+              <div style="width:100%; height:50%; background:rgba(255,255,255,0.08); border-radius:4px;"></div>
+              <span style="font-size:9px; color:#64748b; font-family:var(--font-mono);">M</span>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;">
+              <div style="width:100%; height:40%; background:rgba(255,255,255,0.08); border-radius:4px;"></div>
+              <span style="font-size:9px; color:#64748b; font-family:var(--font-mono);">M</span>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;">
+              <div style="width:100%; height:88%; background:linear-gradient(180deg, #38bdf8 0%, rgba(56,189,248,0.3) 100%); border-radius:4px; box-shadow:0 0 16px rgba(56,189,248,0.8);"></div>
+              <span style="font-size:9px; color:var(--cyan-neon); font-weight:700; font-family:var(--font-mono);">G</span>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;">
+              <div style="width:100%; height:60%; background:rgba(255,255,255,0.08); border-radius:4px;"></div>
+              <span style="font-size:9px; color:#64748b; font-family:var(--font-mono);">V</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="o-card col-4">
+          <div class="o-eyebrow">
+            <span>VELOCITÀ & FLUSSO</span>
+            <span style="color: var(--green-neon);">⚡ 99.2% Focus</span>
+          </div>
+          <svg viewBox="0 0 200 65" style="width: 100%; height: 75px; overflow: visible;">
+            <defs>
+              <linearGradient id="oWave" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#34d399" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#34d399" stop-opacity="0.0" />
+              </linearGradient>
+            </defs>
+            <path d="M 0 45 Q 30 40, 60 48 T 120 25 T 160 12 T 200 32 L 200 65 L 0 65 Z" fill="url(#oWave)" />
+            <path d="M 0 45 Q 30 40, 60 48 T 120 25 T 160 12 T 200 32" fill="none" stroke="#34d399" stroke-width="2.5" />
+            <circle cx="160" cy="12" r="4.5" fill="#34d399" />
+            <circle cx="160" cy="12" r="9" fill="none" stroke="#34d399" stroke-width="1.5" opacity="0.6">
+              <animate attributeName="r" values="6;11;6" dur="2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
+            </circle>
+          </svg>
+        </div>
+
+        <div class="o-card col-4">
+          <div class="o-eyebrow">
+            <span>ECOSISTEMA & RISORSE</span>
+            <span style="color: var(--lime-neon);">Catalogo</span>
+          </div>
+          <div class="o-num-big" style="color: var(--lime-neon);">513</div>
+          <div style="font-size: 11px; color: #94a3b8;">Risorse e reference collegate</div>
+          <div style="display: flex; gap: 6px; margin-top: 8px;">
+            <span style="background: rgba(255,255,255,0.06); padding: 2px 7px; border-radius: 5px; font-size: 10px;">
+              🖼️ 3 Pics & Web
+            </span>
+            <span style="background: rgba(255,255,255,0.06); padding: 2px 7px; border-radius: 5px; font-size: 10px;">
+              🗺️ 8 Blocchi Mappa
+            </span>
+          </div>
+        </div>
+
+        <!-- ROW 3: Progresso Rami (Col 6) + Task Done List (Col 6) -->
+        <div class="o-card col-6">
+          <div class="o-eyebrow">
+            <span>PROGRESSO PER SEZIONI & RAMI</span>
+            <span style="color: var(--lime-neon);">4 / 4 Rilasciati</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;">
+                <span>📁 SIDEBAR & RAIL DI SINISTRA</span>
+                <strong style="color: var(--lime-neon);">100%</strong>
+              </div>
+              <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden;">
+                <div style="height:100%; width:100%; background:var(--lime-neon); box-shadow:0 0 6px var(--lime-neon);"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;">
+                <span>📁 ARCHITETTURA & RISORSE</span>
+                <strong style="color: var(--lime-neon);">100%</strong>
+              </div>
+              <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden;">
+                <div style="height:100%; width:100%; background:var(--lime-neon); box-shadow:0 0 6px var(--lime-neon);"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;">
+                <span>📁 AUTOMAZIONI & WORKFLOW</span>
+                <strong style="color: var(--lime-neon);">100%</strong>
+              </div>
+              <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden;">
+                <div style="height:100%; width:100%; background:var(--lime-neon); box-shadow:0 0 6px var(--lime-neon);"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;">
+                <span>📁 TEST & VERIFICHE FINALI</span>
+                <strong style="color: var(--lime-neon);">100%</strong>
+              </div>
+              <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden;">
+                <div style="height:100%; width:100%; background:var(--lime-neon); box-shadow:0 0 6px var(--lime-neon);"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="o-card col-6">
+          <div class="o-eyebrow">
+            <span>ULTIME TASK CHIUSE (TASK DONE)</span>
+            <span style="color: var(--cyan-neon);">24 completate</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 5px 8px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
+              <span><span style="color: var(--green-neon);">✓</span> Disposizioni & colori cartelle</span>
+              <strong style="color: var(--green-neon); font-family: var(--font-mono);">100%</strong>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 5px 8px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
+              <span><span style="color: var(--green-neon);">✓</span> Verificare leggibilità & contrasto</span>
+              <strong style="color: var(--green-neon); font-family: var(--font-mono);">100%</strong>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 5px 8px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
+              <span><span style="color: var(--green-neon);">✓</span> Collegamenti con altri widget</span>
+              <strong style="color: var(--green-neon); font-family: var(--font-mono);">100%</strong>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 5px 8px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
+              <span><span style="color: var(--green-neon);">✓</span> Layout Bento ultra-compatto 8px</span>
+              <strong style="color: var(--green-neon); font-family: var(--font-mono);">100%</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- ROW 4: Action Chips Bar & AI Handoff (Col 12) -->
+        <div class="o-card col-12" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: rgba(14,22,34,0.95);">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+              🤖
+            </div>
+            <div>
+              <div style="font-size: 11.5px; font-weight: 700; color: #fff;">
+                ChatGPT Plus · Bridge Connesso ad ORBIT 777
+              </div>
+              <div style="font-size: 10px; color: #94a3b8;">
+                Sincronizzato · 1 nota in bozza pronta
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <a href="#" class="chip-btn" style="background: rgba(212,255,51,0.15); border-color: rgba(212,255,51,0.4); color: var(--lime-neon);">
+              + Nuova Task
+            </a>
+            <a href="#" class="chip-btn">📋 Copia per Nuova AI</a>
+            <a href="#" class="chip-btn">📝 Apri Note (1)</a>
+            <a href="#" class="chip-btn">🌿 Studio Rami</a>
+            <a href="#" class="chip-btn">📊 Esporta Snapshot</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <title>Dashboard 3 · Wrapped Astronaut Bento (Immagine 2 Sopra)</title>
+  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --cyan-neon: #38bdf8;
+      --green-neon: #34d399;
+      --lime-neon: #d4ff33;
+      --purple-neon: #c084fc;
+      --red-neon: #f87171;
+      --amber-neon: #fbbf24;
+      --blue-bg: #070d18;
+      --crimson-bg: #14080a;
+      --wrapped-bg: #090e17;
+      --yeti-bg: #071216;
+      --orbit-bg: #07090e;
+    }
+
+    body {
+      background: #05070c;
+      color: #f8fafc;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 12px 18px 40px;
+    }
+
+    /* Top Sticky Nav */
+    .top-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(13, 18, 30, 0.95);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      position: sticky;
+      top: 10px;
+      z-index: 1000;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      text-decoration: none;
+      letter-spacing: 0.5px;
+    }
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .nav-switcher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .nav-link {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-link:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .nav-link.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .nav-link.orbit-glow {
+      color: var(--lime-neon);
+    }
+    .nav-link.orbit-glow.active {
+      background: rgba(212, 255, 51, 0.16);
+      color: var(--lime-neon);
+      border: 1px solid rgba(212, 255, 51, 0.45);
+      box-shadow: 0 0 12px rgba(212, 255, 51, 0.25);
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-btn {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 5px 11px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+    .nav-btn.btn-orbit {
+      background: rgba(212, 255, 51, 0.15);
+      border-color: rgba(212, 255, 51, 0.35);
+      color: var(--lime-neon);
+    }
+
+    /* Container Shell */
+    .bento-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    /* macOS Window Shell */
+    .mac-window {
+      background: rgba(14, 20, 32, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+    }
+    .mac-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: rgba(18, 25, 40, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .mac-dots {
+      display: flex;
+      gap: 7px;
+    }
+    .mac-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .window-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .window-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+  </style>
+
+  <style>
+    .wrapped-grid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .w-card {
+      background: rgba(18, 25, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.15s ease;
+    }
+    .w-card:hover {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .w-num-big {
+      font-size: 32px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #fff;
+      line-height: 1;
+      margin: 4px 0;
+    }
+    .w-label {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* Radar Rings */
+    .radar-svg {
+      position: absolute;
+      top: -20px;
+      right: -20px;
+      width: 110px;
+      height: 110px;
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    /* Astronaut Tall Card */
+    .astronaut-tall {
+      grid-column: 4;
+      grid-row: 1 / span 3;
+      background: linear-gradient(180deg, #111827 0%, #0c121e 100%);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 16px;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .astro-wave {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 140px;
+      background: linear-gradient(180deg, transparent 0%, rgba(212, 255, 51, 0.08) 50%, rgba(56, 189, 248, 0.15) 100%);
+      pointer-events: none;
+    }
+    .astro-char {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 72px;
+      filter: drop-shadow(0 0 20px rgba(56, 189, 248, 0.5));
+      animation: floatAstro 3s ease-in-out infinite;
+    }
+    @keyframes floatAstro {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+  </style>
+</head>
+<body>
+  
+  <header class="top-nav-bar">
+    <div class="nav-brand">
+      <a href="index.html" class="brand-title">🪐 ORBIT 777 · BENTO LAB</a>
+      <span class="brand-badge">Opzione 3 di 5</span>
+    </div>
+    <nav class="nav-switcher">
+      <a href="dash-1-productivity.html" class="nav-link">1. Productivity (Blu)</a><a href="dash-2-crimson.html" class="nav-link">2. Crimson Recap (Rosso)</a><a href="dash-3-wrapped.html" class="nav-link active">3. Wrapped Astronaut (Finestra)</a><a href="dash-4-yeti.html" class="nav-link">4. Night Shift Yeti (Teal)</a><a href="dash-5-orbit-unificato.html" class="nav-link orbit-glow">⚡ 5. ORBIT UNIFICATO</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="index.html" class="nav-btn">📑 Indice Tutti</a>
+      <a href="http://localhost:5777/?section=projects" class="nav-btn btn-orbit">← ORBIT (:5777)</a>
+    </div>
+  </header>
+
+
+  <div class="bento-shell">
+    <div class="mac-window">
+      <div class="mac-header">
+        <div class="mac-dots">
+          <span class="mac-dot dot-red"></span>
+          <span class="mac-dot dot-yellow"></span>
+          <span class="mac-dot dot-green"></span>
+        </div>
+        <div class="window-title">
+          <span>DASHBOARD 3 · Raycast Wrapped 2022 Bento</span>
+          <span class="window-tag">Immagine 2 (In Alto)</span>
+        </div>
+        <div style="font-size: 11px; color: #64748b; font-family: var(--font-mono);">
+          MACOS WINDOW FRAME + ASTRONAUT
+        </div>
+      </div>
+
+      <div class="wrapped-grid">
+        <!-- Row 1: Afternoon Power-up (Span 1) -->
+        <div class="w-card">
+          <div style="font-size: 11px; color: var(--cyan-neon); font-weight: 700;">Afternoon Power-up</div>
+          <div style="font-size: 10px; color: #64748b;">Most active time: 2:00 PM - 5:00 PM</div>
+          <div style="margin-top: 14px; height: 35px; display: flex; align-items: center; gap: 4px;">
+            <div style="width: 6px; height: 16px; background: rgba(56,189,248,0.3); border-radius: 3px;"></div>
+            <div style="width: 6px; height: 24px; background: rgba(56,189,248,0.5); border-radius: 3px;"></div>
+            <div style="width: 6px; height: 32px; background: var(--cyan-neon); border-radius: 3px; box-shadow: 0 0 10px var(--cyan-neon);"></div>
+            <div style="width: 6px; height: 26px; background: rgba(56,189,248,0.6); border-radius: 3px;"></div>
+            <div style="width: 6px; height: 14px; background: rgba(56,189,248,0.3); border-radius: 3px;"></div>
+          </div>
+        </div>
+
+        <!-- Row 1: 933 Launches with Radar (Span 1) -->
+        <div class="w-card">
+          <svg class="radar-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="16" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="2,3" />
+            <circle cx="50" cy="50" r="30" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.6" />
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.3" />
+          </svg>
+          <div class="w-num-big">933</div>
+          <div class="w-label">Total application launches</div>
+        </div>
+
+        <!-- Row 1: Top Apps (Span 1) -->
+        <div class="w-card">
+          <div style="font-size: 11px; font-weight: 700; color: #fff; margin-bottom: 8px;">Apps · Top 3</div>
+          <div style="display: flex; gap: 8px;">
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+              🎨
+            </div>
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+              💻
+            </div>
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+              📝
+            </div>
+          </div>
+        </div>
+
+        <!-- Tall Astronaut Card (Column 4) -->
+        <div class="astronaut-tall">
+          <div class="astro-wave"></div>
+          <div>
+            <span style="font-size: 10px; font-weight: 700; color: var(--purple-neon); letter-spacing: 0.5px; text-transform: uppercase;">
+              Personality
+            </span>
+            <div style="font-size: 18px; font-weight: 800; color: #fff; margin-top: 4px;">Rayn Bowie</div>
+          </div>
+
+          <div class="astro-char">🧑‍🚀</div>
+
+          <div>
+            <p style="font-size: 11px; color: #cbd5e1; line-height: 1.4;">
+              You're in the <strong style="color: var(--cyan-neon);">top 10%</strong> of people using commands to power-up.
+            </p>
+          </div>
+        </div>
+
+        <!-- Row 2: 224 Extensions Used -->
+        <div class="w-card">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="w-num-big" style="color: var(--purple-neon);">224</div>
+            <span style="font-size: 16px;">⚙️</span>
+          </div>
+          <div class="w-label">Extensions used</div>
+        </div>
+
+        <!-- Row 2: Installed Raycast 487 days -->
+        <div class="w-card">
+          <div class="w-num-big">487 <span style="font-size: 13px; color: #94a3b8;">days</span></div>
+          <div class="w-label">Installed Raycast</div>
+        </div>
+
+        <!-- Row 2: Top Extensions -->
+        <div class="w-card">
+          <div style="font-size: 11px; font-weight: 700; color: #fff; margin-bottom: 8px;">Extensions · Top 3</div>
+          <div style="display: flex; gap: 8px;">
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+              🐙
+            </div>
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+              💬
+            </div>
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+              🎵
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Bottom Full Row Span 3 (Code + Crown + Wave Chart) -->
+        <div class="w-card" style="grid-column: 1 / span 3; display: grid; grid-template-columns: 1.5fr 1fr 1.5fr; gap: 12px; align-items: center;">
+          <!-- Code Block -->
+          <div style="background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px;">
+            <div style="font-size: 10px; color: #64748b; margin-bottom: 4px;">4 extensions published</div>
+            <code style="font-family: var(--font-mono); font-size: 11px; color: var(--green-neon);">npm run build</code>
+          </div>
+
+          <!-- Crown Badge -->
+          <div style="text-align: center;">
+            <div style="font-size: 22px; margin-bottom: 2px;">👑</div>
+            <div style="font-size: 11px; font-weight: 700; color: #fbbf24;">Featured Extension!</div>
+          </div>
+
+          <!-- Curve Chart -->
+          <div>
+            <div style="font-size: 10px; color: #94a3b8;">12,249 times installed</div>
+            <svg viewBox="0 0 160 40" style="width: 100%; height: 36px;">
+              <path d="M 0 32 Q 40 30, 80 18 T 140 8 L 160 14" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+              <circle cx="140" cy="8" r="3.5" fill="#34d399" />
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</body>
+</html>

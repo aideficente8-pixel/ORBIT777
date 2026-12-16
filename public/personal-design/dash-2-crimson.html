@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <title>Dashboard 2 · Crimson Recap 200M (Immagine 1 Sotto)</title>
+  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --cyan-neon: #38bdf8;
+      --green-neon: #34d399;
+      --lime-neon: #d4ff33;
+      --purple-neon: #c084fc;
+      --red-neon: #f87171;
+      --amber-neon: #fbbf24;
+      --blue-bg: #070d18;
+      --crimson-bg: #14080a;
+      --wrapped-bg: #090e17;
+      --yeti-bg: #071216;
+      --orbit-bg: #07090e;
+    }
+
+    body {
+      background: #05070c;
+      color: #f8fafc;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 12px 18px 40px;
+    }
+
+    /* Top Sticky Nav */
+    .top-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(13, 18, 30, 0.95);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      position: sticky;
+      top: 10px;
+      z-index: 1000;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      text-decoration: none;
+      letter-spacing: 0.5px;
+    }
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .nav-switcher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .nav-link {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-link:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .nav-link.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .nav-link.orbit-glow {
+      color: var(--lime-neon);
+    }
+    .nav-link.orbit-glow.active {
+      background: rgba(212, 255, 51, 0.16);
+      color: var(--lime-neon);
+      border: 1px solid rgba(212, 255, 51, 0.45);
+      box-shadow: 0 0 12px rgba(212, 255, 51, 0.25);
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-btn {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 5px 11px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+    .nav-btn.btn-orbit {
+      background: rgba(212, 255, 51, 0.15);
+      border-color: rgba(212, 255, 51, 0.35);
+      color: var(--lime-neon);
+    }
+
+    /* Container Shell */
+    .bento-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    /* macOS Window Shell */
+    .mac-window {
+      background: rgba(14, 20, 32, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+    }
+    .mac-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: rgba(18, 25, 40, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .mac-dots {
+      display: flex;
+      gap: 7px;
+    }
+    .mac-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .window-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .window-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+  </style>
+
+  <style>
+    body {
+      background: #0a0405;
+    }
+    .crimson-window {
+      background: #14070a;
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(239, 68, 68, 0.1);
+    }
+    .crimson-header {
+      background: #1c0a0e;
+      border-bottom: 1px solid rgba(239, 68, 68, 0.15);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .crimson-grid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 10px;
+    }
+    .c-card {
+      background: rgba(36, 12, 18, 0.65);
+      border: 1px solid rgba(239, 68, 68, 0.15);
+      border-radius: 12px;
+      padding: 14px 16px;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .c-card:hover {
+      border-color: rgba(239, 68, 68, 0.4);
+      background: rgba(48, 16, 24, 0.8);
+    }
+    .c-eyebrow {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #fca5a5;
+      margin-bottom: 6px;
+    }
+    .c-num-big {
+      font-size: 28px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #fff;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .c-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      color: #fca5a5;
+    }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-7 { grid-column: span 7; }
+    .col-8 { grid-column: span 8; }
+  </style>
+</head>
+<body>
+  
+  <header class="top-nav-bar">
+    <div class="nav-brand">
+      <a href="index.html" class="brand-title">🪐 ORBIT 777 · BENTO LAB</a>
+      <span class="brand-badge">Opzione 2 di 5</span>
+    </div>
+    <nav class="nav-switcher">
+      <a href="dash-1-productivity.html" class="nav-link">1. Productivity (Blu)</a><a href="dash-2-crimson.html" class="nav-link active">2. Crimson Recap (Rosso)</a><a href="dash-3-wrapped.html" class="nav-link">3. Wrapped Astronaut (Finestra)</a><a href="dash-4-yeti.html" class="nav-link">4. Night Shift Yeti (Teal)</a><a href="dash-5-orbit-unificato.html" class="nav-link orbit-glow">⚡ 5. ORBIT UNIFICATO</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="index.html" class="nav-btn">📑 Indice Tutti</a>
+      <a href="http://localhost:5777/?section=projects" class="nav-btn btn-orbit">← ORBIT (:5777)</a>
+    </div>
+  </header>
+
+
+  <div class="bento-shell">
+    <div class="crimson-window">
+      <div class="crimson-header">
+        <div class="mac-dots">
+          <span class="mac-dot dot-red"></span>
+          <span class="mac-dot dot-yellow"></span>
+          <span class="mac-dot dot-green"></span>
+        </div>
+        <div class="window-title" style="color: #fca5a5;">
+          <span>DASHBOARD 2 · Crimson Recap 200M Bento</span>
+          <span class="window-tag" style="background: rgba(239,68,68,0.2); color: #f87171; border-color: rgba(239,68,68,0.4);">
+            Immagine 1 (In Basso)
+          </span>
+        </div>
+        <div style="font-size: 11px; color: #f87171; font-family: var(--font-mono);">
+          THEME: DARK CRIMSON / RED
+        </div>
+      </div>
+
+      <div class="crimson-grid">
+        <!-- Bookmark Mac App of the Year (Col 3) -->
+        <div class="c-card col-3" style="display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center;">
+          <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.4); display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 8px;">
+            🔖
+          </div>
+          <div style="font-size: 12px; font-weight: 700; color: #fff;">Best Mac App of the Year</div>
+          <div style="font-size: 10px; color: #fca5a5; margin-top: 2px;">Apple Design Awards</div>
+        </div>
+
+        <!-- 200 Million Actions Performed (Col 5) -->
+        <div class="c-card col-5">
+          <div class="c-eyebrow">GLOBAL ACTIONS</div>
+          <div class="c-num-big" style="font-size: 36px; color: #fff;">200 million</div>
+          <div style="font-size: 12px; color: #fca5a5;">Actions Performed across all users</div>
+        </div>
+
+        <!-- Raycast for Teams (Col 4) -->
+        <div class="c-card col-4">
+          <div class="c-eyebrow">WORKSPACE</div>
+          <div style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 8px;">Raycast for Teams</div>
+          <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(239,68,68,0.2); border-radius: 6px; padding: 6px 10px; font-size: 10px; color: #94a3b8; font-family: var(--font-mono);">
+            Search for apps and commands...
+          </div>
+        </div>
+
+        <!-- 99.9% Crash Free Sessions (Col 4) -->
+        <div class="c-card col-4">
+          <div class="c-eyebrow">STABILITY</div>
+          <div class="c-num-big" style="color: #34d399;">99.9%</div>
+          <div style="font-size: 11px; color: #94a3b8;">Crash Free Sessions in 2022</div>
+        </div>
+
+        <!-- 19 Releases + 8500 Community (Col 4) -->
+        <div class="c-card col-4" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="c-chip">⚡ 19 Releases</span>
+            <span class="c-chip">Fuzzy Search</span>
+          </div>
+          <div style="margin-top: 10px;">
+            <div style="font-size: 20px; font-weight: 800; color: #fff; font-family: var(--font-mono);">More than 8,500</div>
+            <div style="font-size: 10px; color: #fca5a5;">Community Members</div>
+          </div>
+        </div>
+
+        <!-- App Icon Selector & Recap (Col 4) -->
+        <div class="c-card col-4">
+          <div class="c-eyebrow">NEW APP ICONS</div>
+          <div style="display: flex; gap: 8px; margin: 8px 0;">
+            <div style="background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.4); border-radius: 8px; padding: 6px 12px; font-size: 11px; color: #fff; font-weight: 700;">
+              🔴 Raycast
+            </div>
+            <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 6px 10px; font-size: 11px; color: #94a3b8;">
+              deb
+            </div>
+            <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 6px 10px; font-size: 11px; color: #94a3b8;">
+              internal
+            </div>
+          </div>
+          <div style="font-size: 10px; color: #94a3b8;">Custom app icon pack included</div>
+        </div>
+
+        <!-- Bottom Tags Row (Col 12) -->
+        <div class="c-card col-12" style="display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <span class="c-chip">✨ UI Redesign</span>
+            <span class="c-chip">📋 Menu Bar Commands</span>
+            <span class="c-chip">🗑️ App Uninstaller</span>
+            <span class="c-chip">😀 Emoji Search</span>
+            <span class="c-chip">📸 Search Screenshots</span>
+          </div>
+          <div style="font-size: 11px; color: #fca5a5; font-family: var(--font-mono); font-weight: 700;">
+            RAYCAST RECAP 2022
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</body>
+</html>

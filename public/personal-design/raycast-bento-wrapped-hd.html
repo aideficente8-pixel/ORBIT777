@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raycast Bento Cards · Showcase Bentogrids (Ricreato per ORBIT 777)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --font-sans: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --bg-deep: #05070c;
+      --bg-card: rgba(18, 24, 38, 0.72);
+      --bg-card-hover: rgba(24, 32, 50, 0.85);
+      --border-card: rgba(255, 255, 255, 0.08);
+      --border-glow: rgba(56, 189, 248, 0.35);
+      --text-white: #ffffff;
+      --text-gray: #cbd5e1;
+      --text-muted: #64748b;
+      --cyan-neon: #38bdf8;
+      --green-neon: #34d399;
+      --purple-neon: #c084fc;
+      --red-neon: #f87171;
+      --yellow-neon: #fbbf24;
+      --radius-bento: 20px;
+    }
+
+    body {
+      background: var(--bg-deep);
+      color: var(--text-white);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient background glowing auras */
+    .bg-aura {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.35;
+    }
+    .aura-1 {
+      top: -100px;
+      left: 10%;
+      width: 500px;
+      height: 400px;
+      background: radial-gradient(circle, #0284c7, transparent 70%);
+    }
+    .aura-2 {
+      top: 300px;
+      right: 5%;
+      width: 450px;
+      height: 450px;
+      background: radial-gradient(circle, #7c3aed, transparent 70%);
+    }
+    .aura-3 {
+      bottom: -100px;
+      left: 25%;
+      width: 600px;
+      height: 400px;
+      background: radial-gradient(circle, #059669, transparent 70%);
+    }
+
+    /* Header Nav & View Switcher */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(5, 7, 12, 0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
+    }
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .brand-text p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .view-switcher {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .view-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-gray);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .view-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .view-btn.active {
+      background: var(--cyan-neon);
+      color: #0b0f17;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .back-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+    }
+
+    /* Main Container */
+    .main-wrap {
+      flex: 1;
+      max-width: 1380px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* macOS Window Shell */
+    .mac-window {
+      background: rgba(13, 18, 30, 0.88);
+      backdrop-filter: blur(28px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .mac-titlebar {
+      padding: 14px 20px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .traffic-lights {
+      display: flex;
+      gap: 8px;
+    }
+    .light {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    .light-red { background: #ef4444; }
+    .light-yellow { background: #eab308; }
+    .light-green { background: #22c55e; }
+    .window-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-gray);
+      letter-spacing: 0.02em;
+    }
+
+    /* Bento Grid Primitives */
+    .bento-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-bento);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .bento-card:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-2px);
+      box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6), 0 0 20px rgba(56, 189, 248, 0.15);
+    }
+
+    /* Typography inside cards */
+    .card-kicker {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-white);
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+    .card-num-huge {
+      font-size: 38px;
+      font-weight: 900;
+      color: var(--text-white);
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .card-subtext {
+      font-size: 12.5px;
+      color: var(--text-gray);
+      line-height: 1.45;
+    }
+
+    /* ========================================================
+       VIEW 1: RAYCAST WRAPPED (Immagine 2)
+       ======================================================== */
+    .wrapped-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      padding: 20px;
+    }
+
+    /* Aura dot matrix */
+    .dot-matrix-box {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 100px;
+      height: 100px;
+      pointer-events: none;
+      opacity: 0.75;
+    }
+
+    /* Radar Concentric Rings */
+    .radar-box {
+      position: absolute;
+      top: -20px;
+      right: -20px;
+      width: 140px;
+      height: 140px;
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    /* App Pill Icons */
+    .app-pills-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .app-squircle {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      transition: transform 0.15s ease;
+    }
+    .app-squircle:hover {
+      transform: scale(1.08);
+      border-color: var(--cyan-neon);
+    }
+
+    /* Personality Astronaut Card (Right Tall Column) */
+    .astronaut-card {
+      grid-column: 4;
+      grid-row: 1 / span 3;
+      background: linear-gradient(180deg, #101625 0%, #0d121c 100%);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .astronaut-art-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin: 16px 0;
+    }
+    .rainbow-grid {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 120px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(239, 68, 68, 0.4) 0px,
+        rgba(234, 179, 8, 0.4) 30px,
+        rgba(34, 197, 94, 0.4) 60px,
+        rgba(56, 189, 248, 0.4) 90px,
+        rgba(168, 85, 247, 0.4) 120px
+      );
+      clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+      opacity: 0.5;
+    }
+    .astro-svg {
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(0 10px 25px rgba(56, 189, 248, 0.4));
+      animation: floatAstro 4s ease-in-out infinite;
+    }
+    @keyframes floatAstro {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+
+    /* Terminal Prompt Box */
+    .term-box {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--green-neon);
+      margin-top: 8px;
+    }
+    .term-box span { color: var(--text-muted); }
+
+    /* Spline Curve in Card 13 */
+    .spline-svg-wrap {
+      width: 100%;
+      height: 50px;
+      margin-top: 10px;
+    }
+
+    /* ========================================================
+       VIEW 2: SUPERCHARGED PRODUCTIVITY (Immagine 1)
+       ======================================================== */
+    .super-hero-banner {
+      padding: 32px 36px 20px;
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .super-title {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+    .super-sub {
+      font-size: 14.5px;
+      color: var(--text-gray);
+      max-width: 540px;
+      line-height: 1.5;
+    }
+    .super-kpis-top {
+      display: flex;
+      gap: 24px;
+      align-items: center;
+    }
+    .kpi-col {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .charts-2col-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 0 20px 20px;
+    }
+
+    .chart-card {
+      background: rgba(14, 20, 32, 0.7);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-bento);
+      padding: 24px;
+      position: relative;
+    }
+    .chart-head {
+      margin-bottom: 20px;
+    }
+    .chart-head h3 {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    /* Glowing Bar Chart */
+    .bar-chart-container {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 200px;
+      padding-top: 20px;
+      gap: 12px;
+      position: relative;
+    }
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .bar-capsule {
+      width: 100%;
+      max-width: 28px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .bar-col:hover .bar-capsule {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    /* Highlighted Wednesday Bar */
+    .bar-col.highlight .bar-capsule {
+      background: linear-gradient(180deg, #38bdf8 0%, #818cf8 100%);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.7);
+    }
+    .bar-lbl {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .bar-col.highlight .bar-lbl {
+      color: var(--cyan-neon);
+    }
+
+    /* Glowing Wave Area Chart */
+    .wave-chart-container {
+      height: 200px;
+      position: relative;
+      width: 100%;
+    }
+    .wave-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .pulse-peak-dot {
+      fill: var(--green-neon);
+      filter: drop-shadow(0 0 8px #34d399);
+      animation: pulseDot 2s infinite;
+    }
+    @keyframes pulseDot {
+      0%, 100% { r: 6; opacity: 1; }
+      50% { r: 9; opacity: 0.8; }
+    }
+
+    /* ========================================================
+       VIEW 3: CRIMSON RECAP BENTO (Immagine 1 sotto)
+       ======================================================== */
+    .crimson-theme {
+      background: rgba(24, 10, 14, 0.88);
+      border-color: rgba(239, 68, 68, 0.15);
+    }
+    .crimson-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      padding: 20px;
+    }
+    .crimson-card {
+      background: rgba(35, 14, 20, 0.75);
+      border: 1px solid rgba(239, 68, 68, 0.12);
+      border-radius: var(--radius-bento);
+      padding: 20px;
+      transition: all 0.2s ease;
+    }
+    .crimson-card:hover {
+      border-color: rgba(239, 68, 68, 0.4);
+      box-shadow: 0 10px 30px rgba(239, 68, 68, 0.15);
+      transform: translateY(-2px);
+    }
+    .crimson-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .green-badge {
+      background: rgba(34, 197, 94, 0.18);
+      color: #86efac;
+    }
+
+    /* View Tab Content Display */
+    .view-content {
+      display: none;
+    }
+    .view-content.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-aura aura-1"></div>
+  <div class="bg-aura aura-2"></div>
+  <div class="bg-aura aura-3"></div>
+
+  <!-- Header & View Switcher -->
+  <header class="top-header">
+    <div class="brand-group">
+      <div class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Raycast Bento Cards · Showcase Bentogrids</h1>
+        <p>Ricreazione 1:1 ad alta definizione (HTML puro · CSS · SVG) per ORBIT 777</p>
+      </div>
+    </div>
+
+    <div class="view-switcher" role="tablist">
+      <button type="button" class="view-btn active" onclick="switchView('wrapped', this)">
+        ✨ Raycast Wrapped (Immagine 2)
+      </button>
+      <button type="button" class="view-btn" onclick="switchView('productivity', this)">
+        📊 Supercharged Productivity (Immagine 1)
+      </button>
+      <button type="button" class="view-btn" onclick="switchView('crimson', this)">
+        🔴 Crimson Recap 200M (Immagine 1 sotto)
+      </button>
+      <button type="button" class="view-btn" onclick="switchView('orbit', this)">
+        🚀 ORBIT 777 Edition
+      </button>
+    </div>
+
+    <div class="header-actions">
+      <a href="http://localhost:5777/?section=projects" class="back-btn">
+        ← Torna a ORBIT 777
+      </a>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+
+    <!-- ========================================================
+         VIEW 1: RAYCAST WRAPPED (Immagine 2)
+         ======================================================== -->
+    <section id="view-wrapped" class="view-content active">
+      <div class="mac-window">
+        <div class="mac-titlebar">
+          <div class="traffic-lights">
+            <span class="light light-red"></span>
+            <span class="light light-yellow"></span>
+            <span class="light light-green"></span>
+          </div>
+          <span class="window-title">Raycast bento cards · bentogrids.com/shots/clsssh89d0005f97rufn6d8bo</span>
+          <span style="font-size: 11.5px; color: var(--cyan-neon); font-weight: 700;">● Live Preview</span>
+        </div>
+
+        <div class="wrapped-grid">
+          <!-- Card 1: Afternoon Power-up -->
+          <div class="bento-card">
+            <svg class="dot-matrix-box" viewBox="0 0 100 100">
+              <defs>
+                <radialGradient id="matrixGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.8" />
+                  <stop offset="70%" stop-color="#34d399" stop-opacity="0.3" />
+                  <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <circle cx="50" cy="50" r="45" fill="none" stroke="url(#matrixGrad)" stroke-width="1.5" stroke-dasharray="2 4" />
+              <circle cx="50" cy="50" r="32" fill="none" stroke="url(#matrixGrad)" stroke-width="1.5" stroke-dasharray="2 4" />
+              <circle cx="50" cy="50" r="18" fill="none" stroke="url(#matrixGrad)" stroke-width="1.5" stroke-dasharray="2 4" />
+              <circle cx="50" cy="50" r="5" fill="#38bdf8" />
+            </svg>
+            <div>
+              <span class="card-kicker">Most active time</span>
+              <h3 class="card-title">Afternoon<br />Power-up</h3>
+            </div>
+            <span class="card-subtext">Peak focus: 14:00 – 17:30</span>
+          </div>
+
+          <!-- Card 2: 933 Launches with Radar Arcs -->
+          <div class="bento-card">
+            <svg class="radar-box" viewBox="0 0 120 120">
+              <circle cx="120" cy="0" r="40" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+              <circle cx="120" cy="0" r="70" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+              <circle cx="120" cy="0" r="100" fill="none" stroke="rgba(56,189,248,0.25)" stroke-width="1.5" />
+            </svg>
+            <div>
+              <span class="card-kicker">Frequency</span>
+              <div class="card-num-huge">933</div>
+            </div>
+            <span class="card-subtext">Total application launches</span>
+          </div>
+
+          <!-- Card 3: 487 days ago Installed Raycast -->
+          <div class="bento-card">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <span class="card-kicker">Loyalty</span>
+              <div style="width: 32px; height: 32px; border-radius: 9px; background: #ef4444; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.4);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+              </div>
+            </div>
+            <div>
+              <div class="card-num-huge" style="font-size: 32px;">487 <small style="font-size: 14px; font-weight: 600; color: var(--text-gray);">days ago</small></div>
+              <span class="card-subtext">Installed Raycast · Early Beta supporter</span>
+            </div>
+          </div>
+
+          <!-- Card 14: Astronaut Card (Tall Column 4) -->
+          <div class="bento-card astronaut-card">
+            <div>
+              <span class="card-kicker" style="color: var(--cyan-neon);">Personality</span>
+              <h3 class="card-title" style="font-size: 20px;">Rayn Bowie</h3>
+              <p class="card-subtext">You're in the <strong>top 10%</strong> of people using commands to power-up.</p>
+            </div>
+
+            <div class="astronaut-art-wrap">
+              <div class="rainbow-grid"></div>
+              <!-- Detailed SVG Astronaut -->
+              <svg class="astro-svg" width="130" height="150" viewBox="0 0 100 120">
+                <!-- Stars -->
+                <circle cx="20" cy="20" r="1.5" fill="#fff" opacity="0.8" />
+                <circle cx="85" cy="35" r="1" fill="#fff" opacity="0.6" />
+                <circle cx="15" cy="80" r="1" fill="#38bdf8" />
+                <circle cx="90" cy="95" r="1.5" fill="#facc15" />
+                <!-- Backpack -->
+                <rect x="25" y="35" width="50" height="45" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+                <!-- Helmet -->
+                <ellipse cx="50" cy="32" rx="22" ry="20" fill="#e2e8f0" />
+                <!-- Visor with Gold/Cyan Reflection -->
+                <ellipse cx="50" cy="32" rx="17" ry="14" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                <path d="M 38 26 Q 50 20 62 26" stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.8" />
+                <!-- Body Suit -->
+                <rect x="30" y="50" width="40" height="35" rx="8" fill="#f1f5f9" />
+                <rect x="42" y="56" width="16" height="12" rx="3" fill="#0284c7" />
+                <!-- Limbs -->
+                <rect x="18" y="52" width="12" height="28" rx="6" fill="#e2e8f0" transform="rotate(15 18 52)" />
+                <rect x="70" y="52" width="12" height="28" rx="6" fill="#e2e8f0" transform="rotate(-15 70 52)" />
+                <rect x="32" y="82" width="14" height="26" rx="6" fill="#cbd5e1" />
+                <rect x="54" y="82" width="14" height="26" rx="6" fill="#cbd5e1" />
+                <!-- Boots -->
+                <ellipse cx="39" cy="110" rx="9" ry="5" fill="#38bdf8" />
+                <ellipse cx="61" cy="110" rx="9" ry="5" fill="#38bdf8" />
+              </svg>
+            </div>
+
+            <div style="font-size: 11px; color: var(--text-muted); text-align: center;">
+              COMMAND POWER USER · LEVEL 10
+            </div>
+          </div>
+
+          <!-- Card 4: Top 3 Apps -->
+          <div class="bento-card">
+            <div>
+              <span class="card-kicker">Productivity</span>
+              <h3 class="card-title">Apps · Your Top 3</h3>
+            </div>
+            <div class="app-pills-row">
+              <div class="app-squircle" title="Figma">
+                <span style="font-weight: 800; font-size: 17px; color: #f43f5e;">F</span>
+              </div>
+              <div class="app-squircle" title="VS Code">
+                <span style="font-weight: 800; font-size: 16px; color: #38bdf8;">VS</span>
+              </div>
+              <div class="app-squircle" title="Slack / Arc">
+                <span style="font-weight: 800; font-size: 16px; color: #a855f7;">S</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 5: Top 3 Extensions -->
+          <div class="bento-card">
+            <div>
+              <span class="card-kicker">Ecosystem</span>
+              <h3 class="card-title">Extensions · Top 3</h3>
+            </div>
+            <div class="app-pills-row">
+              <div class="app-squircle" title="Calendar">
+                <span style="font-size: 16px;">📅</span>
+              </div>
+              <div class="app-squircle" title="Notes">
+                <span style="font-size: 16px;">📝</span>
+              </div>
+              <div class="app-squircle" title="GitHub">
+                <span style="font-size: 16px;">🐙</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 6: 224 Extensions used -->
+          <div class="bento-card">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="card-kicker">Tools</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--cyan-neon)" stroke-width="2">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </div>
+            <div>
+              <div class="card-num-huge">224</div>
+              <span class="card-subtext">Extensions used</span>
+            </div>
+          </div>
+
+          <!-- Card 7: 4 Extensions published -->
+          <div class="bento-card">
+            <div>
+              <span class="card-kicker">Developer</span>
+              <h3 class="card-title">4 extensions published</h3>
+            </div>
+            <div class="term-box">
+              <span>$</span> npm run build <span style="color:#38bdf8;">✓</span>
+            </div>
+          </div>
+
+          <!-- Card 8: Crown Feature -->
+          <div class="bento-card">
+            <div style="font-size: 26px; color: var(--yellow-neon); margin-bottom: 6px;">👑</div>
+            <h3 class="card-title" style="color: #fef08a;">Extension featured!</h3>
+            <span class="card-subtext">Featured on the Raycast Store homepage</span>
+          </div>
+
+          <!-- Card 9: 6195 Actions -->
+          <div class="bento-card">
+            <span class="card-kicker">Activity</span>
+            <div class="card-num-huge">6,195</div>
+            <span class="card-subtext">Total actions performed</span>
+          </div>
+
+          <!-- Card 10: 12249 Community Installs (Span 2) -->
+          <div class="bento-card" style="grid-column: span 2;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <span class="card-kicker">Community Impact</span>
+                <div class="card-num-huge">12,249 <small style="font-size: 14px; font-weight: 600; color: var(--text-gray);">times</small></div>
+                <span class="card-subtext">Your extensions installed by others</span>
+              </div>
+            </div>
+            <div class="spline-svg-wrap">
+              <svg width="100%" height="50" viewBox="0 0 300 50" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="splineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2" />
+                    <stop offset="100%" stop-color="#34d399" stop-opacity="1" />
+                  </linearGradient>
+                </defs>
+                <path d="M 0 45 Q 120 40 180 20 T 300 10" fill="none" stroke="url(#splineGrad)" stroke-width="3" />
+                <circle cx="300" cy="10" r="4" fill="#34d399" filter="drop-shadow(0 0 6px #34d399)" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 11: 12387 Times Opened -->
+          <div class="bento-card">
+            <span class="card-kicker">Habit</span>
+            <div class="card-num-huge" style="font-size: 28px;">12,387</div>
+            <span class="card-subtext">Opened Raycast</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 2: SUPERCHARGED PRODUCTIVITY (Immagine 1)
+         ======================================================== -->
+    <section id="view-productivity" class="view-content">
+      <div class="mac-window">
+        <div class="super-hero-banner">
+          <div>
+            <span class="crimson-badge green-badge" style="margin-bottom: 10px;">⚡ Usage Report</span>
+            <h2 class="super-title">Supercharged Productivity</h2>
+            <p class="super-sub">
+              Let's take a look at how you used Raycast over the last year to become productive and stay focused.
+            </p>
+          </div>
+
+          <div class="super-kpis-top">
+            <div class="kpi-col">
+              <div class="card-num-huge">3,336</div>
+              <span class="card-subtext">Actions performed</span>
+            </div>
+            <div class="kpi-col">
+              <div class="card-num-huge" style="color: var(--cyan-neon);">501 <small style="font-size: 15px; color: var(--text-gray);">days</small></div>
+              <span class="card-subtext">Since installation</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-2col-grid">
+          <!-- Chart Left: Opened by Day with Glowing Wednesday -->
+          <div class="chart-card">
+            <div class="chart-head">
+              <span class="card-kicker">Day distribution</span>
+              <h3>Raycast opened by day</h3>
+            </div>
+
+            <div class="bar-chart-container">
+              <div class="bar-col">
+                <div class="bar-capsule" style="height: 55%;"></div>
+                <span class="bar-lbl">Mon</span>
+              </div>
+              <div class="bar-col">
+                <div class="bar-capsule" style="height: 60%;"></div>
+                <span class="bar-lbl">Tue</span>
+              </div>
+              <!-- Wednesday Highlight -->
+              <div class="bar-col highlight">
+                <div class="bar-capsule" style="height: 98%;"></div>
+                <span class="bar-lbl">Wed</span>
+              </div>
+              <div class="bar-col">
+                <div class="bar-capsule" style="height: 52%;"></div>
+                <span class="bar-lbl">Thu</span>
+              </div>
+              <div class="bar-col">
+                <div class="bar-capsule" style="height: 48%;"></div>
+                <span class="bar-lbl">Fri</span>
+              </div>
+              <div class="bar-col">
+                <div class="bar-capsule" style="height: 25%;"></div>
+                <span class="bar-lbl">Sat</span>
+              </div>
+              <div class="bar-col">
+                <div class="bar-capsule" style="height: 22%;"></div>
+                <span class="bar-lbl">Sun</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart Right: Opened by Hour with Neon Peak Pulse Dot -->
+          <div class="chart-card">
+            <div class="chart-head">
+              <span class="card-kicker">Time breakdown</span>
+              <h3>Raycast opened by hour</h3>
+            </div>
+
+            <div class="wave-chart-container">
+              <svg class="wave-svg" viewBox="0 0 500 200" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="waveFillGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35" />
+                    <stop offset="60%" stop-color="#34d399" stop-opacity="0.1" />
+                    <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+                  </linearGradient>
+                  <linearGradient id="waveStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#38bdf8" />
+                    <stop offset="50%" stop-color="#818cf8" />
+                    <stop offset="100%" stop-color="#34d399" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Grid Guide lines -->
+                <line x1="0" y1="40" x2="500" y2="40" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />
+                <line x1="0" y1="90" x2="500" y2="90" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />
+                <line x1="0" y1="140" x2="500" y2="140" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />
+
+                <!-- Wave Fill Path -->
+                <path d="M 0 170 C 50 160, 90 180, 140 140 C 200 100, 240 160, 300 120 C 350 90, 390 140, 440 60 C 470 20, 485 15, 500 15 L 500 200 L 0 200 Z" fill="url(#waveFillGrad)" />
+
+                <!-- Wave Stroke Line -->
+                <path d="M 0 170 C 50 160, 90 180, 140 140 C 200 100, 240 160, 300 120 C 350 90, 390 140, 440 60 C 470 20, 485 15, 500 15" fill="none" stroke="url(#waveStrokeGrad)" stroke-width="3" />
+
+                <!-- Pulsing Peak Dot at Max -->
+                <circle cx="500" cy="15" r="6" class="pulse-peak-dot" />
+              </svg>
+
+              <!-- X-Axis Labels -->
+              <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-top: 8px;">
+                <span>12:00 AM</span>
+                <span>6:00 AM</span>
+                <span>12:00 PM</span>
+                <span>6:00 PM</span>
+                <span style="color: var(--green-neon); font-weight: 700;">11:59 PM (Peak)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 3: CRIMSON RECAP BENTO (Immagine 1 sotto)
+         ======================================================== -->
+    <section id="view-crimson" class="view-content">
+      <div class="mac-window crimson-theme">
+        <div class="mac-titlebar" style="border-bottom-color: rgba(239, 68, 68, 0.15);">
+          <div class="traffic-lights">
+            <span class="light light-red"></span>
+            <span class="light light-yellow"></span>
+            <span class="light light-green"></span>
+          </div>
+          <span class="window-title" style="color: #fca5a5;">Raycast Recap 2022 · Crimson Grid</span>
+          <span class="crimson-badge">Mac App of the Year</span>
+        </div>
+
+        <div class="crimson-grid">
+          <!-- Card 1: 200 Million -->
+          <div class="crimson-card" style="grid-column: span 2;">
+            <span class="card-kicker" style="color: #f87171;">Global Milestone</span>
+            <div class="card-num-huge" style="color: #ffffff;">200 million</div>
+            <span class="card-subtext" style="color: #fca5a5;">Actions performed across the world</span>
+          </div>
+
+          <!-- Card 2: 99.9% Crash Free -->
+          <div class="crimson-card">
+            <span class="card-kicker" style="color: #4ade80;">Reliability</span>
+            <div class="card-num-huge" style="color: #4ade80;">99.9%</div>
+            <span class="card-subtext">Crash Free Sessions</span>
+            <!-- Audio wave line -->
+            <svg width="100%" height="24" viewBox="0 0 100 24" style="margin-top: 10px;">
+              <path d="M 0 12 Q 25 0 50 12 T 100 12" fill="none" stroke="#4ade80" stroke-width="2" />
+            </svg>
+          </div>
+
+          <!-- Card 3: 19 Releases -->
+          <div class="crimson-card">
+            <span class="crimson-badge green-badge">● 19 Releases</span>
+            <div class="card-num-huge" style="font-size: 28px; margin-top: 8px;">Fuzzy Search</div>
+            <span class="card-subtext">Lightning-fast keystroke navigation</span>
+          </div>
+
+          <!-- Card 4: More than 8,500 Community -->
+          <div class="crimson-card">
+            <span class="card-kicker" style="color: #f87171;">Community</span>
+            <div class="card-num-huge" style="font-size: 32px;">8,500+</div>
+            <span class="card-subtext">Active developers on Slack</span>
+          </div>
+
+          <!-- Card 5: App Icon Selector -->
+          <div class="crimson-card" style="grid-column: span 2;">
+            <span class="card-kicker" style="color: #f87171;">Customization</span>
+            <h3 class="card-title">New App Icon Options</h3>
+            <div style="display: flex; gap: 12px; margin-top: 10px;">
+              <button type="button" style="padding: 8px 14px; border-radius: 9px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-weight: 700; cursor: pointer;">
+                dev
+              </button>
+              <button type="button" style="padding: 8px 14px; border-radius: 9px; background: #ef4444; border: 1px solid #ef4444; color: #fff; font-weight: 800; cursor: pointer; box-shadow: 0 0 14px rgba(239, 68, 68, 0.4);">
+                raycast
+              </button>
+              <button type="button" style="padding: 8px 14px; border-radius: 9px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-weight: 700; cursor: pointer;">
+                internal
+              </button>
+            </div>
+          </div>
+
+          <!-- Card 6: Emoji Search -->
+          <div class="crimson-card">
+            <span class="card-kicker" style="color: #f87171;">Speed</span>
+            <div style="font-size: 26px;">🎉 🚀 🔥 ⚡</div>
+            <h3 class="card-title" style="margin-top: 6px;">Emoji Search</h3>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 4: ORBIT 777 EDITION (Adattato ai tuoi dati!)
+         ======================================================== -->
+    <section id="view-orbit" class="view-content">
+      <div class="mac-window">
+        <div class="mac-titlebar">
+          <div class="traffic-lights">
+            <span class="light light-red"></span>
+            <span class="light light-yellow"></span>
+            <span class="light light-green"></span>
+          </div>
+          <span class="window-title">ORBIT 777 · Personal Execution Bento OS (Porta :5777)</span>
+          <span style="font-size: 11.5px; color: var(--green-neon); font-weight: 800;">● Metodo ORBIT › FORM 100%</span>
+        </div>
+
+        <div class="wrapped-grid">
+          <!-- Card 1: Avanzamento Reale -->
+          <div class="bento-card">
+            <span class="card-kicker" style="color: #a3e635;">AVANZAMENTO REALE</span>
+            <div class="card-num-huge" style="color: #e8ff3b;">75%</div>
+            <span class="card-subtext"><strong>46 / 62</strong> task finali completate</span>
+          </div>
+
+          <!-- Card 2: 37 Rami WBS -->
+          <div class="bento-card">
+            <span class="card-kicker">STRUTTURA</span>
+            <div class="card-num-huge" style="color: var(--cyan-neon);">37</div>
+            <span class="card-subtext">Rami del Metodo ORBIT › FORM compilati</span>
+          </div>
+
+          <!-- Card 3: Obsidian 15px -->
+          <div class="bento-card">
+            <span class="card-kicker">RADICE VISIVA</span>
+            <h3 class="card-title" style="font-size: 19px;">Obsidian 15px</h3>
+            <span class="card-subtext">Atkinson Hyperlegible + Plus Jakarta Sans (-webkit-font-smoothing: auto)</span>
+          </div>
+
+          <!-- Card 4: ChatGPT Plus Bridge (Tall Column) -->
+          <div class="bento-card astronaut-card" style="border-color: rgba(52, 211, 153, 0.4);">
+            <div>
+              <span class="card-kicker" style="color: var(--green-neon);">INTEGRAZIONE AI</span>
+              <h3 class="card-title" style="font-size: 20px;">ChatGPT Plus · Bridge</h3>
+              <p class="card-subtext">Connesso ad <strong>ORBIT 777</strong> su porta :5777 con endpoint /api/chatgpt/stage attivo.</p>
+            </div>
+
+            <div class="astronaut-art-wrap">
+              <svg width="120" height="120" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="4 4" />
+                <circle cx="50" cy="50" r="30" fill="rgba(52, 211, 153, 0.15)" stroke="#38bdf8" stroke-width="2" />
+                <path d="M 35 50 L 45 60 L 65 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+              </svg>
+            </div>
+
+            <div style="font-size: 11.5px; color: #a7f3d0; text-align: center; font-weight: 700;">
+              HANDOFF & PROPOSAL SYNC ATTIVO
+            </div>
+          </div>
+
+          <!-- Card 5: Canvas Spaziale -->
+          <div class="bento-card">
+            <span class="card-kicker">NAVIGAZIONE</span>
+            <h3 class="card-title">Canvas Spaziale</h3>
+            <span class="card-subtext">Albero organico dei rami con curve Bézier morbide</span>
+          </div>
+
+          <!-- Card 6: Zero Numeri WBS -->
+          <div class="bento-card">
+            <span class="card-kicker">PULIZIA VISIVA</span>
+            <div class="card-num-huge" style="color: #34d399;">100%</div>
+            <span class="card-subtext">Nessun numero WBS a ingombrare i titoli</span>
+          </div>
+
+          <!-- Card 7: Resource Hub -->
+          <div class="bento-card">
+            <span class="card-kicker">CATALOGO</span>
+            <div class="card-num-huge">513</div>
+            <span class="card-subtext">Risorse, librerie e componenti catalogati</span>
+          </div>
+
+          <!-- Card 8: Azione Immediata -->
+          <div class="bento-card" style="grid-column: span 2; background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(163, 230, 53, 0.08)); border-color: rgba(56, 189, 248, 0.35);">
+            <div>
+              <span class="card-kicker" style="color: var(--cyan-neon);">PROSSIMA AZIONE</span>
+              <h3 class="card-title" style="font-size: 18px;">Riprendi: Look Interfaccia &amp; Widgets Operativi</h3>
+              <p class="card-subtext">Tutti i 4 sottopassaggi pronti per la verifica e il completamento.</p>
+            </div>
+            <div style="margin-top: 14px;">
+              <a href="http://localhost:5777/?section=projects" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 9px; background: #e8ff3b; color: #080a0c; font-weight: 800; text-decoration: none; font-size: 13px;">
+                Apri nel Workspace ORBIT 777 →
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function switchView(viewName, btn) {
+      document.querySelectorAll('.view-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.view-btn').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById('view-' + viewName);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>

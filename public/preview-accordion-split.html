@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT 777 — Anteprima 2 Card (Accordion a metà + Seconda Card Vuota)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/styles/personal-os-deck.css" />
+  <link rel="stylesheet" href="/src/styles/orbit-redesign-system.css" />
+  <link rel="stylesheet" href="/src/styles/orbit-777-bridge.css" />
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #060911;
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .preview-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 48px;
+      padding: 0 16px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(8, 12, 22, 0.95);
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+    .preview-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .preview-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(57, 255, 20, 0.12);
+      border: 1px solid rgba(57, 255, 20, 0.35);
+      color: #39ff14;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.05em;
+    }
+    .preview-return-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 140ms ease;
+    }
+    .preview-return-link:hover {
+      background: rgba(57, 255, 20, 0.15);
+      border-color: #39ff14;
+      color: #ffffff;
+    }
+    .preview-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 16px;
+      box-sizing: border-box;
+      max-width: 1700px;
+      width: 100%;
+      margin: 0 auto;
+      height: calc(100vh - 48px);
+      overflow: hidden;
+    }
+    .op2-empty-card-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      height: 100%;
+      min-height: 320px;
+      border: 1.5px dashed rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      background: rgba(10, 15, 28, 0.4);
+      padding: 32px;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .op2-empty-icon-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed rgba(148, 163, 184, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(148, 163, 184, 0.5);
+    }
+    .op2-empty-heading {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: rgba(226, 232, 240, 0.85);
+      letter-spacing: 0.02em;
+      margin: 0;
+    }
+    .op2-empty-desc {
+      font-size: 12px;
+      color: rgba(148, 163, 184, 0.7);
+      max-width: 320px;
+      line-height: 1.45;
+      margin: 0;
+    }
+  </style>
+</head>
+<body data-theme="personal-os" data-font-size="15">
+  <header class="preview-header-bar">
+    <div class="preview-title-wrap">
+      <span class="preview-badge">ANTEPRIMA SEPARATA</span>
+      <strong style="font-size: 13.5px; color: #fff;">Card a metà (Accordion Sezioni) + Seconda Card Vuota</strong>
+      <span style="font-size: 12px; color: #64748b;">(Layout richiesto con le 2 card originali)</span>
+    </div>
+    <a href="/" class="preview-return-link">
+      <span>Torna all'App principale (localhost:5777)</span> &rarr;
+    </a>
+  </header>
+
+  <main class="preview-container">
+    <div class="op2-page" style="flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0;">
+      
+      <!-- TOP ZONE -->
+      <section class="op2-top-zone" style="flex-shrink: 0;">
+        <div class="op2-top-left">
+          <article class="od-card od-notes-card op2-notes-card">
+            <header class="od-card-head">
+              <div class="od-head-title">
+                <span class="od-head-ico" style="color: #39ff14;">💡</span>
+                <h2>Note e idee</h2>
+              </div>
+              <span class="od-filter-btn is-active" style="font-size: 11px;">Tutti</span>
+            </header>
+            <div class="od-notes-body">
+              <div class="od-notes-list">
+                <div class="od-note-bubble">
+                  <p class="od-note-text">Integrare notifiche audio discrete al completamento di una milestone critica.</p>
+                  <div class="od-note-tags" style="display: flex; gap: 5px; margin: 5px 0;">
+                    <span class="od-note-tag">#Dashboard</span>
+                    <span class="od-note-tag">#Widgets</span>
+                    <span class="od-note-tag">#Tasks</span>
+                  </div>
+                  <div class="od-note-foot">
+                    <span class="od-note-date">24 nov</span>
+                    <span class="od-author-tag">Orbit Engine</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="op2-top-right">
+          <article class="op-card op2-planet-card">
+            <div class="op2-planet-cell">
+              <div class="op2-planet-glow" style="display: flex; align-items: center; justify-content: center; width: 68px; height: 68px; border-radius: 50%; background: radial-gradient(circle, rgba(57, 255, 20, 0.25) 0%, transparent 70%);">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#39ff14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M3.6 9h16.8"/>
+                  <path d="M3.6 15h16.8"/>
+                  <path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9z"/>
+                </svg>
+              </div>
+              <div class="op2-planet-title-meta">
+                <span class="op2-planet-kicker">PROGETTO ATTIVO</span>
+                <h3 class="op2-planet-name">ORBIT 777 — Nuovo Spatial &amp; Execution OS</h3>
+              </div>
+            </div>
+            <div class="op2-planet-stats">
+              <span class="op2-eyebrow">AVANZAMENTO REALE</span>
+              <div class="op2-fraction">
+                <strong id="stat-done">25</strong>
+                <span>/ 30</span>
+              </div>
+              <small>task finali completate (83%)</small>
+            </div>
+          </article>
+
+          <div class="op-kpi-bar op2-kpi-mini">
+            <button type="button" class="op-kpi-cell" id="kpi-done" onclick="setFilter('done')">
+              <span class="op-kpi-ico is-green">✓</span>
+              <div class="op-kpi-meta">
+                <strong id="kpi-done-num">25</strong>
+                <span>completate</span>
+              </div>
+            </button>
+            <button type="button" class="op-kpi-cell" id="kpi-todo" onclick="setFilter('todo')">
+              <span class="op-kpi-ico is-blue">⏳</span>
+              <div class="op-kpi-meta">
+                <strong>5</strong>
+                <span>da fare</span>
+              </div>
+            </button>
+            <button type="button" class="op-kpi-cell" id="kpi-all" onclick="setFilter('all')">
+              <span class="op-kpi-ico is-muted">○</span>
+              <div class="op-kpi-meta">
+                <strong>30</strong>
+                <span>totali</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── BOTTOM ZONE: 2 CARDS AS REQUESTED ── -->
+      <!-- Left Card: same size as before (half way only), with Accordion tree -->
+      <!-- Right Card: same size as before, empty! -->
+      <section class="op2-bottom-zone" style="flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 8px;">
+        
+        <!-- CARD 1 (LEFT): STATO AVANZAMENTO · SEZIONI FORM (Accordion Cartelle schema) -->
+        <article class="op-card op2-sections-card" style="display: flex; flex-direction: column; min-height: 0; padding: 10px 12px;">
+          <header class="op-card-head" style="flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+            <div class="op-card-title" style="display: flex; align-items: center; gap: 8px;">
+              <span class="op-card-ico" style="color: #39ff14;">❖</span>
+              <div>
+                <span class="op2-mini-eyebrow">STATO AVANZAMENTO · SEZIONI FORM</span>
+                <h2 style="margin: 0; font-size: 14.5px; font-weight: 700;">Progresso per Sezioni &amp; Aree</h2>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div class="op-seg-pills">
+                <button type="button" id="tab-all" class="is-active" onclick="setFilter('all')">Tutte (30)</button>
+                <button type="button" id="tab-todo" onclick="setFilter('todo')">Da fare (5)</button>
+                <button type="button" id="tab-done" onclick="setFilter('done')">Completate (25)</button>
+              </div>
+
+              <button type="button" class="op2-filter-reset-pill" id="btn-toggle-all" onclick="toggleExpandAll()">
+                Espandi tutte (6)
+              </button>
+            </div>
+          </header>
+
+          <!-- Vertical scroll for sections + accordion tasks -->
+          <div class="op2-sections-scroll" id="sections-container" style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px;">
+            <!-- Sections rendered by JS below -->
+          </div>
+
+          <!-- Bottom: Salute Indicativa per Area -->
+          <div class="op2-health-wrap" style="flex-shrink: 0; margin-top: 6px;">
+            <div class="op2-health-title">Salute Indicativa per Area</div>
+            <div class="op2-health-grid">
+              <div class="op2-health-tile">
+                <div class="op2-health-top">
+                  <span class="op2-health-lbl">Funzionalità &amp; UI</span>
+                  <span class="op2-health-pct">77%</span>
+                </div>
+                <div class="op2-health-track">
+                  <div class="op2-health-fill" style="width: 77%;"></div>
+                </div>
+              </div>
+              <div class="op2-health-tile">
+                <div class="op2-health-top">
+                  <span class="op2-health-lbl">Architettura &amp; Dati</span>
+                  <span class="op2-health-pct">80%</span>
+                </div>
+                <div class="op2-health-track">
+                  <div class="op2-health-fill" style="width: 80%;"></div>
+                </div>
+              </div>
+              <div class="op2-health-tile">
+                <div class="op2-health-top">
+                  <span class="op2-health-lbl">Integrazioni &amp; API</span>
+                  <span class="op2-health-pct">73%</span>
+                </div>
+                <div class="op2-health-track">
+                  <div class="op2-health-fill" style="width: 73%;"></div>
+                </div>
+              </div>
+              <div class="op2-health-tile">
+                <div class="op2-health-top">
+                  <span class="op2-health-lbl">Sicurezza &amp; Privacy</span>
+                  <span class="op2-health-pct">100%</span>
+                </div>
+                <div class="op2-health-track">
+                  <div class="op2-health-fill" style="width: 100%;"></div>
+                </div>
+              </div>
+              <div class="op2-health-tile">
+                <div class="op2-health-top">
+                  <span class="op2-health-lbl">Test &amp; Collaudo</span>
+                  <span class="op2-health-pct">86%</span>
+                </div>
+                <div class="op2-health-track">
+                  <div class="op2-health-fill" style="width: 86%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- CARD 2 (RIGHT): SECONDA CARD VUOTA (come richiesto) -->
+        <article class="op-card op2-tasks-card op2-empty-card" style="display: flex; flex-direction: column; min-height: 0; padding: 10px 12px;">
+          <div class="op2-empty-card-visual">
+            <div class="op2-empty-icon-wrap">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <line x1="9" y1="3" x2="9" y2="21"/>
+              </svg>
+            </div>
+            <h3 class="op2-empty-heading">SECONDA CARD · VUOTA</h3>
+            <p class="op2-empty-desc">
+              Questa seconda card preserva esattamente la griglia e la larghezza originale del layout a due colonne (50% / 50%).
+            </p>
+            <span class="op2-empty-ghost-tag">Spazio riservato / libero</span>
+          </div>
+        </article>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // Audio Notification Synthesizer (Chime)
+    function playChime(isDone) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (isDone) {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now); // D5
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.12); // A5
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        }
+      } catch (e) {
+        // audio optional
+      }
+    }
+
+    const SECTIONS = [
+      {
+        id: 'sec-1',
+        title: 'CORE ARCHITECTURE & SYSTEM SHELL',
+        tier: 'high',
+        total: 8,
+        done: 8,
+        progress: 100,
+        tasks: [
+          {
+            id: 't-1',
+            wbs: '1.1.1',
+            title: 'Configurazione Server Vite & StrictPort (:5777)',
+            priority: 'Alta',
+            done: true,
+            progress: 100,
+            howto: [
+              '1. Aprire vite.config.ts.',
+              '2. Inserire blocco server: { port: 5777, strictPort: true, host: true }.',
+              '3. Verificare build con npm run build.'
+            ],
+            substeps: [
+              { id: 's-1-1', text: 'vite.config.ts configurato con strictPort: true', done: true },
+              { id: 's-1-2', text: 'Base path configurato come relative \'./\' per compatibilità sandbox', done: true }
+            ]
+          },
+          {
+            id: 't-2',
+            wbs: '1.1.2',
+            title: 'Prevenzione Process-Leakage & Health Check',
+            priority: 'Media',
+            done: true,
+            progress: 100,
+            howto: [
+              '1. Implementare trap per segnali di chiusura nel runner di sviluppo.',
+              '2. Verificare tramite curl -I http://localhost:5777/ la salute del server.'
+            ],
+            substeps: [
+              { id: 's-2-1', text: 'Script diagnostico di porta per verificare processi attivi', done: true },
+              { id: 's-2-2', text: 'Graceful shutdown implementato su segnali SIGINT e SIGTERM', done: true }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'sec-2',
+        title: 'DASHBOARD & COCKPIT ESECUTIVO (OVERVIEW)',
+        tier: 'high',
+        total: 7,
+        done: 7,
+        progress: 100,
+        tasks: [
+          {
+            id: 't-3',
+            wbs: '2.1.1',
+            title: 'Cockpit Planet Progress Ring & Gauge Circolare',
+            priority: 'Alta',
+            done: true,
+            progress: 100,
+            howto: ['1. Disegnare il cerchio SVG con calcolo circonferenza 2*PI*R.', '2. Agganciare stato avanzamento reale task.'],
+            substeps: [{ id: 's-3-1', text: 'Calcolo strokeDashoffset reattivo', done: true }]
+          }
+        ]
+      },
+      {
+        id: 'sec-3',
+        title: 'PROJECTS WORKBENCH & STUDIO RAMI',
+        tier: 'high',
+        total: 8,
+        done: 6,
+        progress: 75,
+        tasks: [
+          {
+            id: 't-4',
+            wbs: '3.5',
+            title: 'Canvas Spaziale Multi-Finestra 2D/3D',
+            priority: 'Media',
+            done: false,
+            progress: 65,
+            howto: [
+              '1. Integrare SpatialCanvasView.tsx nella tab canvas-spaziale.',
+              '2. Calcolare le posizioni dei nodi con algoritmo di layout ad albero radiale.',
+              '3. Renderizzare le curve Bézier SVG tra i nodi interconnessi.'
+            ],
+            substeps: [
+              { id: 's-4-1', text: 'Canvas infinito con pan e zoom fluido', done: true },
+              { id: 's-4-2', text: 'Finestre fluttuanti in vetro satinato trascinabili', done: true },
+              { id: 's-4-3', text: 'Curve Bézier SVG che collegano i rami genitori ai figli', done: false }
+            ]
+          },
+          {
+            id: 't-5',
+            wbs: '3.6',
+            title: 'Memoria · Dati · Servizi',
+            priority: 'Media',
+            done: false,
+            progress: 20,
+            howto: ['1. Collegare i connettori MCP attivi.', '2. Gestire snapshot di ripristino sandbox.'],
+            substeps: [{ id: 's-5-1', text: 'Integrazione store persistente locale', done: false }]
+          }
+        ]
+      },
+      {
+        id: 'sec-4',
+        title: 'RESOURCE HUB & ASK SOURCE DRAWER',
+        tier: 'high',
+        total: 2,
+        done: 2,
+        progress: 100,
+        tasks: [
+          {
+            id: 't-6',
+            wbs: '4.1',
+            title: 'Ask Source Drawer con Ricerca Vettoriale',
+            priority: 'Media',
+            done: true,
+            progress: 100,
+            howto: ['1. Drawer laterale con indicizzazione risorse e filtri veloci.'],
+            substeps: [{ id: 's-6-1', text: 'Query cache su catalogo risorse', done: true }]
+          }
+        ]
+      },
+      {
+        id: 'sec-5',
+        title: 'AI AGENTS, MCP & INTEGRAZIONI ESTERNE',
+        tier: 'low',
+        total: 3,
+        done: 1,
+        progress: 33,
+        tasks: [
+          {
+            id: 't-7',
+            wbs: '5.1',
+            title: 'AI Wizard (Generatore Task & Rami)',
+            priority: 'Media',
+            done: false,
+            progress: 50,
+            howto: ['1. Prompt handoff verso Claude/Gemini.', '2. Validazione JSON rami generati.'],
+            substeps: [{ id: 's-7-1', text: 'Form template generator', done: true }, { id: 's-7-2', text: 'Streaming parsing', done: false }]
+          },
+          {
+            id: 't-8',
+            wbs: '5.3',
+            title: 'MCP Hub & Suite Strumenti (Postgres, GitHub, Zapier)',
+            priority: 'Media',
+            done: false,
+            progress: 15,
+            howto: ['1. Connettere il server MCP locale per sincronizzare risorse e tabelle.'],
+            substeps: [{ id: 's-8-1', text: 'Server MCP bridge configurato', done: false }]
+          }
+        ]
+      },
+      {
+        id: 'sec-6',
+        title: 'TEST, COLLAUDO & OTTIMIZZAZIONE',
+        tier: 'avg',
+        total: 2,
+        done: 1,
+        progress: 50,
+        tasks: [
+          {
+            id: 't-9',
+            wbs: '6.2',
+            title: 'Collaudo Viewport 100% Full-Screen & Zero Dead-Space',
+            priority: 'Alta',
+            done: false,
+            progress: 70,
+            howto: ['1. Ispezionare altezze delle schede e scrolling dei container.'],
+            substeps: [{ id: 's-9-1', text: 'Verifica padding 0 dead space', done: true }, { id: 's-9-2', text: 'Collaudo schermi 1080p e 4K', done: false }]
+          }
+        ]
+      }
+    ];
+
+    let currentFilter = 'all';
+    let expandedSections = { 'sec-1': true, 'sec-3': true }; // default open first and active
+    let expandedTasks = { 't-4': true }; // default open first to-do task
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.getElementById('tab-all').className = filter === 'all' ? 'is-active' : '';
+      document.getElementById('tab-todo').className = filter === 'todo' ? 'is-active' : '';
+      document.getElementById('tab-done').className = filter === 'done' ? 'is-active' : '';
+      renderSections();
+    }
+
+    function toggleSection(secId) {
+      expandedSections[secId] = !expandedSections[secId];
+      renderSections();
+    }
+
+    function toggleTask(taskId) {
+      expandedTasks[taskId] = !expandedTasks[taskId];
+      renderSections();
+    }
+
+    function toggleTaskDone(secId, taskId) {
+      const sec = SECTIONS.find(s => s.id === secId);
+      if (!sec) return;
+      const t = sec.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      t.done = !t.done;
+      t.progress = t.done ? 100 : 50;
+      playChime(t.done);
+      renderSections();
+    }
+
+    function toggleSubstep(secId, taskId, subId) {
+      const sec = SECTIONS.find(s => s.id === secId);
+      if (!sec) return;
+      const t = sec.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      const sub = t.substeps.find(s => s.id === subId);
+      if (!sub) return;
+      sub.done = !sub.done;
+      playChime(sub.done);
+      renderSections();
+    }
+
+    function toggleExpandAll() {
+      const allOpen = SECTIONS.every(s => expandedSections[s.id]);
+      if (allOpen) {
+        expandedSections = {};
+        document.getElementById('btn-toggle-all').textContent = 'Espandi tutte (6)';
+      } else {
+        SECTIONS.forEach(s => expandedSections[s.id] = true);
+        document.getElementById('btn-toggle-all').textContent = 'Chiudi tutte (6)';
+      }
+      renderSections();
+    }
+
+    function renderSections() {
+      const container = document.getElementById('sections-container');
+      container.innerHTML = '';
+
+      SECTIONS.forEach(sec => {
+        const isExpanded = Boolean(expandedSections[sec.id]);
+        const secGroup = document.createElement('div');
+        secGroup.className = 'op2-sec-group';
+
+        // Filter tasks
+        const visibleTasks = sec.tasks.filter(t => {
+          if (currentFilter === 'todo') return !t.done;
+          if (currentFilter === 'done') return t.done;
+          return true;
+        });
+
+        // Section row
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = `op2-sec-pill-row is-tier-${sec.tier} ${isExpanded ? 'is-expanded' : ''}`;
+        row.onclick = () => toggleSection(sec.id);
+        row.innerHTML = `
+          <span class="op2-sec-folder-badge">
+            ${isExpanded ? '📂' : '📁'}
+          </span>
+          <span class="op2-sec-pill-title" title="${sec.title}">${sec.title}</span>
+          <span class="op2-sec-right">
+            <span class="op2-sec-pct-pill">
+              <span>${sec.done}/${sec.total}</span>
+              <strong>${sec.progress}%</strong>
+            </span>
+            <span class="op2-sec-chevron">${isExpanded ? '▼' : '▶'}</span>
+          </span>
+        `;
+        secGroup.appendChild(row);
+
+        // Accordion tasks container
+        if (isExpanded) {
+          const tasksContainer = document.createElement('div');
+          tasksContainer.className = 'op2-sec-tasks-container';
+
+          if (visibleTasks.length > 0) {
+            visibleTasks.forEach(task => {
+              const isTaskOpen = Boolean(expandedTasks[task.id]);
+              const checkDone = task.substeps.filter(s => s.done).length;
+
+              const taskCard = document.createElement('div');
+              taskCard.className = `op2-task-card ${isTaskOpen ? 'is-open' : ''} ${task.done ? 'is-done' : ''}`;
+
+              taskCard.innerHTML = `
+                <div class="op2-task-head">
+                  <button type="button" class="op2-task-check ${task.done ? 'is-checked' : ''}" title="${task.done ? 'Riapri task' : 'Completa task'}">
+                    ${task.done ? '✓' : ''}
+                  </button>
+                  <button type="button" class="op2-task-summary">
+                    <div class="op2-task-meta">
+                      <span class="op2-prio-txt is-${task.priority.toLowerCase()}">${task.priority}</span>
+                      <span class="op2-pct-txt">${task.done ? '100%' : task.progress + '%'}</span>
+                      <span class="op2-wbs-chip">WBS ${task.wbs}</span>
+                    </div>
+                    <strong class="op2-task-title">${task.title}</strong>
+                  </button>
+                  <div class="op2-task-actions">
+                    <button type="button" class="op2-edit-form-btn">✎ Modifica nel Form</button>
+                    <button type="button" class="op2-expand-arrow-btn">${isTaskOpen ? '▼' : '▶'}</button>
+                  </div>
+                </div>
+
+                ${isTaskOpen ? `
+                  <div class="op2-task-body">
+                    <div class="op2-howto-block">
+                      <div class="op2-howto-label">
+                        <span>📖 COME FARLA</span>
+                      </div>
+                      <div class="op2-howto-lines">
+                        ${task.howto.map(l => `<p>${l}</p>`).join('')}
+                      </div>
+                    </div>
+
+                    ${task.substeps.length > 0 ? `
+                      <div class="op2-substeps-box">
+                        <span class="op2-substeps-head">SOTTOPASSAGGI DA MARCARE (${checkDone}/${task.substeps.length})</span>
+                        <ul class="op2-substeps-list">
+                          ${task.substeps.map(s => `
+                            <li class="${s.done ? 'is-done' : ''}">
+                              <button type="button" class="op2-substep-btn" data-sub-id="${s.id}">
+                                <span class="op2-substep-box ${s.done ? 'is-checked' : ''}">${s.done ? '✓' : ''}</span>
+                                <span>${s.text}</span>
+                              </button>
+                            </li>
+                          `).join('')}
+                        </ul>
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+              `;
+
+              // Hook up task actions
+              taskCard.querySelector('.op2-task-check').onclick = (e) => {
+                e.stopPropagation();
+                toggleTaskDone(sec.id, task.id);
+              };
+              taskCard.querySelector('.op2-task-summary').onclick = () => toggleTask(task.id);
+              taskCard.querySelector('.op2-expand-arrow-btn').onclick = (e) => {
+                e.stopPropagation();
+                toggleTask(task.id);
+              };
+
+              taskCard.querySelectorAll('.op2-substep-btn').forEach(btn => {
+                const subId = btn.getAttribute('data-sub-id');
+                btn.onclick = (e) => {
+                  e.stopPropagation();
+                  toggleSubstep(sec.id, task.id, subId);
+                };
+              });
+
+              tasksContainer.appendChild(taskCard);
+            });
+          } else {
+            const emptyNotice = document.createElement('div');
+            emptyNotice.className = 'op-empty';
+            emptyNotice.style.padding = '8px 12px';
+            emptyNotice.style.fontSize = '12px';
+            emptyNotice.textContent = currentFilter === 'todo'
+              ? 'Tutte le task di questa sezione sono completate! ✓'
+              : 'Nessuna task in questa sezione per il filtro selezionato.';
+            tasksContainer.appendChild(emptyNotice);
+          }
+
+          secGroup.appendChild(tasksContainer);
+        }
+
+        container.appendChild(secGroup);
+      });
+    }
+
+    // Initial render
+    renderSections();
+  </script>
+</body>
+</html>

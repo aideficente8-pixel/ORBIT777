@@ -1,0 +1,9 @@
+Leggi il brief allegato (ORBIT777_AUDIT_BRIEF.md) e guarda i 5 screenshot reali di ORBIT 777 (Dashboard, Projects › Panoramica col Workbench, Projects › INFO, Canvas Spaziale e Resource Hub).
+
+Dammi una review spietatamente onesta da Senior Product Designer & Architect:
+1. Diagnosi a freddo: cosa funziona davvero bene e cosa frena o confonde l'esperienza.
+2. Top 5 cose da togliere, accorpare o semplificare subito.
+3. Top 3 miglioramenti UX/Prodotto ad alto impatto per l'uso quotidiano (con i miei progetti ORBIT 777, POSB e FORMA).
+4. Una roadmap consigliata in 3 step concreti.
+
+NON scrivere codice in questa prima risposta: voglio prima la tua opinione chiara e diretta.

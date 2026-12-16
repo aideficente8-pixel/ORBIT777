@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>ORBIT 777 · 5 Proposte di Layout Scheda INFO</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #04070e;
+      --card-bg: #080d1c;
+      --card-border: #162035;
+      --card-border-strong: #243556;
+      --neon-lime: #39ff14;
+      --royal-blue: #3b82f6;
+      --ink-primary: #f8fafc;
+      --ink-muted: #94a3b8;
+    }
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .orbit-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      position: relative;
+    }
+    .orbit-card:hover {
+      border-color: rgba(57, 255, 20, 0.35);
+    }
+    .kpi-chip {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--neon-lime);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tab-pill {
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .tab-pill.active {
+      background: rgba(57, 255, 20, 0.15);
+      border-color: var(--neon-lime);
+      color: var(--neon-lime);
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.2);
+    }
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--neon-lime);
+    }
+  </style>
+</head>
+<body class="p-6 min-h-screen">
+  <div class="max-w-7xl mx-auto space-y-6">
+    
+    <!-- Top Header & Concept Switcher -->
+    <header class="border-b border-[#162035] pb-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#39ff14] shadow-[0_0_8px_#39ff14]"></span>
+            <span class="text-xs uppercase tracking-widest text-[#94a3b8] font-bold">ORBIT 777 · UX Architecture Redesign</span>
+          </div>
+          <h1 class="text-2xl font-black tracking-tight text-white mt-1">
+            5 Soluzioni di Design per la Scheda <span class="text-[#39ff14]">INFO &amp; Riferimenti Visivi</span>
+          </h1>
+          <p class="text-xs text-[#94a3b8] mt-1 max-w-2xl">
+            Risoluzione dell'ingombro sproporzionato della galleria mockup: ridimensionamento a scala naturale paragonabile alla card <span class="text-white font-semibold">Procedura</span> con densità armonica 100% full-viewport.
+          </p>
+        </div>
+
+        <!-- Concept Nav Tabs -->
+        <div class="flex flex-wrap gap-2 bg-[#080d1c] p-1.5 rounded-xl border border-[#162035]">
+          <button onclick="switchConcept(1)" id="btn-1" class="tab-pill active px-3 py-1.5 rounded-lg text-xs font-semibold border border-transparent">
+            1. Triade Paritetica
+          </button>
+          <button onclick="switchConcept(2)" id="btn-2" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-transparent text-[#94a3b8]">
+            2. Visual Dock Laterale
+          </button>
+          <button onclick="switchConcept(3)" id="btn-3" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-transparent text-[#94a3b8]">
+            3. Bento 4-Cards Equal
+          </button>
+          <button onclick="switchConcept(4)" id="btn-4" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-transparent text-[#94a3b8]">
+            4. Executive PiP Preview
+          </button>
+          <button onclick="switchConcept(5)" id="btn-5" class="tab-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-transparent text-[#94a3b8]">
+            5. Studio Duo Gemellato
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Concept Description & Metriche -->
+    <div id="concept-summary" class="bg-[#0b1329] border border-[#1e2f4f] rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <!-- Injected dynamically via JS -->
+    </div>
+
+    <!-- Live Interactive Wireframe / Layout Stage -->
+    <main id="layout-stage" class="min-h-[580px] transition-all duration-200">
+      <!-- Injected dynamically via JS -->
+    </main>
+
+  </div>
+
+  <script>
+    const concepts = {
+      1: {
+        id: 1,
+        title: "Opzione 1: Triade Superiore Paritetica (Scopo · Procedura · Screenshot)",
+        pill: "Consigliata · Massima Rispondenza alla richiesta",
+        desc: "La card Screenshot viene inserita nella stessa identica fila orizzontale di Scopo e Procedura, con la medesima altezza (~200px) e larghezza proporzionata. La dropzone quando ci sono 0 immagini è compatta e ordinata. Al click sull'immagine si apre il lightbox a tutto schermo.",
+        dimensions: "Card Screenshot: 30% larghezza, altezza fissa 200px (esattamente come Procedura)",
+        pros: "Zero spazio sprecato, leggibilità del testo al 100%, equilibrio visivo Bento immediato.",
+        html: `
+          <div class="grid grid-cols-12 gap-3">
+            <!-- Colonna Sinistra: Cartelle Progetto (rappresentativa 25%) -->
+            <div class="col-span-3 orbit-card border-[#162035] p-3 text-xs flex flex-col justify-between">
+              <div>
+                <div class="text-[10px] text-[#94a3b8] uppercase font-bold tracking-wider mb-2">📁 Cartelle Progetto (270px)</div>
+                <div class="space-y-1">
+                  <div class="p-1.5 rounded bg-white/5 border border-white/10 text-white font-medium flex items-center gap-1.5">
+                    <span>📂</span> 3.6 Memoria · Dati · Servizi
+                  </div>
+                  <div class="p-1.5 rounded hover:bg-white/5 text-[#94a3b8] flex items-center gap-1.5">
+                    <span>📁</span> 5.2 AI Guardian
+                  </div>
+                  <div class="p-1.5 rounded hover:bg-white/5 text-[#94a3b8] flex items-center gap-1.5">
+                    <span>📁</span> 1.2 Obsidian Visual System
+                  </div>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[#162035] text-[10px] text-[#94a3b8]">
+                Albero navigazione sincronizzato
+              </div>
+            </div>
+
+            <!-- Area Contenuti Destra (75%) -->
+            <div class="col-span-9 space-y-3">
+              <!-- FILA 1: LA TRIADE (Scopo | Procedura | Riferimenti Visivi) -->
+              <div class="grid grid-cols-3 gap-3">
+                
+                <!-- 1.1 SCOPO -->
+                <div class="orbit-card flex flex-col justify-between min-h-[190px]">
+                  <div>
+                    <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                      <span class="kpi-chip">🎯 Scopo</span>
+                      <span class="text-[10px] text-[#94a3b8]">Obiettivo</span>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                      Garantire l'integrità strutturale dei dati, la persistenza su disco e l'interoperabilità con sistemi esterni ad alte prestazioni.
+                    </p>
+                  </div>
+                  <div class="text-[10px] text-[#39ff14] font-mono mt-2">WBS 3.6 · Core Persistence</div>
+                </div>
+
+                <!-- 1.2 PROCEDURA (Il riferimento di dimensione!) -->
+                <div class="orbit-card flex flex-col justify-between min-h-[190px] border-[#39ff14]/30 bg-[#080f22]">
+                  <div>
+                    <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                      <span class="kpi-chip text-[#39ff14]">📖 Procedura (Riferimento)</span>
+                      <button class="text-[10px] text-[#94a3b8] hover:text-white">Modifica</button>
+                    </div>
+                    <div class="space-y-1.5 text-xs text-slate-300">
+                      <div class="flex items-start gap-1.5">
+                        <span class="step-badge">1</span>
+                        <span>Sviluppare tab memoria-dati-servizi.</span>
+                      </div>
+                      <div class="flex items-start gap-1.5">
+                        <span class="step-badge">2</span>
+                        <span>Mostrare gli schemi e i connettori attivi.</span>
+                      </div>
+                      <div class="flex items-start gap-1.5">
+                        <span class="step-badge">3</span>
+                        <span>Fornire pulsanti di test connessione e validazione.</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="text-[10px] text-[#94a3b8] flex items-center justify-between mt-2 pt-1.5 border-t border-[#162035]">
+                    <span>3 passaggi guidati</span>
+                    <span class="text-[#39ff14]">✓ Pronto</span>
+                  </div>
+                </div>
+
+                <!-- 1.3 RIFERIMENTI VISIVI (POCO PIÙ GRANDE / STESSA ALTEZZA DI PROCEDURA!) -->
+                <div class="orbit-card flex flex-col justify-between min-h-[190px] border-[#3b82f6]/40 bg-[#060c1c]">
+                  <div>
+                    <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                      <span class="kpi-chip text-[#3b82f6]">🖼️ Screenshot / Mockup</span>
+                      <button class="text-[10px] px-2 py-0.5 rounded bg-[#3b82f6]/10 text-[#3b82f6] border border-[#3b82f6]/30 hover:bg-[#3b82f6]/20">
+                        + Carica
+                      </button>
+                    </div>
+                    <!-- Dropzone compatta o preview screenshot -->
+                    <div class="h-28 rounded-lg border border-dashed border-[#243556] bg-black/30 flex flex-col items-center justify-center text-center p-2 group hover:border-[#39ff14] transition-all cursor-pointer">
+                      <svg class="w-6 h-6 text-[#94a3b8] group-hover:text-[#39ff14] mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                      <span class="text-[11px] text-white font-semibold">Trascina o clicca</span>
+                      <span class="text-[9px] text-[#94a3b8]">Screenshot mockup 16:9</span>
+                    </div>
+                  </div>
+                  <div class="text-[10px] text-[#94a3b8] flex items-center justify-between mt-1">
+                    <span>0 immagini</span>
+                    <span class="text-[#3b82f6] hover:underline cursor-pointer">Apri Lightbox →</span>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- FILA 2: RISORSE (Full width o 2-col) -->
+              <div class="orbit-card">
+                <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                  <span class="kpi-chip">🔗 Risorse Hub Collegate</span>
+                  <button class="text-[10px] text-[#94a3b8] hover:text-white">+ Risorsa</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] flex items-center justify-between text-xs">
+                    <div>
+                      <div class="font-semibold text-white">Meteor Comets HD</div>
+                      <div class="text-[10px] text-[#94a3b8]">Pioggia luminosa CSS</div>
+                    </div>
+                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400">personal-design</span>
+                  </div>
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] flex items-center justify-between text-xs">
+                    <div>
+                      <div class="font-semibold text-white">Ripple Sonar HD</div>
+                      <div class="text-[10px] text-[#94a3b8]">Onde concentriche MagicUI</div>
+                    </div>
+                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400">personal-design</span>
+                  </div>
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] flex items-center justify-between text-xs">
+                    <div>
+                      <div class="font-semibold text-white">Flickering Grid HD</div>
+                      <div class="text-[10px] text-[#94a3b8]">Canvas Retina MagicUI</div>
+                    </div>
+                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400">personal-design</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- FILA 3: NOTE, ALTERNATIVE, AI HANDOFF -->
+              <div class="grid grid-cols-3 gap-3">
+                <div class="orbit-card">
+                  <span class="kpi-chip mb-1">📝 Note / Idee</span>
+                  <p class="text-xs text-slate-300 mt-1">• Aggiungere migrazioni automatiche dello schema con Prisma o Drizzle.</p>
+                </div>
+                <div class="orbit-card">
+                  <span class="kpi-chip mb-1">⚖️ Alternative</span>
+                  <p class="text-xs text-slate-300 mt-1">• Modelli non tipizzati: generano bug a catena e corruzione dello stato.</p>
+                </div>
+                <div class="orbit-card">
+                  <span class="kpi-chip mb-1">🤖 AI Handoff</span>
+                  <p class="text-xs text-slate-300 mt-1">Prompt Bridge ChatGPT Plus &amp; Gemini Live sincronizzati.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      2: {
+        id: 2,
+        title: "Opzione 2: Visual Media Dock a Destra (Split Asimmetrico 65% / 35%)",
+        pill: "Focus Documentazione + Gallery Ispettore",
+        desc: "La colonna destra (35%) funge da ispettore multimediale a tutta altezza: accoglie lo screenshot in alto (con aspect ratio proporzionato) e il modulo AI Handoff in basso. La parte sinistra (65%) ha ampio respiro per Scopo, Procedura e Risorse in primo piano.",
+        dimensions: "Card Screenshot: Colonna laterale 35% larghezza, altezza controllata 220px",
+        pros: "I testi operativi hanno il doppio di larghezza, la galleria non spezza il flusso di lettura verticale.",
+        html: `
+          <div class="grid grid-cols-12 gap-3">
+            <!-- Colonna Sinistra Contenuti (65%) -->
+            <div class="col-span-8 space-y-3">
+              <!-- Scopo e Procedura Affiancati -->
+              <div class="grid grid-cols-2 gap-3">
+                <div class="orbit-card min-h-[180px]">
+                  <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                    <span class="kpi-chip">🎯 Scopo del Ramo</span>
+                    <span class="text-[10px] text-[#94a3b8]">WBS 3.6</span>
+                  </div>
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    Garantire l'integrità strutturale dei dati, la persistenza e l'interoperabilità con sistemi esterni.
+                  </p>
+                </div>
+
+                <div class="orbit-card min-h-[180px] border-[#39ff14]/30">
+                  <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                    <span class="kpi-chip text-[#39ff14]">📖 Procedura Esecutiva</span>
+                    <button class="text-[10px] text-[#94a3b8]">Modifica</button>
+                  </div>
+                  <div class="space-y-1.5 text-xs text-slate-300">
+                    <div class="flex items-start gap-1.5"><span class="step-badge">1</span><span>Sviluppare tab memoria-dati-servizi.</span></div>
+                    <div class="flex items-start gap-1.5"><span class="step-badge">2</span><span>Mostrare gli schemi e i connettori attivi.</span></div>
+                    <div class="flex items-start gap-1.5"><span class="step-badge">3</span><span>Fornire pulsanti di test connessione.</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Risorse Hub -->
+              <div class="orbit-card">
+                <span class="kpi-chip mb-2">🔗 Risorse Collegate</span>
+                <div class="grid grid-cols-3 gap-2 mt-1">
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] text-xs">
+                    <div class="font-bold text-white">Meteor Comets HD</div>
+                    <div class="text-[10px] text-[#94a3b8]">CSS Canvas</div>
+                  </div>
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] text-xs">
+                    <div class="font-bold text-white">Ripple Sonar HD</div>
+                    <div class="text-[10px] text-[#94a3b8]">MagicUI Vettoriale</div>
+                  </div>
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] text-xs">
+                    <div class="font-bold text-white">Flickering Grid HD</div>
+                    <div class="text-[10px] text-[#94a3b8]">Micro-scintille</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Note & Alternative -->
+              <div class="grid grid-cols-2 gap-3">
+                <div class="orbit-card">
+                  <span class="kpi-chip mb-1">📝 Note &amp; Idee</span>
+                  <p class="text-xs text-slate-300 mt-1">• Schema migrations automatiche con Prisma.</p>
+                </div>
+                <div class="orbit-card">
+                  <span class="kpi-chip mb-1">⚖️ Alternative</span>
+                  <p class="text-xs text-slate-300 mt-1">• Modelli non tipizzati generano inconsistenza.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Colonna Destra Media Dock (35%) -->
+            <div class="col-span-4 space-y-3">
+              <!-- Visual Gallery Dock -->
+              <div class="orbit-card border-[#3b82f6]/40 min-h-[260px] flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                    <span class="kpi-chip text-[#3b82f6]">📸 Gallery &amp; Screenshot</span>
+                    <button class="text-[10px] px-2 py-0.5 rounded bg-[#3b82f6]/20 text-[#3b82f6]">+ Carica</button>
+                  </div>
+                  <div class="h-36 rounded-lg border border-dashed border-[#243556] bg-black/40 flex flex-col items-center justify-center p-3 text-center">
+                    <svg class="w-8 h-8 text-[#94a3b8] mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span class="text-xs text-white font-medium">Nessuna immagine</span>
+                    <span class="text-[10px] text-[#94a3b8] mt-0.5">Trascina o clicca per caricare</span>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-[#162035] flex items-center justify-between text-[10px] text-[#94a3b8]">
+                  <span>Visual Inspector</span>
+                  <span class="text-[#3b82f6]">100% Fit</span>
+                </div>
+              </div>
+
+              <!-- AI Handoff integrato nel dock -->
+              <div class="orbit-card bg-[#050b18]">
+                <span class="kpi-chip mb-1">🤖 AI Handoff Dock</span>
+                <p class="text-xs text-slate-300 mt-1">Prompt Bridge ChatGPT Plus pronto per la sessione.</p>
+                <button class="mt-2 text-[10px] w-full py-1 rounded bg-white/5 border border-white/10 text-slate-300 hover:text-white">
+                  Copia prompt di handoff
+                </button>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      3: {
+        id: 3,
+        title: "Opzione 3: Bento Grid 4-Cards Quadrate (Simmetria Totale)",
+        pill: "Struttura Geometrica Pura Artone",
+        desc: "La riga superiore è divisa esattamente in 4 colonne di pari larghezza (25% ciascuna): 1. Scopo, 2. Procedura, 3. Risorse, 4. Screenshot. Tutte e quattro le card hanno la stessa altezza esatta (210px), formando un nastro Bento perfetto.",
+        dimensions: "Card Screenshot: 25% larghezza, altezza fissa 210px",
+        pros: "Estetica rigorosa, allineamento pixel-perfect, nessuna card domina sulle altre.",
+        html: `
+          <div class="space-y-3">
+            <!-- 4 CARDS SUPERIORI UGUALI -->
+            <div class="grid grid-cols-4 gap-3">
+              <div class="orbit-card min-h-[210px] flex flex-col justify-between">
+                <div>
+                  <div class="pb-1.5 mb-2 border-b border-[#162035] flex items-center justify-between">
+                    <span class="kpi-chip">🎯 Scopo</span>
+                    <span class="text-[10px] text-[#94a3b8]">WBS 3.6</span>
+                  </div>
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    Garantire l'integrità strutturale dei dati, la persistenza e l'interoperabilità con sistemi esterni.
+                  </p>
+                </div>
+                <div class="text-[10px] text-[#94a3b8]">Core Architecture</div>
+              </div>
+
+              <div class="orbit-card min-h-[210px] flex flex-col justify-between border-[#39ff14]/30">
+                <div>
+                  <div class="pb-1.5 mb-2 border-b border-[#162035] flex items-center justify-between">
+                    <span class="kpi-chip text-[#39ff14]">📖 Procedura</span>
+                    <span class="text-[10px] text-[#94a3b8]">3 Step</span>
+                  </div>
+                  <div class="space-y-1.5 text-xs text-slate-300">
+                    <div class="flex items-start gap-1.5"><span class="step-badge">1</span><span>Sviluppo tab dati</span></div>
+                    <div class="flex items-start gap-1.5"><span class="step-badge">2</span><span>Schemi connettori</span></div>
+                    <div class="flex items-start gap-1.5"><span class="step-badge">3</span><span>Pulsanti di test</span></div>
+                  </div>
+                </div>
+                <div class="text-[10px] text-[#39ff14]">Checklist attiva</div>
+              </div>
+
+              <div class="orbit-card min-h-[210px] flex flex-col justify-between">
+                <div>
+                  <div class="pb-1.5 mb-2 border-b border-[#162035] flex items-center justify-between">
+                    <span class="kpi-chip">🔗 Risorse</span>
+                    <span class="text-[10px] text-[#94a3b8]">3 Hub</span>
+                  </div>
+                  <div class="space-y-1.5 text-xs">
+                    <div class="p-1 rounded bg-black/30 border border-white/5 text-white">Meteor Comets HD</div>
+                    <div class="p-1 rounded bg-black/30 border border-white/5 text-white">Ripple Sonar HD</div>
+                    <div class="p-1 rounded bg-black/30 border border-white/5 text-white">Flickering Grid HD</div>
+                  </div>
+                </div>
+                <div class="text-[10px] text-[#94a3b8]">3 collegate</div>
+              </div>
+
+              <!-- CARD SCREENSHOT (PARI LIVELLO!) -->
+              <div class="orbit-card min-h-[210px] flex flex-col justify-between border-[#3b82f6]/40 bg-[#060c1c]">
+                <div>
+                  <div class="pb-1.5 mb-2 border-b border-[#162035] flex items-center justify-between">
+                    <span class="kpi-chip text-[#3b82f6]">🖼️ Mockup / Foto</span>
+                    <button class="text-[10px] text-[#3b82f6]">+ Carica</button>
+                  </div>
+                  <div class="h-28 rounded border border-dashed border-[#243556] bg-black/40 flex flex-col items-center justify-center p-2 text-center">
+                    <span class="text-xs text-white font-medium">Dropzone Mockup</span>
+                    <span class="text-[9px] text-[#94a3b8]">Compatta 1:1</span>
+                  </div>
+                </div>
+                <div class="text-[10px] text-[#3b82f6] flex justify-between">
+                  <span>0 Foto</span>
+                  <span>Lightbox ↗</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGA INFERIORE: 3 CARDS LARGHE -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="orbit-card">
+                <span class="kpi-chip mb-1">📝 Note / Idee</span>
+                <p class="text-xs text-slate-300 mt-1">• Schema migrations automatiche con Prisma.</p>
+              </div>
+              <div class="orbit-card">
+                <span class="kpi-chip mb-1">⚖️ Alternative</span>
+                <p class="text-xs text-slate-300 mt-1">• Modelli non tipizzati generano errori a runtime.</p>
+              </div>
+              <div class="orbit-card">
+                <span class="kpi-chip mb-1">🤖 AI Handoff</span>
+                <p class="text-xs text-slate-300 mt-1">Prompt Bridge ChatGPT Plus pronto per la sessione.</p>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      4: {
+        id: 4,
+        title: "Opzione 4: Executive Cockpit & Smart Picture-in-Picture (PiP)",
+        pill: "Massima Densità di Dati & Codice",
+        desc: "L'immagine è ridotta a una miniatura smart integrata nell'header (Picture-in-Picture di 120x68px con badge zoom). Lo spazio verticale viene interamente liberato per le schede informative, offrendo una vista operativa ad altissima leggibilità.",
+        dimensions: "Thumbnail PiP: 120px x 68px (hover per preview fluttuante, click per fullscreen)",
+        pros: "Zero spazio perso su schermi portatili o notebook, priorità assoluta ai dati e alla logica WBS.",
+        html: `
+          <div class="space-y-3">
+            <!-- Header Integrato con PiP Thumbnail -->
+            <div class="orbit-card flex items-center justify-between bg-gradient-to-r from-[#080d1c] to-[#0d1630]">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-[#39ff14]/10 border border-[#39ff14]/30 flex items-center justify-center text-lg">
+                  ⚡
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-white">WBS 3.6 · Memoria · Dati · Servizi</h3>
+                  <p class="text-xs text-[#94a3b8]">Integrità strutturale e persistenza atomica del workspace</p>
+                </div>
+              </div>
+
+              <!-- SMART PIP THUMBNAIL (Non ingombra la pagina!) -->
+              <div class="flex items-center gap-3">
+                <div class="w-28 h-16 rounded-lg border border-[#3b82f6]/50 bg-black/60 flex flex-col items-center justify-center p-1 cursor-pointer hover:border-[#39ff14] transition-all">
+                  <span class="text-[9px] text-[#3b82f6] font-bold">PICTURE IN PICTURE</span>
+                  <span class="text-[10px] text-white">0 Screenshot</span>
+                  <span class="text-[8px] text-[#94a3b8]">+ Carica</span>
+                </div>
+                <button class="px-3 py-1.5 rounded-lg bg-[#39ff14] text-black font-bold text-xs hover:bg-[#32e012]">
+                  Editor Studio Rami
+                </button>
+              </div>
+            </div>
+
+            <!-- Griglia Principale 2x2 Grande e Leggibile -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="orbit-card">
+                <span class="kpi-chip mb-2">🎯 Scopo del Ramo</span>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  Garantire l'integrità strutturale dei dati, la persistenza e l'interoperabilità con sistemi esterni ad alte prestazioni.
+                </p>
+              </div>
+
+              <div class="orbit-card border-[#39ff14]/30">
+                <span class="kpi-chip text-[#39ff14] mb-2">📖 Procedura Esecutiva</span>
+                <div class="space-y-1.5 text-xs text-slate-300">
+                  <div class="flex items-start gap-1.5"><span class="step-badge">1</span><span>Sviluppare tab memoria-dati-servizi.</span></div>
+                  <div class="flex items-start gap-1.5"><span class="step-badge">2</span><span>Mostrare gli schemi e i connettori attivi.</span></div>
+                  <div class="flex items-start gap-1.5"><span class="step-badge">3</span><span>Fornire pulsanti di test connessione.</span></div>
+                </div>
+              </div>
+
+              <div class="orbit-card">
+                <span class="kpi-chip mb-2">🔗 Risorse Hub Collegate</span>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] text-white">Meteor Comets HD</div>
+                  <div class="p-2 rounded bg-black/30 border border-[#162035] text-white">Ripple Sonar HD</div>
+                </div>
+              </div>
+
+              <div class="orbit-card">
+                <span class="kpi-chip mb-2">🤖 AI Handoff &amp; Note</span>
+                <p class="text-xs text-slate-300">• Chat Bridge ChatGPT Plus connesso.</p>
+                <p class="text-xs text-slate-300 mt-1">• Schema migrations con Prisma.</p>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      5: {
+        id: 5,
+        title: "Opzione 5: Studio Duo Gemellato (Procedura & Screenshot Fianco a Fianco)",
+        pill: "Il Match Perfetto con Procedura",
+        desc: "Card Procedura e Card Screenshot sono poste al centro della vista come 'gemelle' identiche in proporzione e altezza. A sinistra lo Scopo guida la visione, in basso le Risorse e le Note chiudono il Bento.",
+        dimensions: "Card Screenshot: identica in pixel e proporzioni alla Card Procedura (~340px x 210px)",
+        pros: "Perfetta corrispondenza concettuale: mentre leggi la procedura a sinistra, vedi il mockup di riferimento a destra.",
+        html: `
+          <div class="space-y-3">
+            <!-- RIGA SUPERIORE: SCOPO IN EVIDENZA -->
+            <div class="orbit-card flex items-center justify-between">
+              <div>
+                <span class="kpi-chip mb-1">🎯 Scopo Strategico del Nodo</span>
+                <p class="text-xs text-slate-300 mt-0.5">
+                  Garantire l'integrità strutturale dei dati, la persistenza e l'interoperabilità con sistemi esterni.
+                </p>
+              </div>
+              <span class="px-2.5 py-1 rounded bg-[#39ff14]/10 text-[#39ff14] border border-[#39ff14]/30 text-xs font-mono">
+                WBS 3.6
+              </span>
+            </div>
+
+            <!-- RIGA CENTRALE: LE DUE CARD GEMELLE (Procedura & Screenshot) -->
+            <div class="grid grid-cols-2 gap-3">
+              <!-- GEMELLA 1: PROCEDURA -->
+              <div class="orbit-card border-[#39ff14]/30 min-h-[220px] flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                    <span class="kpi-chip text-[#39ff14]">📖 Procedura Operativa</span>
+                    <button class="text-[10px] text-[#94a3b8]">Modifica</button>
+                  </div>
+                  <div class="space-y-2 text-xs text-slate-300">
+                    <div class="flex items-start gap-2">
+                      <span class="step-badge">1</span>
+                      <div>
+                        <div class="font-bold text-white">Sviluppo Modulo</div>
+                        <div class="text-[#94a3b8] text-[11px]">Sviluppare tab memoria-dati-servizi dentro ProjectsWorkspaceView.</div>
+                      </div>
+                    </div>
+                    <div class="flex items-start gap-2">
+                      <span class="step-badge">2</span>
+                      <div>
+                        <div class="font-bold text-white">Connettori</div>
+                        <div class="text-[#94a3b8] text-[11px]">Mostrare gli schemi e i connettori attivi.</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="text-[10px] text-[#94a3b8] pt-1.5 border-t border-[#162035] flex justify-between">
+                  <span>Guida step-by-step</span>
+                  <span class="text-[#39ff14]">100% Validato</span>
+                </div>
+              </div>
+
+              <!-- GEMELLA 2: SCREENSHOT (DIMENSIONE ESATTAMENTE IDENTICA A PROCEDURA!) -->
+              <div class="orbit-card border-[#3b82f6]/40 min-h-[220px] flex flex-col justify-between bg-[#060d1e]">
+                <div>
+                  <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#162035]">
+                    <span class="kpi-chip text-[#3b82f6]">🖼️ Riferimento Visivo / Mockup</span>
+                    <button class="text-[10px] px-2 py-0.5 rounded bg-[#3b82f6]/20 text-[#3b82f6] border border-[#3b82f6]/30">
+                      + Carica Immagine
+                    </button>
+                  </div>
+                  <div class="h-32 rounded-lg border border-dashed border-[#243556] bg-black/40 flex flex-col items-center justify-center p-3 text-center group hover:border-[#39ff14] transition-all cursor-pointer">
+                    <svg class="w-7 h-7 text-[#94a3b8] group-hover:text-[#39ff14] mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span class="text-xs text-white font-semibold">Dropzone Dimensionata a Procedura</span>
+                    <span class="text-[10px] text-[#94a3b8]">Rapporto d'aspetto perfetto senza vuoti</span>
+                  </div>
+                </div>
+                <div class="text-[10px] text-[#94a3b8] pt-1.5 border-t border-[#162035] flex justify-between">
+                  <span>0 immagini attuali</span>
+                  <span class="text-[#3b82f6] hover:underline cursor-pointer">Ingrandisci a schermo intero ↗</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGA INFERIORE: RISORSE & NOTE -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="orbit-card col-span-2">
+                <span class="kpi-chip mb-2">🔗 Risorse Hub Collegate</span>
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                  <div class="p-1.5 rounded bg-black/30 border border-white/5 text-white">Meteor Comets HD</div>
+                  <div class="p-1.5 rounded bg-black/30 border border-white/5 text-white">Ripple Sonar HD</div>
+                  <div class="p-1.5 rounded bg-black/30 border border-white/5 text-white">Flickering Grid HD</div>
+                </div>
+              </div>
+              <div class="orbit-card">
+                <span class="kpi-chip mb-1">🤖 AI Handoff</span>
+                <p class="text-xs text-slate-300 mt-1">ChatGPT Plus Prompt Bridge attivo.</p>
+              </div>
+            </div>
+          </div>
+        `
+      }
+    };
+
+    function renderConcept(id) {
+      const c = concepts[id];
+      const summaryEl = document.getElementById('concept-summary');
+      const stageEl = document.getElementById('layout-stage');
+
+      summaryEl.innerHTML = `
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#39ff14]/15 text-[#39ff14] border border-[#39ff14]/30">
+              ${c.pill}
+            </span>
+            <h2 class="text-base font-bold text-white">${c.title}</h2>
+          </div>
+          <p class="text-xs text-slate-300 max-w-3xl">${c.desc}</p>
+        </div>
+        <div class="text-right flex-shrink-0 border-l border-[#1e2f4f] pl-4">
+          <div class="text-[10px] text-[#94a3b8] uppercase font-bold">Proporzioni Card</div>
+          <div class="text-xs font-semibold text-[#39ff14]">${c.dimensions}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${c.pros}</div>
+        </div>
+      `;
+
+      stageEl.innerHTML = c.html;
+    }
+
+    function switchConcept(id) {
+      document.querySelectorAll('.tab-pill').forEach(btn => {
+        btn.classList.remove('active', 'border-[#39ff14]', 'text-[#39ff14]');
+        btn.classList.add('text-[#94a3b8]');
+      });
+      const activeBtn = document.getElementById('btn-' + id);
+      activeBtn.classList.add('active', 'border-[#39ff14]', 'text-[#39ff14]');
+      activeBtn.classList.remove('text-[#94a3b8]');
+
+      renderConcept(id);
+    }
+
+    // Init with Concept 1
+    renderConcept(1);
+  </script>
+</body>
+</html>

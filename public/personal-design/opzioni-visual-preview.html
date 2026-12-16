@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ORBIT 777 · Confronto Visivo 3 Opzioni per Screenshot nei Rami</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #07090D;
+      --bg-surface: #0E131F;
+      --bg-card: #141B2D;
+      --bg-card-hover: #1A233A;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-highlight: rgba(212, 255, 51, 0.35);
+      --text-primary: #F3F4F6;
+      --text-secondary: #9CA3AF;
+      --text-muted: #6B7280;
+      --accent-lime: #D4FF33;
+      --accent-cyan: #38BDF8;
+      --accent-magenta: #D946EF;
+      --accent-emerald: #22C55E;
+      --accent-amber: #F59E0B;
+      --font-body: 'Atkinson Hyperlegible', sans-serif;
+      --font-title: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.55;
+      padding: 24px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Topbar Header */
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .badge-777 {
+      background: var(--accent-lime);
+      color: #000;
+      font-family: var(--font-title);
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .header-title {
+      font-family: var(--font-title);
+      font-size: 18px;
+      font-weight: 800;
+      color: #FFF;
+    }
+
+    .header-sub {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* Switcher Pills */
+    .switcher-row {
+      display: flex;
+      gap: 10px;
+      background: var(--bg-surface);
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .opt-btn {
+      flex: 1;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-title);
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+    }
+
+    .opt-btn:hover {
+      background: var(--bg-card);
+      color: #FFF;
+    }
+
+    .opt-btn.active {
+      background: var(--bg-card);
+      border-color: var(--accent-lime);
+      color: #FFF;
+      box-shadow: 0 0 20px rgba(212, 255, 51, 0.12);
+    }
+
+    .opt-btn .opt-badge {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--accent-lime);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .opt-btn.active .opt-badge {
+      color: var(--accent-lime);
+    }
+
+    /* Option Container Stage */
+    .option-stage {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .option-stage.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Info Callout */
+    .callout-box {
+      background: rgba(212, 255, 51, 0.05);
+      border: 1px solid rgba(212, 255, 51, 0.25);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .callout-title {
+      font-family: var(--font-title);
+      font-weight: 700;
+      color: var(--accent-lime);
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .callout-desc {
+      color: var(--text-secondary);
+      font-size: 13.5px;
+    }
+
+    /* Mockup Studio Rami Viewport */
+    .mockup-viewport {
+      background: #090D16;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      min-height: 620px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Left Tree Sidebar */
+    .mockup-sidebar {
+      background: #0B101D;
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tree-header {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 0 6px;
+    }
+
+    .tree-node-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .tree-node-item:hover {
+      background: var(--bg-surface);
+      color: #FFF;
+    }
+
+    .tree-node-item.selected {
+      background: rgba(212, 255, 51, 0.1);
+      border: 1px solid var(--accent-lime);
+      color: #FFF;
+    }
+
+    .tree-check {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--accent-emerald);
+    }
+
+    .tree-indent-1 { padding-left: 20px; }
+    .tree-indent-2 { padding-left: 34px; }
+
+    /* Right Main Workbench */
+    .mockup-main {
+      padding: 20px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: var(--bg-canvas);
+    }
+
+    .node-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+    }
+
+    .node-title-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .wbs-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-magenta);
+      background: rgba(217, 70, 239, 0.15);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .node-main-heading {
+      font-family: var(--font-title);
+      font-size: 17px;
+      font-weight: 800;
+      color: #FFF;
+    }
+
+    /* Sub-branches Chips */
+    .subbranches-strip {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sub-chip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Content Cards */
+    .content-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 14px 18px;
+    }
+
+    .content-card-title {
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-lime);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .content-card-body {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* =======================================================
+       OPZIONE A SPECIFICS: TOP HERO BANNER
+       ======================================================= */
+    .opt-a-banner {
+      background: linear-gradient(180deg, #121829 0%, #0D121F 100%);
+      border: 1.5px solid var(--accent-cyan);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.15);
+    }
+
+    .banner-head-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .banner-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-title);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      letter-spacing: 0.5px;
+    }
+
+    .banner-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-action-mini {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: #FFF;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn-action-mini:hover {
+      border-color: var(--accent-lime);
+      color: var(--accent-lime);
+    }
+
+    .banner-screenshot-wrapper {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      max-height: 280px;
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      position: relative;
+    }
+
+    .banner-screenshot-wrapper img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+      object-position: top;
+      transition: transform 0.25s ease;
+    }
+
+    .banner-screenshot-wrapper:hover img {
+      transform: scale(1.02);
+    }
+
+    .zoom-hint {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #FFF;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* =======================================================
+       OPZIONE B SPECIFICS: GALLERIA NEI RIFERIMENTI VISIVI
+       ======================================================= */
+    .opt-b-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .gallery-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s ease;
+    }
+
+    .gallery-item:hover {
+      border-color: var(--accent-lime);
+      transform: translateY(-2px);
+    }
+
+    .gallery-img-box {
+      height: 160px;
+      overflow: hidden;
+      background: #000;
+      position: relative;
+    }
+
+    .gallery-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top;
+    }
+
+    .gallery-item-footer {
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .gallery-item-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #FFF;
+    }
+
+    /* =======================================================
+       OPZIONE C SPECIFICS: IBRIDA MINI-BADGE + GALLERIA
+       ======================================================= */
+    .opt-c-top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 8px;
+      padding: 8px 12px;
+      gap: 12px;
+    }
+
+    .c-thumb-preview {
+      width: 70px;
+      height: 44px;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .c-thumb-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .c-strip-text {
+      flex: 1;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .c-strip-text strong {
+      color: #FFF;
+      display: block;
+    }
+
+    /* Pro / Cons Table below each option */
+    .pro-cons-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 6px;
+    }
+
+    .pro-box, .cons-box {
+      background: var(--bg-surface);
+      border-radius: 8px;
+      padding: 12px 16px;
+    }
+
+    .pro-box { border-left: 3px solid var(--accent-emerald); }
+    .cons-box { border-left: 3px solid var(--accent-amber); }
+
+    .box-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .pro-box .box-label { color: var(--accent-emerald); }
+    .cons-box .box-label { color: var(--accent-amber); }
+
+    .pro-cons-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .pro-cons-list li::before {
+      margin-right: 6px;
+    }
+
+    .pro-box li::before { content: "✓"; color: var(--accent-emerald); font-weight: bold; }
+    .cons-box li::before { content: "•"; color: var(--accent-amber); font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <!-- Topbar Header -->
+  <header class="header-bar">
+    <div class="header-left">
+      <span class="badge-777">ORBIT 777 LAB</span>
+      <div>
+        <h1 class="header-title">Confronto Visivo · 3 Modalità di Visualizzazione Screenshot nei Rami</h1>
+        <p class="header-sub">Clicca sulle 3 opzioni in basso per vedere l'esatta resa visiva all'interno di Studio Rami (Form Progetto).</p>
+      </div>
+    </div>
+    <a href="/?section=projects" class="btn-action-mini" style="padding: 8px 14px; background: var(--accent-lime); color: #000; border: none;">
+      ← Torna al Form Progetto
+    </a>
+  </header>
+
+  <!-- Options Switcher Tabs -->
+  <nav class="switcher-row" aria-label="Selettore opzioni visuali">
+    <button type="button" class="opt-btn active" onclick="switchOption('A')">
+      <span class="opt-badge">Opzione A (Consigliata)</span>
+      <strong>🖼️ Banner in Alto in Evidenza</strong>
+      <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Screenshot subito sotto il titolo: impatto visivo immediato al 100%.</span>
+    </button>
+
+    <button type="button" class="opt-btn" onclick="switchOption('B')">
+      <span class="opt-badge">Opzione B (Tradizionale)</span>
+      <strong>📂 Galleria nei "Riferimenti Visivi"</strong>
+      <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Immagini nella loro scheda dedicata: testa pulita, scroll per vedere i mockups.</span>
+    </button>
+
+    <button type="button" class="opt-btn" onclick="switchOption('C')">
+      <span class="opt-badge">Opzione C (Ibrida)</span>
+      <strong>⚡ Mini-Badge in Alto + Galleria Completa</strong>
+      <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Striscia compatta in cima per non rubare altezza + galleria espansa in basso.</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================
+       OPZIONE A: BANNER IN ALTO IN EVIDENZA
+       ======================================================== -->
+  <section id="stage-A" class="option-stage active">
+    <div class="callout-box">
+      <div>
+        <div class="callout-title">OPZIONE A: Banner In Evidenza in Cima al Form Progetto</div>
+        <div class="callout-desc">Appena clicchi un nodo dall'albero (es. <em>2.1 Hero Stage</em> o <em>2 Dashboard</em>), appare subito il riquadro visuale con lo screenshot reale del componente!</div>
+      </div>
+      <span style="font-family: var(--font-mono); font-size: 12px; color: var(--accent-lime); background: rgba(0,0,0,0.4); padding: 4px 10px; border-radius: 6px;">
+        Priorità Visiva: MASSIMA
+      </span>
+    </div>
+
+    <!-- Live Mockup Viewport A -->
+    <div class="mockup-viewport">
+      <!-- Sidebar -->
+      <aside class="mockup-sidebar">
+        <span class="tree-header">Mappa del Form Progetto</span>
+        <div class="tree-node-item">
+          <span>📁 1 CORE ARCHITECTURE...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item">
+          <span>📁 2 DASHBOARD &amp; COCKPIT...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item selected tree-indent-1">
+          <span>📂 2.1 Hero Stage &amp; Progress...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item tree-indent-2">
+          <span>↳ 2.1.1 Card Progetto Attivo</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item tree-indent-1">
+          <span>📁 2.2 Kanban Esecutivo...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item">
+          <span>📁 3 PROJECTS WORKBENCH...</span>
+          <span class="tree-check">✓</span>
+        </div>
+      </aside>
+
+      <!-- Main Workbench A -->
+      <main class="mockup-main">
+        <div class="node-title-row">
+          <div class="node-title-left">
+            <span class="wbs-badge">WBS 2.1</span>
+            <h2 class="node-main-heading">Hero Stage &amp; Progress Gauge 100%</h2>
+          </div>
+          <span style="font-size: 12px; color: var(--accent-emerald); font-weight: 700;">✓ Completato · 100%</span>
+        </div>
+
+        <!-- THE VISUAL BANNER IN ALTO (OPZIONE A) -->
+        <div class="opt-a-banner">
+          <div class="banner-head-row">
+            <span class="banner-tag">
+              <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent-cyan);"></span>
+              🖼️ ANTEPRIMA VISIVA REALE · VISTA COCKPIT HERO CARD
+            </span>
+            <div class="banner-actions">
+              <button class="btn-action-mini" onclick="alert('Apertura Lightbox HD a schermo intero')">🔍 Ingrandisci HD</button>
+              <a href="/?section=overview" class="btn-action-mini">↗ Vai alla Vista Live</a>
+            </div>
+          </div>
+
+          <div class="banner-screenshot-wrapper">
+            <img src="/personal-design/screenshots/live_preview/hero_card_orbit777.jpg" alt="Screenshot Reale della Hero Card ORBIT 777">
+            <span class="zoom-hint">Passa il mouse per zoomare · Clicca per schermo intero</span>
+          </div>
+        </div>
+
+        <!-- Regular Form Sections Below -->
+        <div class="content-card" style="border-top: 3px solid var(--accent-lime);">
+          <div class="content-card-title">A COSA SERVE (Step 01)</div>
+          <p class="content-card-body">Rappresentare in modo chiaro e gratificante il livello di completamento dell'intero sistema operativo ORBIT 777 con calcolo matematico effettivo delle task chiuse.</p>
+        </div>
+
+        <div class="content-card" style="border-top: 3px solid var(--accent-cyan);">
+          <div class="content-card-title">FUNZIONALITÀ PRINCIPALI</div>
+          <p class="content-card-body">• Hero Card con gauge circolare 100% SVG.<br>• Badge dinamici: Task 30/31, Note 5, Chat AI 2.<br>• Azione rapida Sposta in Oggi e salto a Panoramica.</p>
+        </div>
+      </main>
+    </div>
+
+    <!-- Pro & Cons A -->
+    <div class="pro-cons-grid">
+      <div class="pro-box">
+        <div class="box-label">Vantaggi di Opzione A</div>
+        <ul class="pro-cons-list">
+          <li><strong>Zero sforzo mentale:</strong> vedi subito l'elemento grafico senza dover scorrere o cercare altre tab.</li>
+          <li><strong>Feedback immediato:</strong> perfetto quando mostri il progetto ad altri o fai review veloci.</li>
+          <li><strong>Interattivo:</strong> click per zoomare a pieno schermo e pulsante per andare direttamente alla pagina live.</li>
+        </ul>
+      </div>
+      <div class="cons-box">
+        <div class="box-label">Aspetto da Considerare</div>
+        <ul class="pro-cons-list">
+          <li>Occupa ~260px di altezza iniziale, spingendo leggermente in basso il testo descrittivo (può essere reso comprimibile con un toggle minimizza).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       OPZIONE B: GALLERIA NEI RIFERIMENTI VISIVI
+       ======================================================= -->
+  <section id="stage-B" class="option-stage">
+    <div class="callout-box">
+      <div>
+        <div class="callout-title">OPZIONE B: Galleria Dedicata nello Step "Riferimenti Visivi"</div>
+        <div class="callout-desc">La parte alta resta focalizzata solo su scopo e checklist; scorrendo in basso (o cliccando sul tab <em>03 · Riferimenti Visivi</em>), si apre la galleria degli screenshot.</div>
+      </div>
+      <span style="font-family: var(--font-mono); font-size: 12px; color: var(--accent-cyan); background: rgba(0,0,0,0.4); padding: 4px 10px; border-radius: 6px;">
+        Priorità Testo: MASSIMA
+      </span>
+    </div>
+
+    <!-- Live Mockup Viewport B -->
+    <div class="mockup-viewport">
+      <!-- Sidebar -->
+      <aside class="mockup-sidebar">
+        <span class="tree-header">Mappa del Form Progetto</span>
+        <div class="tree-node-item">
+          <span>📁 1 CORE ARCHITECTURE...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item selected">
+          <span>📂 2 DASHBOARD &amp; COCKPIT...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item tree-indent-1">
+          <span>📁 2.1 Hero Stage...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item tree-indent-1">
+          <span>📁 2.2 Kanban Esecutivo...</span>
+          <span class="tree-check">✓</span>
+        </div>
+      </aside>
+
+      <!-- Main Workbench B -->
+      <main class="mockup-main">
+        <div class="node-title-row">
+          <div class="node-title-left">
+            <span class="wbs-badge" style="color:var(--accent-lime); background:rgba(212,255,51,0.15);">WBS 2</span>
+            <h2 class="node-main-heading">DASHBOARD &amp; COCKPIT ESECUTIVO (OVERVIEW)</h2>
+          </div>
+          <span style="font-size: 12px; color: var(--accent-emerald); font-weight: 700;">✓ 100%</span>
+        </div>
+
+        <!-- Regular Text Cards First -->
+        <div class="content-card" style="border-top: 3px solid var(--accent-lime);">
+          <div class="content-card-title">A COSA SERVE (Step 01)</div>
+          <p class="content-card-body">Fornire una visione d'insieme istantanea dello stato del progetto ORBIT 777 e consentire decisioni operative in meno di 5 secondi.</p>
+        </div>
+
+        <div class="content-card" style="border-top: 3px solid var(--accent-cyan);">
+          <div class="content-card-title">FUNZIONALITÀ PRINCIPALI</div>
+          <p class="content-card-body">• Hero Card con gauge circolare di avanzamento.<br>• 4 quadranti operativi (In corso, Da iniziare, Bloccate, Completate).<br>• Selettore dei 6 stili visivi Bento.</p>
+        </div>
+
+        <!-- GALLERY INSIDE RIFERIMENTI VISIVI (OPZIONE B) -->
+        <div class="content-card" style="border-top: 3px solid var(--accent-magenta); background: #0F1524;">
+          <div class="content-card-title" style="color: var(--accent-magenta); display: flex; justify-content: space-between;">
+            <span>📸 RIFERIMENTI VISIVI &amp; SCREENSHOT REALI (3 IMMAGINI)</span>
+            <span style="font-size: 11px; text-transform: none; color: var(--text-muted);">Step 03 del Form</span>
+          </div>
+
+          <div class="opt-b-gallery">
+            <!-- Item 1 -->
+            <div class="gallery-item">
+              <div class="gallery-img-box">
+                <img src="/personal-design/screenshots/live_preview/dashboard_overview.png" alt="Dashboard Intera">
+              </div>
+              <div class="gallery-item-footer">
+                <span class="gallery-item-name">Overview Intera Bento</span>
+                <button class="btn-action-mini">Ingrandisci</button>
+              </div>
+            </div>
+
+            <!-- Item 2 -->
+            <div class="gallery-item">
+              <div class="gallery-img-box">
+                <img src="/personal-design/screenshots/live_preview/hero_card_orbit777.jpg" alt="Hero Card Dettaglio">
+              </div>
+              <div class="gallery-item-footer">
+                <span class="gallery-item-name">Hero Card 777</span>
+                <button class="btn-action-mini">Ingrandisci</button>
+              </div>
+            </div>
+
+            <!-- Item 3 -->
+            <div class="gallery-item">
+              <div class="gallery-img-box">
+                <img src="/personal-design/screenshots/6styles/stile_1_cyan_neon.png" alt="Stile 1 Cyan">
+              </div>
+              <div class="gallery-item-footer">
+                <span class="gallery-item-name">Stile 1 Cyan Neon</span>
+                <button class="btn-action-mini">Ingrandisci</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Pro & Cons B -->
+    <div class="pro-cons-grid">
+      <div class="pro-box">
+        <div class="box-label">Vantaggi di Opzione B</div>
+        <ul class="pro-cons-list">
+          <li><strong>Massima concentrazione sul testo:</strong> la parte alta resta ordinata per chi vuole solo leggere o editare la documentazione.</li>
+          <li><strong>Supporto multi-immagine:</strong> permette di raccogliere più screenshot diversi affiancati (es. dashboard intera + dettaglio widget).</li>
+        </ul>
+      </div>
+      <div class="cons-box">
+        <div class="box-label">Aspetto da Considerare</div>
+        <ul class="pro-cons-list">
+          <li>Bisogna scorrere verso il basso o filtrare con la pill "Step 03" per vedere le immagini; non si notano subito al primo secondo.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       OPZIONE C: IBRIDA (MINI-BADGE + GALLERIA)
+       ======================================================= -->
+  <section id="stage-C" class="option-stage">
+    <div class="callout-box">
+      <div>
+        <div class="callout-title">OPZIONE C: Ibrida (Mini-Badge Compatto in Alto + Galleria Completa in Basso)</div>
+        <div class="callout-desc">Il perfetto equilibrio: una strip compatta da soli 44px in alto con miniatura cliccabile (senza rubare spazio al testo) + la galleria dettagliata nella sezione Riferimenti Visivi.</div>
+      </div>
+      <span style="font-family: var(--font-mono); font-size: 12px; color: var(--accent-magenta); background: rgba(0,0,0,0.4); padding: 4px 10px; border-radius: 6px;">
+        Equilibrio: OTTIMALE
+      </span>
+    </div>
+
+    <!-- Live Mockup Viewport C -->
+    <div class="mockup-viewport">
+      <!-- Sidebar -->
+      <aside class="mockup-sidebar">
+        <span class="tree-header">Mappa del Form Progetto</span>
+        <div class="tree-node-item">
+          <span>📁 2 DASHBOARD &amp; COCKPIT...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item selected tree-indent-1">
+          <span>📂 2.1 Hero Stage &amp; Progress...</span>
+          <span class="tree-check">✓</span>
+        </div>
+        <div class="tree-node-item tree-indent-1">
+          <span>📁 2.2 Kanban Esecutivo...</span>
+          <span class="tree-check">✓</span>
+        </div>
+      </aside>
+
+      <!-- Main Workbench C -->
+      <main class="mockup-main">
+        <div class="node-title-row">
+          <div class="node-title-left">
+            <span class="wbs-badge">WBS 2.1</span>
+            <h2 class="node-main-heading">Hero Stage &amp; Progress Gauge 100%</h2>
+          </div>
+          <span style="font-size: 12px; color: var(--accent-emerald); font-weight: 700;">✓ Completato</span>
+        </div>
+
+        <!-- COMPACT STRIP IN ALTO (OPZIONE C) -->
+        <div class="opt-c-top-strip">
+          <div class="c-thumb-preview">
+            <img src="/personal-design/screenshots/live_preview/hero_card_orbit777.jpg" alt="Mini Preview">
+          </div>
+          <div class="c-strip-text">
+            <strong>Anteprima Visiva Reale: Hero Card ORBIT 777</strong>
+            <span>Screenshot reale live su porta 5777 collegato al WBS 2.1.</span>
+          </div>
+          <button class="btn-action-mini" style="border-color: var(--accent-cyan); color: var(--accent-cyan);" onclick="alert('Apertura Lightbox HD')">
+            🔍 Apri Screenshot HD
+          </button>
+        </div>
+
+        <!-- Regular Text Cards -->
+        <div class="content-card" style="border-top: 3px solid var(--accent-lime);">
+          <div class="content-card-title">A COSA SERVE (Step 01)</div>
+          <p class="content-card-body">Rappresentare in modo chiaro e gratificante il livello di completamento dell'intero sistema operativo ORBIT 777.</p>
+        </div>
+
+        <!-- Expanded Gallery Below in Visuals -->
+        <div class="content-card" style="border-top: 3px solid var(--accent-magenta);">
+          <div class="content-card-title" style="color:var(--accent-magenta);">RIFERIMENTI VISIVI COMPLETI (Step 03)</div>
+          <div class="opt-b-gallery" style="margin-top:8px;">
+            <div class="gallery-item">
+              <div class="gallery-img-box" style="height: 120px;">
+                <img src="/personal-design/screenshots/live_preview/hero_card_orbit777.jpg" alt="Hero Card">
+              </div>
+              <div class="gallery-item-footer">
+                <span class="gallery-item-name">Hero Card Dettaglio</span>
+                <button class="btn-action-mini">Zoom</button>
+              </div>
+            </div>
+            <div class="gallery-item">
+              <div class="gallery-img-box" style="height: 120px;">
+                <img src="/personal-design/screenshots/live_preview/dashboard_overview.png" alt="Dashboard">
+              </div>
+              <div class="gallery-item-footer">
+                <span class="gallery-item-name">Overview Completa</span>
+                <button class="btn-action-mini">Zoom</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Pro & Cons C -->
+    <div class="pro-cons-grid">
+      <div class="pro-box">
+        <div class="box-label">Vantaggi di Opzione C</div>
+        <ul class="pro-cons-list">
+          <li><strong>Altezza compatta:</strong> ruba solo 44px in alto, lasciando tutto il testo visibile a 15px senza dover scorrere.</li>
+          <li><strong>Doppio accesso:</strong> hai il colpo d'occhio immediato in cima con la miniatura e l'esplorazione completa più in basso.</li>
+        </ul>
+      </div>
+      <div class="cons-box">
+        <div class="box-label">Aspetto da Considerare</div>
+        <ul class="pro-cons-list">
+          <li>La miniatura in alto è piccola (70px), quindi per vedere i dettagli dell'interfaccia bisogna cliccarci sopra per aprire il lightbox.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    function switchOption(opt) {
+      document.querySelectorAll('.opt-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.option-stage').forEach(st => st.classList.remove('active'));
+
+      if (opt === 'A') {
+        document.querySelectorAll('.opt-btn')[0].classList.add('active');
+        document.getElementById('stage-A').classList.add('active');
+      } else if (opt === 'B') {
+        document.querySelectorAll('.opt-btn')[1].classList.add('active');
+        document.getElementById('stage-B').classList.add('active');
+      } else if (opt === 'C') {
+        document.querySelectorAll('.opt-btn')[2].classList.add('active');
+        document.getElementById('stage-C').classList.add('active');
+      }
+    }
+  </script>
+</body>
+</html>

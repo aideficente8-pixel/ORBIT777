@@ -1,0 +1,29 @@
+# Dependencies & build output
+node_modules
+dist
+*.tsbuildinfo
+
+# Operational database, backups & staging queues (NEVER commit live workspace data)
+data/workspace.json
+data/workspace.backup*.json
+data/backups/
+data/chatgpt-staging.json
+data/*.tmp*
+
+# User uploaded personal images / screenshots
+public/uploads/
+
+# Secrets, tokens & local environment files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.secret
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

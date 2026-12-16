@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <title>Dashboard 1 · Supercharged Productivity (Immagine 1 Sopra)</title>
+  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --cyan-neon: #38bdf8;
+      --green-neon: #34d399;
+      --lime-neon: #d4ff33;
+      --purple-neon: #c084fc;
+      --red-neon: #f87171;
+      --amber-neon: #fbbf24;
+      --blue-bg: #070d18;
+      --crimson-bg: #14080a;
+      --wrapped-bg: #090e17;
+      --yeti-bg: #071216;
+      --orbit-bg: #07090e;
+    }
+
+    body {
+      background: #05070c;
+      color: #f8fafc;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 12px 18px 40px;
+    }
+
+    /* Top Sticky Nav */
+    .top-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(13, 18, 30, 0.95);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      position: sticky;
+      top: 10px;
+      z-index: 1000;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      text-decoration: none;
+      letter-spacing: 0.5px;
+    }
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .nav-switcher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .nav-link {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-link:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .nav-link.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .nav-link.orbit-glow {
+      color: var(--lime-neon);
+    }
+    .nav-link.orbit-glow.active {
+      background: rgba(212, 255, 51, 0.16);
+      color: var(--lime-neon);
+      border: 1px solid rgba(212, 255, 51, 0.45);
+      box-shadow: 0 0 12px rgba(212, 255, 51, 0.25);
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-btn {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 5px 11px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+    .nav-btn.btn-orbit {
+      background: rgba(212, 255, 51, 0.15);
+      border-color: rgba(212, 255, 51, 0.35);
+      color: var(--lime-neon);
+    }
+
+    /* Container Shell */
+    .bento-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    /* macOS Window Shell */
+    .mac-window {
+      background: rgba(14, 20, 32, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+    }
+    .mac-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: rgba(18, 25, 40, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .mac-dots {
+      display: flex;
+      gap: 7px;
+    }
+    .mac-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .window-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .window-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--cyan-neon);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+  </style>
+
+  <style>
+    .prod-body {
+      padding: 28px 24px;
+      background: radial-gradient(circle at 80% 20%, rgba(56, 189, 248, 0.08) 0%, transparent 60%);
+    }
+    .prod-top-hero {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    .prod-title {
+      font-size: 34px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.5px;
+      margin: 8px 0 10px 0;
+      line-height: 1.15;
+    }
+    .prod-sub {
+      font-size: 13.5px;
+      color: #94a3b8;
+      max-width: 580px;
+      line-height: 1.5;
+    }
+    .prod-kpis {
+      display: flex;
+      gap: 20px;
+    }
+    .prod-kpi-card {
+      background: rgba(18, 25, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 16px 20px;
+      min-width: 170px;
+    }
+    .prod-kpi-num {
+      font-size: 32px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #fff;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .prod-kpi-label {
+      font-size: 11.5px;
+      color: #64748b;
+    }
+
+    /* 2 Large Charts Row */
+    .prod-charts-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .chart-card {
+      background: rgba(18, 25, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 18px 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .chart-card:hover {
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .chart-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+    }
+    .chart-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* Bar Chart Neon */
+    .prod-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      height: 180px;
+      padding-top: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+    .bar-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .bar-pill {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      transition: all 0.2s ease;
+    }
+    .bar-pill.glow-cyan {
+      background: linear-gradient(180deg, #38bdf8 0%, rgba(56, 189, 248, 0.3) 100%);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.8);
+    }
+    .bar-day {
+      font-size: 11px;
+      color: #64748b;
+      font-family: var(--font-mono);
+    }
+
+    /* Wave SVG Chart */
+    .wave-svg {
+      width: 100%;
+      height: 180px;
+      overflow: visible;
+    }
+    .time-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #64748b;
+      font-family: var(--font-mono);
+      margin-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  
+  <header class="top-nav-bar">
+    <div class="nav-brand">
+      <a href="index.html" class="brand-title">🪐 ORBIT 777 · BENTO LAB</a>
+      <span class="brand-badge">Opzione 1 di 5</span>
+    </div>
+    <nav class="nav-switcher">
+      <a href="dash-1-productivity.html" class="nav-link active">1. Productivity (Blu)</a><a href="dash-2-crimson.html" class="nav-link">2. Crimson Recap (Rosso)</a><a href="dash-3-wrapped.html" class="nav-link">3. Wrapped Astronaut (Finestra)</a><a href="dash-4-yeti.html" class="nav-link">4. Night Shift Yeti (Teal)</a><a href="dash-5-orbit-unificato.html" class="nav-link orbit-glow">⚡ 5. ORBIT UNIFICATO</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="index.html" class="nav-btn">📑 Indice Tutti</a>
+      <a href="http://localhost:5777/?section=projects" class="nav-btn btn-orbit">← ORBIT (:5777)</a>
+    </div>
+  </header>
+
+
+  <div class="bento-shell">
+    <div class="mac-window">
+      <div class="mac-header">
+        <div class="mac-dots">
+          <span class="mac-dot dot-red"></span>
+          <span class="mac-dot dot-yellow"></span>
+          <span class="mac-dot dot-green"></span>
+        </div>
+        <div class="window-title">
+          <span>DASHBOARD 1 · Supercharged Productivity</span>
+          <span class="window-tag">Immagine 1 (In Alto)</span>
+        </div>
+        <div style="font-size: 11px; color: #64748b; font-family: var(--font-mono);">
+          bentogrids.com/shots/clsssh89d0005f97rufn6d8bo
+        </div>
+      </div>
+
+      <div class="prod-body">
+        <!-- Top Hero Section -->
+        <div class="prod-top-hero">
+          <div>
+            <span style="font-size: 10px; font-weight: 700; color: var(--cyan-neon); letter-spacing: 1px; text-transform: uppercase;">
+              ⚡ Usage Overview
+            </span>
+            <h1 class="prod-title">Supercharged Productivity</h1>
+            <p class="prod-sub">
+              Let's take a look at how you used Raycast over the last year to become productive and stay focused.
+            </p>
+          </div>
+
+          <div class="prod-kpis">
+            <div class="prod-kpi-card">
+              <div class="prod-kpi-num">3336</div>
+              <div class="prod-kpi-label">Actions performed</div>
+            </div>
+            <div class="prod-kpi-card">
+              <div class="prod-kpi-num">501 <span style="font-size: 14px; color: #94a3b8;">days ago</span></div>
+              <div class="prod-kpi-label">You installed Raycast</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 Large Glowing Charts -->
+        <div class="prod-charts-row">
+          <!-- Left Chart: Opened by Day -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">Raycast opened by day</span>
+              <span class="chart-val" style="color: var(--cyan-neon);">Peak: Wednesday (1,840)</span>
+            </div>
+
+            <div class="prod-bars">
+              <div class="bar-item">
+                <div class="bar-pill" style="height: 35%;"></div>
+                <span class="bar-day">Mon</span>
+              </div>
+              <div class="bar-item">
+                <div class="bar-pill" style="height: 55%;"></div>
+                <span class="bar-day">Tue</span>
+              </div>
+              <div class="bar-item">
+                <div class="bar-pill glow-cyan" style="height: 85%;"></div>
+                <span class="bar-day" style="color: var(--cyan-neon); font-weight: 700;">Wed</span>
+              </div>
+              <div class="bar-item">
+                <div class="bar-pill" style="height: 60%;"></div>
+                <span class="bar-day">Thu</span>
+              </div>
+              <div class="bar-item">
+                <div class="bar-pill" style="height: 50%;"></div>
+                <span class="bar-day">Fri</span>
+              </div>
+              <div class="bar-item">
+                <div class="bar-pill" style="height: 25%;"></div>
+                <span class="bar-day">Sat</span>
+              </div>
+              <div class="bar-item">
+                <div class="bar-pill" style="height: 18%;"></div>
+                <span class="bar-day">Sun</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Chart: Opened by Hour with Neon Peak -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">Raycast opened by hour</span>
+              <span class="chart-val" style="color: var(--green-neon);">Max: 12:00 PM (1,100)</span>
+            </div>
+
+            <svg class="wave-svg" viewBox="0 0 500 180">
+              <defs>
+                <linearGradient id="pWave" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.4" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 0 160 C 50 155, 90 145, 140 120 C 190 95, 230 110, 270 80 C 310 50, 370 70, 420 30 C 440 15, 470 20, 500 110 L 500 180 L 0 180 Z"
+                fill="url(#pWave)"
+              />
+              <path
+                d="M 0 160 C 50 155, 90 145, 140 120 C 190 95, 230 110, 270 80 C 310 50, 370 70, 420 30 C 440 15, 470 20, 500 110"
+                fill="none"
+                stroke="#38bdf8"
+                stroke-width="3"
+              />
+              <!-- Neon Peak Dot -->
+              <circle cx="420" cy="30" r="5" fill="#34d399" />
+              <circle cx="420" cy="30" r="11" fill="none" stroke="#34d399" stroke-width="2" opacity="0.6">
+                <animate attributeName="r" values="7;14;7" dur="2s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
+              </circle>
+            </svg>
+
+            <div class="time-labels">
+              <span>12:00 AM</span>
+              <span>6:00 AM</span>
+              <span>12:00 PM</span>
+              <span>6:00 PM</span>
+              <span>11:59 PM</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</body>
+</html>
