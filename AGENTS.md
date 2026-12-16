@@ -4,7 +4,7 @@
 - **Active Project Root**: `/Users/tnfa1177/Documents/Codex/Orbit/files-pasted-by-the-user-agisci/outputs/orbit-777`
 - **Live Local URL**: `http://127.0.0.1:5777/` (managed permanently by LaunchAgent `~/Library/LaunchAgents/local.orbit.777.plist`)
 - **Live Persistent Data File**: `/Users/tnfa1177/Documents/Codex/Orbit/files-pasted-by-the-user-agisci/outputs/orbit-777/data/workspace.json`
-- **GitHub Repository**: None linked to ORBIT 777 (`orbit-777` is intentionally standalone; do **NOT** push to or reuse the old `orbit-black-agnello-snello` repository).
+- **GitHub Repository (Private)**: `https://github.com/aideficente8-pixel/ORBIT777.git` (branch `main`; do **NOT** push to or reuse the old `orbit-black-agnello-snello` repository).
 
 ## Hard Rules (Must Follow)
 1. **Never use or modify the old ORBIT** (`orbit-black-agnello-snello`, port `5178`, or legacy MCP server `orbit`).
@@ -20,6 +20,8 @@ Both **ChatGPT / Codex** (`~/.codex/config.toml`) and **Antigravity** (`~/.gemin
 - HTTP MCP endpoint (Bearer-authenticated, loopback only): `http://127.0.0.1:5777/api/orbit-777/mcp`
 - OpenAPI 3.1 schema (ChatGPT Actions): `http://127.0.0.1:5777/api/chatgpt/openapi.json`
 
-## Multi-Agent Coordination Protocol
-- Before starting a session on a project, call `orbit777_list_handoffs_and_notes` to read the latest handoff from the other agent.
-- After completing significant work, call `orbit777_add_ai_handoff` with your agent name (`ChatGPT / Codex` or `Antigravity`) summarizing files edited, tasks updated, and next steps.
+## Multi-Agent Coordination Protocol (GitHub + MCP)
+- **Code sync**: All agents work against the single private repository `https://github.com/aideficente8-pixel/ORBIT777.git` and the single local folder `orbit-777` (never create duplicate clones). ChatGPT Web should push changes to a feature branch/PR or coordinate before pushing; local agents (`Antigravity` / `Codex`) pull before editing and push clean commits to `main`.
+- **Database & secrets protection**: Never commit `data/workspace.json`, `data/backups/`, `data/chatgpt-staging.json`, `public/uploads/`, or `.env*` (all enforced in `.gitignore`).
+- **Live operational state**: Before starting a session on a project, call `orbit777_list_handoffs_and_notes` to read the latest handoff from the other agent.
+- **Session close**: After completing significant work, call `orbit777_add_ai_handoff` with your agent name (`ChatGPT / Codex` or `Antigravity`) summarizing commits, files edited, tasks updated, and next steps.
