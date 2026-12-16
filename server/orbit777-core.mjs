@@ -23,6 +23,11 @@ export const ORBIT777_STAGING_FILE = path.join(
   'chatgpt-staging.json'
 );
 
+export const ORBIT777_AUDIT_LOG_FILE = path.join(
+  path.dirname(ORBIT777_DATA_FILE),
+  'mcp-audit.jsonl'
+);
+
 export const ORBIT777_BASE_URL = (
   process.env.ORBIT777_BASE_URL || 'http://127.0.0.1:5777'
 ).replace(/\/+$/, '');
@@ -57,9 +62,9 @@ function withWriteLock(fn) {
   return next;
 }
 
-export function loadBridgeToken() {
-  if (process.env.ORBIT777_BRIDGE_TOKEN?.trim()) {
-    return process.env.ORBIT777_BRIDGE_TOKEN.trim();
+export function loadEnvValueFromBridgeFile(targetKey) {
+  if (process.env[targetKey]?.trim()) {
+    return process.env[targetKey].trim();
   }
   try {
     const raw = fsSync.readFileSync(BRIDGE_ENV_FILE, 'utf8');
@@ -70,14 +75,99 @@ export function loadBridgeToken() {
       if (eq <= 0) continue;
       const key = trimmed.slice(0, eq).trim();
       const val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
-      if (key === 'ORBIT777_BRIDGE_TOKEN' && val) {
+      if (key === targetKey && val) {
         return val;
       }
     }
   } catch {
-    // Token file missing
+    // Env file missing
   }
   return '';
+}
+
+export function loadBridgeToken() {
+  return loadEnvValueFromBridgeFile('ORBIT777_BRIDGE_TOKEN');
+}
+
+export function loadOwnerPasscode() {
+  return (
+    loadEnvValueFromBridgeFile('ORBIT777_OAUTH_PASSCODE') ||
+    loadEnvValueFromBridgeFile('ORBIT777_BRIDGE_TOKEN')
+  );
+}
+
+export async function appendAuditLog(entry = {}) {
+  try {
+    const record = {
+      at: new Date().toISOString(),
+      transport: String(entry.transport || 'unknown'),
+      actor: String(entry.actor || 'unknown'),
+      tool: String(entry.tool || 'unknown'),
+      ok: Boolean(entry.ok),
+      ...(entry.revisionBefore !== undefined ? { revisionBefore: entry.revisionBefore } : {}),
+      ...(entry.revisionAfter !== undefined ? { revisionAfter: entry.revisionAfter } : {}),
+      ...(entry.projectId ? { projectId: String(entry.projectId) } : {}),
+      ...(entry.taskId ? { taskId: String(entry.taskId) } : {}),
+      ...(entry.error ? { error: String(entry.error).slice(0, 300) } : {}),
+    };
+    await fs.mkdir(path.dirname(ORBIT777_AUDIT_LOG_FILE), { recursive: true });
+    await fs.appendFile(ORBIT777_AUDIT_LOG_FILE, JSON.stringify(record) + '\n', {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+  } catch {
+    // Non-fatal audit write failure
+  }
+}
+
+export async function checkLocalWebsite() {
+  async function probe(route, mode) {
+    try {
+      const res = await fetch(`${ORBIT777_BASE_URL}${route}`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          Accept: mode === 'html' ? 'text/html' : 'application/json',
+        },
+      });
+      if (!res.ok) {
+        return { httpStatus: res.status, ok: false };
+      }
+      if (mode === 'html') {
+        const body = await res.text();
+        const match = body.match(/<title\b[^>]*>([^<]*)<\/title>/i);
+        return {
+          httpStatus: res.status,
+          ok: true,
+          title: match?.[1]?.trim() || null,
+          contentType: res.headers.get('content-type') || null,
+        };
+      }
+      const body = await res.json();
+      return {
+        httpStatus: res.status,
+        ok: body?.ok === true,
+        service: body?.service || null,
+        mode: body?.mode || null,
+        authConfigured: body?.authConfigured === true,
+      };
+    } catch {
+      return { ok: false, error: 'Local service unreachable or invalid response' };
+    }
+  }
+
+  const [homepage, bridge] = await Promise.all([
+    probe('/', 'html'),
+    probe('/api/orbit-777/bridge/health', 'json'),
+  ]);
+
+  return {
+    url: `${ORBIT777_BASE_URL}/`,
+    homepage,
+    bridge,
+    visualInspection: false,
+    checkedAt: new Date().toISOString(),
+  };
 }
 
 export function verifyBearerToken(authHeader) {
@@ -135,7 +225,7 @@ async function createPreWriteBackup(currentRaw, currentRev) {
   }
 }
 
-export async function mutateWorkspace(mutator) {
+export async function mutateWorkspace(mutator, options = {}) {
   return withWriteLock(async () => {
     const currentRaw = await fs.readFile(ORBIT777_DATA_FILE, 'utf8');
     const ws = JSON.parse(currentRaw);
@@ -145,11 +235,21 @@ export async function mutateWorkspace(mutator) {
       ws.studioProjects = {};
     }
 
+    const currentRev = Number(ws.revision) || 0;
+    if (options.expectedRevision !== undefined && options.expectedRevision !== null) {
+      const expected = Number(options.expectedRevision);
+      if (!Number.isInteger(expected) || expected !== currentRev) {
+        throw new Error(
+          `REVISION_CONFLICT: expected revision ${options.expectedRevision}, but live revision is ${currentRev}. Re-read workspace state before writing.`
+        );
+      }
+    }
+
     const result = await mutator(ws);
 
-    await createPreWriteBackup(currentRaw, ws.revision);
+    await createPreWriteBackup(currentRaw, currentRev);
 
-    const nextRev = (Number(ws.revision) || 0) + 1;
+    const nextRev = currentRev + 1;
     ws.revision = nextRev;
     ws.updatedAt = new Date().toISOString();
 
@@ -158,6 +258,7 @@ export async function mutateWorkspace(mutator) {
     await fs.rename(tmpPath, ORBIT777_DATA_FILE);
 
     return {
+      revisionBefore: currentRev,
       revision: nextRev,
       updatedAt: ws.updatedAt,
       result,
@@ -313,7 +414,7 @@ export async function updateProject(projectIdOrCode, patch = {}) {
       project.active = patch.active;
     }
     return project;
-  });
+  }, { expectedRevision: patch.expectedRevision });
 }
 
 export async function listTasks(filters = {}) {
@@ -490,7 +591,7 @@ export async function createTask(input = {}) {
 
     ws.tasks.push(newTask);
     return newTask;
-  });
+  }, { expectedRevision: input.expectedRevision });
 }
 
 export async function updateTask(taskId, patch = {}) {
@@ -566,10 +667,10 @@ export async function updateTask(taskId, patch = {}) {
       };
     }
     return task;
-  });
+  }, { expectedRevision: patch.expectedRevision });
 }
 
-export async function deleteTask(taskId, { confirm = false } = {}) {
+export async function deleteTask(taskId, { confirm = false, expectedRevision } = {}) {
   if (!confirm) {
     throw new Error('Deletion requires confirm: true');
   }
@@ -580,7 +681,7 @@ export async function deleteTask(taskId, { confirm = false } = {}) {
     }
     const [removed] = ws.tasks.splice(idx, 1);
     return { deletedId: removed.id, title: removed.title };
-  });
+  }, { expectedRevision });
 }
 
 export async function listStudioData(projectIdOrCode) {
@@ -629,7 +730,7 @@ export async function addStudioEntry(projectIdOrCode, input = {}) {
     sp.entries.push(entry);
     sp.lastOpened = entry.at;
     return entry;
-  });
+  }, { expectedRevision: input.expectedRevision });
 }
 
 export async function addAiHandoff(projectIdOrCode, input = {}) {
@@ -651,7 +752,7 @@ export async function addAiHandoff(projectIdOrCode, input = {}) {
     sp.prompts.unshift(handoff);
     sp.lastOpened = handoff.createdAt;
     return handoff;
-  });
+  }, { expectedRevision: input.expectedRevision });
 }
 
 export async function listStagedProposals(statusFilter = '') {

@@ -4,6 +4,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import {
   addAiHandoff,
   addStudioEntry,
+  checkLocalWebsite,
   createTask,
   deleteTask,
   editWorkspaceFile,
@@ -24,6 +25,16 @@ import {
   writeWorkspaceFile,
 } from './orbit777-core.mjs';
 import { createOrbit777McpServer } from './orbit777-mcp.mjs';
+import {
+  exchangeOAuthToken,
+  getAuthorizationServerMetadata,
+  getProtectedResourceMetadata,
+  issueAuthorizationCode,
+  registerOAuthClient,
+  renderAuthorizePage,
+  validateAuthorizeRequest,
+  verifyOAuthAccessTokenSync,
+} from './orbit777-oauth.mjs';
 
 const MAX_BODY_BYTES = 512 * 1024;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -34,14 +45,30 @@ const ALLOWED_LOCAL_ORIGINS = new Set([
   'http://localhost:5777',
 ]);
 
-function sendJson(res: ServerResponse, status: number, payload: unknown) {
+function sendJson(
+  res: ServerResponse,
+  status: number,
+  payload: unknown,
+  extraHeaders: Record<string, string> = {}
+) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  for (const [k, v] of Object.entries(extraHeaders)) {
+    res.setHeader(k, v);
+  }
   res.end(JSON.stringify(payload));
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<any> {
+function sendHtml(res: ServerResponse, status: number, html: string) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.end(html);
+}
+
+async function readRawBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let total = 0;
     const chunks: Buffer[] = [];
@@ -54,20 +81,46 @@ async function readJsonBody(req: IncomingMessage): Promise<any> {
       }
       chunks.push(chunk);
     });
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (!raw) {
-        resolve({});
-        return;
-      }
-      try {
-        resolve(JSON.parse(raw));
-      } catch {
-        reject(new Error('Invalid JSON body'));
-      }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<any> {
+  const raw = (await readRawBody(req)).trim();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error('Invalid JSON body');
+  }
+}
+
+async function readFormOrJsonBody(req: IncomingMessage): Promise<Record<string, any>> {
+  const raw = (await readRawBody(req)).trim();
+  if (!raw) return {};
+  const ct = String(req.headers['content-type'] || '').toLowerCase();
+  if (ct.includes('application/json')) {
+    return JSON.parse(raw);
+  }
+  const params = new URLSearchParams(raw);
+  const out: Record<string, any> = {};
+  for (const key of new Set(params.keys())) {
+    const all = params.getAll(key);
+    out[key] = all.length > 1 ? all : all[0];
+  }
+  return out;
+}
+
+function resolveRequestOrigin(req: IncomingMessage): string {
+  const xfProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const xfHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+  const host = xfHost || String(req.headers.host || '127.0.0.1:5777').trim();
+  const proto =
+    xfProto === 'https' || host.endsWith('.ts.net') || host.endsWith('.trycloudflare.com')
+      ? 'https'
+      : 'http';
+  return `${proto}://${host}`;
 }
 
 function buildOpenApiSchema(baseUrl: string) {
@@ -75,9 +128,9 @@ function buildOpenApiSchema(baseUrl: string) {
     openapi: '3.1.0',
     info: {
       title: 'ORBIT 777 Operational Bridge API',
-      version: '1.0.0',
+      version: '1.1.0',
       description:
-        'Authenticated local operational bridge for ORBIT 777 (:5777). Supports authorized read/write access to projects, tasks, AI handoffs, proposals, and workspace source files.',
+        'Authenticated local operational bridge for ORBIT 777 (:5777). Supports authorized read/write access to projects, tasks, AI handoffs, proposals, and health checks.',
     },
     servers: [{ url: baseUrl }],
     components: {
@@ -174,6 +227,13 @@ function buildOpenApiSchema(baseUrl: string) {
           responses: { '200': { description: 'Proposals list' } },
         },
       },
+      '/api/chatgpt/website-check': {
+        get: {
+          operationId: 'checkWebsite',
+          summary: 'Check local ORBIT 777 homepage and bridge health',
+          responses: { '200': { description: 'Website check result' } },
+        },
+      },
       '/api/chatgpt/files': {
         get: {
           operationId: 'listFiles',
@@ -243,9 +303,19 @@ export function chatgptBridge777Plugin(): Plugin {
     const parsedUrl = new URL(req.url || '/', 'http://127.0.0.1:5777');
     const pathname = parsedUrl.pathname;
 
+    const isOAuthRoute =
+      pathname === '/.well-known/oauth-protected-resource' ||
+      pathname === '/.well-known/oauth-protected-resource/api/orbit-777/mcp-remote' ||
+      pathname === '/.well-known/oauth-authorization-server' ||
+      pathname === '/oauth/register' ||
+      pathname === '/oauth/authorize' ||
+      pathname === '/oauth/token';
+
     const isBridgeRoute =
+      isOAuthRoute ||
       pathname === '/api/orbit-777/bridge/health' ||
       pathname === '/api/orbit-777/mcp' ||
+      pathname === '/api/orbit-777/mcp-remote' ||
       pathname.startsWith('/api/chatgpt/');
 
     if (!isBridgeRoute) {
@@ -253,9 +323,131 @@ export function chatgptBridge777Plugin(): Plugin {
       return;
     }
 
-    // Block cross-origin browser requests to prevent CSRF from arbitrary tabs
+    const requestOrigin = resolveRequestOrigin(req);
+
+    // OAuth 2.1 Discovery & Endpoints (RFC 9728 / RFC 8414 / RFC 7591 / OAuth 2.1 PKCE)
+    if (isOAuthRoute) {
+      if (
+        req.method === 'GET' &&
+        (pathname === '/.well-known/oauth-protected-resource' ||
+          pathname === '/.well-known/oauth-protected-resource/api/orbit-777/mcp-remote')
+      ) {
+        sendJson(res, 200, getProtectedResourceMetadata(requestOrigin));
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/.well-known/oauth-authorization-server') {
+        sendJson(res, 200, getAuthorizationServerMetadata(requestOrigin));
+        return;
+      }
+
+      if (!checkRateLimit()) {
+        sendJson(res, 429, { error: 'too_many_requests' });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/oauth/register') {
+        try {
+          const body = await readJsonBody(req);
+          const reg = await registerOAuthClient(body);
+          sendJson(res, 201, reg);
+        } catch (err) {
+          sendJson(res, 400, {
+            error: 'invalid_client_metadata',
+            error_description: err instanceof Error ? err.message : 'Registration failed',
+          });
+        }
+        return;
+      }
+
+      if (pathname === '/oauth/authorize') {
+        if (req.method === 'GET') {
+          try {
+            const params = Object.fromEntries(parsedUrl.searchParams.entries());
+            const validated = await validateAuthorizeRequest(params);
+            sendHtml(res, 200, renderAuthorizePage(validated));
+          } catch (err) {
+            sendHtml(
+              res,
+              400,
+              `<!doctype html><html><body><h2>Richiesta OAuth non valida</h2><p>${
+                err instanceof Error ? err.message : 'Invalid request'
+              }</p></body></html>`
+            );
+          }
+          return;
+        }
+        if (req.method === 'POST') {
+          try {
+            const form = await readFormOrJsonBody(req);
+            const validated = await validateAuthorizeRequest(form);
+            const redirectUrl = new URL(validated.redirectUri);
+
+            if (form.decision === 'deny') {
+              redirectUrl.searchParams.set('error', 'access_denied');
+              if (validated.stateParam) {
+                redirectUrl.searchParams.set('state', validated.stateParam);
+              }
+              res.statusCode = 302;
+              res.setHeader('Location', redirectUrl.toString());
+              res.end();
+              return;
+            }
+
+            try {
+              const code = await issueAuthorizationCode(
+                validated,
+                String(form.passcode || ''),
+                form.approved_scope || validated.scopes
+              );
+              redirectUrl.searchParams.set('code', code);
+              if (validated.stateParam) {
+                redirectUrl.searchParams.set('state', validated.stateParam);
+              }
+              res.statusCode = 302;
+              res.setHeader('Location', redirectUrl.toString());
+              res.end();
+            } catch (authErr) {
+              sendHtml(
+                res,
+                401,
+                renderAuthorizePage(
+                  validated,
+                  authErr instanceof Error ? authErr.message : 'Passcode non valido'
+                )
+              );
+            }
+          } catch (err) {
+            sendJson(res, 400, {
+              error: 'invalid_request',
+              error_description: err instanceof Error ? err.message : 'Authorization failed',
+            });
+          }
+          return;
+        }
+      }
+
+      if (req.method === 'POST' && pathname === '/oauth/token') {
+        try {
+          const body = await readFormOrJsonBody(req);
+          const tokens = await exchangeOAuthToken(body);
+          sendJson(res, 200, tokens);
+        } catch (err) {
+          sendJson(res, 400, {
+            error: 'invalid_grant',
+            error_description: err instanceof Error ? err.message : 'Token exchange failed',
+          });
+        }
+        return;
+      }
+
+      sendJson(res, 405, { error: 'method_not_allowed' });
+      return;
+    }
+
+    // Block cross-origin browser requests on API/MCP routes
     const origin = req.headers.origin;
-    if (origin && !ALLOWED_LOCAL_ORIGINS.has(origin)) {
+    if (origin && !ALLOWED_LOCAL_ORIGINS.has(origin) && origin !== requestOrigin) {
       sendJson(res, 403, { ok: false, error: 'Cross-origin browser requests are blocked' });
       return;
     }
@@ -268,15 +460,19 @@ export function chatgptBridge777Plugin(): Plugin {
         service: 'orbit777-bridge',
         mode: 'loopback-authenticated',
         authConfigured: tokenConfigured,
+        oauth21Ready: true,
         endpoints: {
           openapi: '/api/chatgpt/openapi.json',
-          mcpHttp: '/api/orbit-777/mcp',
+          mcpLocal: '/api/orbit-777/mcp',
+          mcpRemote: '/api/orbit-777/mcp-remote',
+          oauthProtectedResource: '/.well-known/oauth-protected-resource',
+          oauthAuthorizationServer: '/.well-known/oauth-authorization-server',
           projects: '/api/chatgpt/projects',
           tasks: '/api/chatgpt/tasks',
           handoff: '/api/chatgpt/handoff',
           stage: '/api/chatgpt/stage',
           proposals: '/api/chatgpt/proposals',
-          files: '/api/chatgpt/files',
+          websiteCheck: '/api/chatgpt/website-check',
         },
       });
       return;
@@ -284,9 +480,7 @@ export function chatgptBridge777Plugin(): Plugin {
 
     // Public OpenAPI schema (schema metadata only, zero data/secrets)
     if (req.method === 'GET' && pathname === '/api/chatgpt/openapi.json') {
-      const host = req.headers.host || '127.0.0.1:5777';
-      const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
-      sendJson(res, 200, buildOpenApiSchema(`${proto}://${host}`));
+      sendJson(res, 200, buildOpenApiSchema(requestOrigin));
       return;
     }
 
@@ -295,7 +489,54 @@ export function chatgptBridge777Plugin(): Plugin {
       return;
     }
 
-    // Require valid Bearer token for ALL operational, code, and MCP endpoints
+    // Remote ChatGPT MCP Perimeter (OAuth 2.1 Bearer access token, 14 authorized tools, explicit write auth + revision lock + audit)
+    if (pathname === '/api/orbit-777/mcp-remote') {
+      const oauthAuth = verifyOAuthAccessTokenSync(req.headers.authorization);
+      if (!oauthAuth.ok) {
+        const wwwAuth = `Bearer resource_metadata="${requestOrigin}/.well-known/oauth-protected-resource", scope="orbit777:read orbit777:write"`;
+        sendJson(
+          res,
+          401,
+          {
+            ok: false,
+            error: 'Unauthorized: valid OAuth 2.1 access token required',
+          },
+          { 'WWW-Authenticate': wwwAuth }
+        );
+        return;
+      }
+
+      try {
+        const scopes = oauthAuth.scopes || ['orbit777:read'];
+        const mcpServer = createOrbit777McpServer({
+          profile: 'remote',
+          writeEnabled: scopes.includes('orbit777:write'),
+          codeWriteEnabled: false,
+          actor: oauthAuth.clientId || 'chatgpt-oauth',
+          transport: 'mcp-remote',
+        });
+        const transport = new StreamableHTTPServerTransport({
+          sessionIdGenerator: undefined,
+        });
+        res.on('close', () => {
+          transport.close().catch(() => {});
+          mcpServer.close().catch(() => {});
+        });
+        await mcpServer.connect(transport);
+        const body = req.method === 'POST' ? await readJsonBody(req) : undefined;
+        await transport.handleRequest(req, res, body);
+      } catch (err) {
+        if (!res.headersSent) {
+          sendJson(res, 500, {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Remote MCP transport error',
+          });
+        }
+      }
+      return;
+    }
+
+    // Local authenticated routes require static local Bearer token from ~/.config/orbit777/bridge.env
     const auth = verifyBearerToken(req.headers.authorization);
     if (!auth.ok) {
       sendJson(res, auth.reason === 'not-configured' ? 503 : 401, {
@@ -308,12 +549,15 @@ export function chatgptBridge777Plugin(): Plugin {
       return;
     }
 
-    // Streamable HTTP MCP endpoint (stateless per request)
+    // Local Streamable HTTP MCP endpoint (full 21-tool local profile)
     if (pathname === '/api/orbit-777/mcp') {
       try {
         const mcpServer = createOrbit777McpServer({
+          profile: 'local',
           writeEnabled: true,
           codeWriteEnabled: true,
+          actor: 'local-http-mcp',
+          transport: 'mcp-http-local',
         });
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
@@ -339,6 +583,11 @@ export function chatgptBridge777Plugin(): Plugin {
     try {
       if (pathname === '/api/chatgpt/summary' && req.method === 'GET') {
         sendJson(res, 200, { ok: true, ...(await getWorkspaceSummary()) });
+        return;
+      }
+
+      if (pathname === '/api/chatgpt/website-check' && req.method === 'GET') {
+        sendJson(res, 200, { ok: true, ...(await checkLocalWebsite()) });
         return;
       }
 
@@ -397,6 +646,7 @@ export function chatgptBridge777Plugin(): Plugin {
           const body = await readJsonBody(req);
           const removed = await deleteTask(body.taskId || body.id, {
             confirm: Boolean(body.confirm),
+            expectedRevision: body.expectedRevision,
           });
           sendJson(res, 200, { ok: true, ...removed });
           return;
@@ -443,24 +693,16 @@ export function chatgptBridge777Plugin(): Plugin {
 
       if (pathname === '/api/chatgpt/files/read' && req.method === 'POST') {
         const body = await readJsonBody(req);
-        sendJson(
-          res,
-          200,
-          {
-            ok: true,
-            ...(await readWorkspaceFile(body.path, body.startLine, body.endLine)),
-          }
-        );
+        sendJson(res, 200, {
+          ok: true,
+          ...(await readWorkspaceFile(body.path, body.startLine, body.endLine)),
+        });
         return;
       }
 
       if (pathname === '/api/chatgpt/files/edit' && req.method === 'POST') {
         const body = await readJsonBody(req);
-        sendJson(
-          res,
-          200,
-          await editWorkspaceFile(body.path, body.target, body.replacement)
-        );
+        sendJson(res, 200, await editWorkspaceFile(body.path, body.target, body.replacement));
         return;
       }
 

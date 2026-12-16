@@ -1,8 +1,12 @@
 export declare const ORBIT777_ROOT: string;
 export declare const ORBIT777_DATA_FILE: string;
 export declare const ORBIT777_BASE_URL: string;
+export declare const ORBIT777_AUDIT_LOG_FILE: string;
 export declare function loadBridgeToken(): string;
+export declare function loadOwnerPasscode(): string;
 export declare function verifyBearerToken(authHeader?: string): { ok: boolean; reason: string };
+export declare function appendAuditLog(entry?: Record<string, unknown>): Promise<void>;
+export declare function checkLocalWebsite(): Promise<any>;
 export declare function getWorkspaceSummary(): Promise<any>;
 export declare function listProjects(): Promise<any>;
 export declare function getProjectDetail(projectIdOrCode: string, opts?: { includeTasks?: boolean }): Promise<any>;
@@ -11,7 +15,7 @@ export declare function listTasks(filters?: Record<string, unknown>): Promise<an
 export declare function getTaskDetail(taskId: string): Promise<any>;
 export declare function createTask(input?: Record<string, unknown>): Promise<any>;
 export declare function updateTask(taskId: string, patch?: Record<string, unknown>): Promise<any>;
-export declare function deleteTask(taskId: string, opts?: { confirm?: boolean }): Promise<any>;
+export declare function deleteTask(taskId: string, opts?: { confirm?: boolean; expectedRevision?: number }): Promise<any>;
 export declare function listStudioData(projectIdOrCode: string): Promise<any>;
 export declare function addStudioEntry(projectIdOrCode: string, input?: Record<string, unknown>): Promise<any>;
 export declare function addAiHandoff(projectIdOrCode: string, input?: Record<string, unknown>): Promise<any>;

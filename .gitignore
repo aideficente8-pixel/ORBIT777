@@ -8,6 +8,7 @@ data/workspace.json
 data/workspace.backup*.json
 data/backups/
 data/chatgpt-staging.json
+data/mcp-audit.jsonl
 data/*.tmp*
 
 # User uploaded personal images / screenshots

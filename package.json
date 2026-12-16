@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5777 --strictPort",
     "mcp": "node server/orbit777-mcp.mjs",
-    "check:bridge": "node scripts/check-orbit777-bridge.mjs"
+    "check:bridge": "node scripts/check-orbit777-bridge.mjs",
+    "check:readonly": "node scripts/check-orbit777-readonly.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
