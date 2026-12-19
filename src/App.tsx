@@ -16,9 +16,9 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Settings,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   Volume2,
   VolumeX,
   X,
@@ -57,12 +57,15 @@ import { BaseFormView } from './components/BaseFormView';
 import { generateLean4TasksForProject } from './data/baseFormData';
 import { AskSourceDrawer } from './components/AskSourceDrawer';
 import { TaskBranchBuilderModal } from './components/TaskBranchBuilderModal';
+import { TradingVaultView } from './components/TradingVaultView';
+import { LivingCosmos } from './components/LivingCosmos';
 
 export type SidebarSectionId =
   | 'overview'
   | 'projects'
   | 'tasks-global'
   | 'resource-hub'
+  | 'trading-vault'
   | 'ai-wizard'
   | 'ai-guardian'
   | 'mcp-hub'
@@ -222,10 +225,10 @@ export function App() {
   const [prefsOpen, setPrefsOpen] = useState(false);
   const prefsRef = useRef<HTMLDivElement>(null);
 
-  // Active Sidebar Section (1..8)
+  // Active Sidebar Section
   const initialSectionParam = params.get('section') as SidebarSectionId | null;
   const [sidebarSection, setSidebarSection] = useState<SidebarSectionId>(
-    initialSectionParam || 'overview'
+    initialSectionParam || 'projects'
   );
 
   const [isAskSourceOpen, setIsAskSourceOpen] = useState<boolean>(
@@ -239,6 +242,7 @@ export function App() {
 
   // New Project Modal state
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
+  const [isCosmosZenOpen, setIsCosmosZenOpen] = useState(false);
   const [newProjName, setNewProjName] = useState('');
   const [newProjCode, setNewProjCode] = useState('');
   const [newProjDesc, setNewProjDesc] = useState('');
@@ -1130,6 +1134,10 @@ export function App() {
       title: 'ORBIT – RESOURCE HUB',
       sub: `${catalog.length} risorse collegate`,
     },
+    'trading-vault': {
+      title: 'ORBIT – AI TRADING VAULT',
+      sub: 'Playbook, prompt e catena operativa dei tuoi agenti AI',
+    },
     'ai-wizard': {
       title: 'ORBIT – AI WIZARD',
       sub: 'Assistente e orchestrazione progetti',
@@ -1152,9 +1160,18 @@ export function App() {
   const isFixedFitSection =
     sidebarSection === 'overview' ||
     sidebarSection === 'projects' ||
-    sidebarSection === 'orbit-form';
+    sidebarSection === 'orbit-form' ||
+    sidebarSection === 'trading-vault';
 
-  const railNavItems: Array<{
+  // Temporarily hidden from left rail (kept fully intact for future re-enable)
+  const hiddenSidebarSections = new Set<SidebarSectionId>([
+    'overview',
+    'tasks-global',
+    'ai-wizard',
+    'ai-guardian',
+  ]);
+
+  const allRailNavItems: Array<{
     id: SidebarSectionId;
     label: string;
     icon: React.ReactNode;
@@ -1165,13 +1182,29 @@ export function App() {
     { id: 'tasks-global', label: 'Tasks', icon: <CheckSquare size={20} />, count: allUserProjectTasks.length },
     { id: 'orbit-form', label: 'BASE FORM', icon: <FileText size={20} /> },
     { id: 'resource-hub', label: 'Resource Hub', icon: <Layers size={20} />, count: catalog.length },
+    { id: 'trading-vault', label: 'Trading Vault', icon: <TrendingUp size={20} /> },
     { id: 'mcp-hub', label: 'MCP Hub', icon: <Box size={20} /> },
     { id: 'ai-wizard', label: 'AI Wizard', icon: <Sparkles size={20} /> },
     { id: 'ai-guardian', label: 'AI Guardian', icon: <ShieldCheck size={20} /> },
   ];
+  const railNavItems = allRailNavItems.filter(
+    (item) => !hiddenSidebarSections.has(item.id)
+  );
 
   return (
-    <div className="orb-shell orb777-shell" data-route={sidebarSection}>
+    <div
+      className={`orb-shell orb777-shell ${isCosmosZenOpen ? 'is-cosmos-zen' : ''}`}
+      data-route={sidebarSection}
+    >
+      <LivingCosmos
+        open={isCosmosZenOpen}
+        onClose={() => setIsCosmosZenOpen(false)}
+        summary={{
+          label: 'ORBIT 777 · Stato Globale',
+          value: `${allUserProjectTasks.filter((t) => t.status === 'Completato').length}/${allUserProjectTasks.length} task · ${userProjects.length} progetti`,
+        }}
+      />
+
       {mobileNavOpen && (
         <div
           className="orb-rail-backdrop"
@@ -1190,11 +1223,11 @@ export function App() {
             type="button"
             className="orb-rail-logo"
             onClick={() => {
-              handleSectionChange('overview');
+              handleSectionChange('projects');
               setMobileNavOpen(false);
             }}
-            title="ORBIT — Dashboard Generale"
-            aria-label="ORBIT — Torna alla Dashboard Generale"
+            title="ORBIT — Projects"
+            aria-label="ORBIT — Torna a Projects"
           >
             <OrbitPlanetMark size={30} />
           </button>
@@ -1249,25 +1282,6 @@ export function App() {
               Sync Shared r{snapshot.revision}
             </span>
             <span className="orb-rail-mobile-label">ORBIT › INFO</span>
-          </button>
-
-          <button
-            type="button"
-            className="orb-rail-item"
-            aria-label="Nuovo Progetto / Impostazioni"
-            title="Nuovo Progetto / Impostazioni"
-            onClick={() => {
-              setIsNewProjectModalOpen(true);
-              setMobileNavOpen(false);
-            }}
-          >
-            <span className="orb-rail-icon">
-              <Settings size={20} />
-            </span>
-            <span className="orb-rail-tooltip" aria-hidden="true">
-              Nuovo Progetto
-            </span>
-            <span className="orb-rail-mobile-label">Impostazioni</span>
           </button>
         </nav>
 
@@ -1414,6 +1428,15 @@ export function App() {
               title="Apri pannello Ask Source (Resource Hub)"
             >
               <FolderGit2 size={13} /> Ask Source
+            </button>
+
+            <button
+              type="button"
+              className={`orb777-topbar-btn orb777-cosmos-trigger ${isCosmosZenOpen ? 'is-active' : ''}`}
+              onClick={() => setIsCosmosZenOpen((v) => !v)}
+              title="Apri Living Cosmos Zen Mode (controlli animazione, vortice, parallax e audio)"
+            >
+              <Sparkles size={13} /> Cosmos
             </button>
 
             {/* Global Dual-Theme Selector: Cobalto | Neon scuro */}
@@ -1600,6 +1623,9 @@ export function App() {
                 }}
               />
             )}
+
+            {/* 9 · AI TRADING VAULT (Flip-Card Playbook + Spotlight + Catena AI) */}
+            {sidebarSection === 'trading-vault' && <TradingVaultView />}
           </div>
 
           <AskSourceDrawer

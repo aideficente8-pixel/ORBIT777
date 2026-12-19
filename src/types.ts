@@ -117,6 +117,14 @@ export interface CatalogResource {
   folderId?: string;
   isFreeOrOpenSource?: boolean;
   livePreviewUrl?: string;
+  isGithubStar?: boolean;
+  githubStars?: number;
+  githubForks?: number;
+  githubLanguage?: string;
+  githubStarredAt?: string;
+  githubUpdatedAt?: string;
+  githubOwnerAvatar?: string;
+  githubHomepage?: string;
 }
 
 export interface GalleryVisualItem {

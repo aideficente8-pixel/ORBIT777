@@ -6,6 +6,7 @@ import './styles/personal-os-deck.css';
 import './styles/orbit-redesign-system.css';
 import './styles/orbit-777-bridge.css';
 import './styles/base-form.css';
+import './styles/trading-vault.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

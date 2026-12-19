@@ -18,6 +18,11 @@ const LOCAL_DATA_FILE = path.resolve(
   '../data/workspace.json'
 );
 
+const TRADING_VAULT_FILE = path.resolve(
+  __dirname,
+  '../data/trading-vault.json'
+);
+
 const COMPILED_777_FILE = path.resolve(
   __dirname,
   '../src/data/orbit777CompiledProject.json'
@@ -144,6 +149,54 @@ export function readonlyWorkspacePlugin(): Plugin {
           }
         });
         return;
+      }
+
+      if (rawUrl === '/api/orbit-777/trading-vault') {
+        if (req.method === 'GET') {
+          try {
+            const raw = await fs.readFile(TRADING_VAULT_FILE, 'utf8');
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(raw);
+          } catch {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ sites: null }));
+          }
+          return;
+        }
+        if (req.method === 'POST') {
+          let bodyStr = '';
+          req.on('data', (chunk) => {
+            bodyStr += chunk;
+          });
+          req.on('end', async () => {
+            try {
+              const payload = JSON.parse(bodyStr);
+              const out = {
+                updatedAt: new Date().toISOString(),
+                sites: Array.isArray(payload.sites) ? payload.sites : [],
+              };
+              await fs.mkdir(path.dirname(TRADING_VAULT_FILE), { recursive: true });
+              const tmpPath = `${TRADING_VAULT_FILE}.tmp.${Date.now()}`;
+              await fs.writeFile(tmpPath, JSON.stringify(out, null, 2), 'utf8');
+              await fs.rename(tmpPath, TRADING_VAULT_FILE);
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(JSON.stringify({ ok: true, updatedAt: out.updatedAt }));
+            } catch (err) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(
+                JSON.stringify({
+                  ok: false,
+                  error: err instanceof Error ? err.message : 'Trading vault save error',
+                })
+              );
+            }
+          });
+          return;
+        }
       }
 
       if (req.method !== 'GET') {

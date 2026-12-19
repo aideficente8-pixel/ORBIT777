@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -13,9 +13,11 @@ import {
   List,
   Pin,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -32,6 +34,8 @@ interface ResourceHubRedesignProps {
 
 const CUSTOM_RES_STORAGE_KEY = 'orbit777_custom_resources_v1';
 const CUSTOM_SHORTCUTS_STORAGE_KEY = 'orbit777_rh_shortcuts_v1';
+const GITHUB_STARS_CACHE_KEY = 'orbit777_github_stars_cache_v1';
+const PINNED_PROJECTS_STORAGE_KEY = 'orbit777_rh_pinned_projects_v1';
 
 interface ResourceShortcut {
   id: string;
@@ -39,9 +43,17 @@ interface ResourceShortcut {
   match: string;
   domain?: string;
   isBuiltinGithub?: boolean;
+  isBuiltinGithubStars?: boolean;
 }
 
 const DEFAULT_SHORTCUTS: ResourceShortcut[] = [
+  {
+    id: 'github-stars',
+    label: 'GitHub Stars',
+    match: 'github-stars',
+    domain: 'github.com',
+    isBuiltinGithubStars: true,
+  },
   {
     id: 'github',
     label: 'GitHub',
@@ -50,6 +62,21 @@ const DEFAULT_SHORTCUTS: ResourceShortcut[] = [
     isBuiltinGithub: true,
   },
 ];
+
+function formatCompactStars(n?: number): string {
+  if (typeof n !== 'number' || Number.isNaN(n)) return '';
+  if (n >= 1000) {
+    return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+  }
+  return String(n);
+}
+
+function normalizeUrlKey(url?: string): string {
+  return String(url || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .toLowerCase();
+}
 
 const GithubLogoIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
   <svg
@@ -88,16 +115,17 @@ function getFaviconUrl(url?: string): string | null {
 
 const WebsiteLogoBadge: React.FC<{
   url?: string;
+  avatarUrl?: string;
   name: string;
   accent: string;
   size?: 'sm' | 'md' | 'lg';
-}> = ({ url, name, accent, size = 'md' }) => {
+}> = ({ url, avatarUrl, name, accent, size = 'md' }) => {
   const [failed, setFailed] = useState(false);
-  const src = getFaviconUrl(url);
+  const src = avatarUrl || getFaviconUrl(url);
 
   useEffect(() => {
     setFailed(false);
-  }, [url]);
+  }, [url, avatarUrl]);
 
   return (
     <span className={`rhp-site-logo is-${size}`} style={{ borderColor: `${accent}55` }}>
@@ -120,6 +148,8 @@ const WebsiteLogoBadge: React.FC<{
 
 function accentPairForFolder(folderId?: string): [string, string] {
   switch (folderId) {
+    case 'github-stars':
+      return ['#facc15', '#34d399'];
     case 'estetica-ui':
       return ['#a3e635', '#38bdf8'];
     case 'ai-agents-mcp':
@@ -178,8 +208,13 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   );
 
   const matchesShortcut = (res: CatalogResource, sc: ResourceShortcut): boolean => {
+    if (sc.isBuiltinGithubStars) {
+      return Boolean(res.isGithubStar) || res.folderId === 'github-stars';
+    }
     if (sc.isBuiltinGithub) {
       return (
+        Boolean(res.isGithubStar) ||
+        res.folderId === 'github-stars' ||
         (res.url || '').toLowerCase().includes('github.com') ||
         res.folderId === 'github-repo' ||
         (res.kind || '').toLowerCase().includes('repo')
@@ -238,8 +273,116 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   const [newFolder, setNewFolder] = useState<string>(RESOURCE_FOLDERS[0]?.id || 'estetica-ui');
   const [newKind, setNewKind] = useState<string>('website');
 
-  // Local project-pin overrides so user can link resources to projects in 1 click
-  const [pinnedByResource, setPinnedByResource] = useState<Record<string, string[]>>({});
+  // Live GitHub Starred Repositories sync (with warm localStorage cache + auto-refresh)
+  const [githubStars, setGithubStars] = useState<CatalogResource[]>(() => {
+    try {
+      const raw = localStorage.getItem(GITHUB_STARS_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.resources)) return parsed.resources;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [githubStarsMeta, setGithubStarsMeta] = useState<{
+    username: string;
+    fetchedAt: string;
+    stale?: boolean;
+    warning?: string;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem(GITHUB_STARS_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.username) {
+          return {
+            username: parsed.username,
+            fetchedAt: parsed.fetchedAt || '',
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return { username: 'aideficente8-pixel', fetchedAt: '' };
+  });
+  const [isSyncingStars, setIsSyncingStars] = useState(false);
+  const lastStarsFetchAtRef = useRef<number>(0);
+
+  const syncGithubStars = useCallback(async (forceRefresh = false) => {
+    setIsSyncingStars(true);
+    try {
+      const qs = forceRefresh ? '?refresh=1' : '';
+      const res = await fetch(`/api/orbit-777/github-stars${qs}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.resources)) {
+        setGithubStars(data.resources);
+        setGithubStarsMeta({
+          username: data.username || 'aideficente8-pixel',
+          fetchedAt: data.fetchedAt || new Date().toISOString(),
+          stale: Boolean(data.stale),
+          warning: data.warning,
+        });
+        lastStarsFetchAtRef.current = Date.now();
+        try {
+          localStorage.setItem(
+            GITHUB_STARS_CACHE_KEY,
+            JSON.stringify({
+              username: data.username || 'aideficente8-pixel',
+              fetchedAt: data.fetchedAt || new Date().toISOString(),
+              resources: data.resources,
+            })
+          );
+        } catch {
+          // ignore storage quota
+        }
+      }
+    } catch {
+      // keep existing cached stars
+    } finally {
+      setIsSyncingStars(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void syncGithubStars(false);
+    const interval = window.setInterval(() => {
+      void syncGithubStars(false);
+    }, 5 * 60 * 1000);
+    const onFocus = () => {
+      if (Date.now() - lastStarsFetchAtRef.current > 90 * 1000) {
+        void syncGithubStars(false);
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [syncGithubStars]);
+
+  // Local project-pin overrides so user can link resources to projects in 1 click (persisted)
+  const [pinnedByResource, setPinnedByResource] = useState<Record<string, string[]>>(() => {
+    try {
+      const raw = localStorage.getItem(PINNED_PROJECTS_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PINNED_PROJECTS_STORAGE_KEY, JSON.stringify(pinnedByResource));
+    } catch {
+      // ignore
+    }
+  }, [pinnedByResource]);
 
   useEffect(() => {
     try {
@@ -249,10 +392,16 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     }
   }, [customResources]);
 
-  const allCatalog = useMemo(
-    () => [...customResources, ...catalog],
-    [customResources, catalog]
-  );
+  const allCatalog = useMemo(() => {
+    const starredUrls = new Set(
+      githubStars.map((r) => normalizeUrlKey(r.url)).filter(Boolean)
+    );
+    const dedupedCatalog = catalog.filter((r) => {
+      const key = normalizeUrlKey(r.url);
+      return !key || !starredUrls.has(key);
+    });
+    return [...customResources, ...githubStars, ...dedupedCatalog];
+  }, [customResources, githubStars, catalog]);
 
   const trashedSet = useMemo(() => new Set(trashedResourceIds), [trashedResourceIds]);
 
@@ -387,6 +536,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
           <div className="rhp-cover-top-row">
             <WebsiteLogoBadge
               url={res.url}
+              avatarUrl={res.githubOwnerAvatar}
               name={res.name}
               accent={c1}
               size={tall ? 'lg' : 'md'}
@@ -395,7 +545,9 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
               className="rhp-cover-kind"
               style={{ borderColor: `${c1}66`, color: '#f8fafc' }}
             >
-              {res.kind.toUpperCase().slice(0, 10)}
+              {res.isGithubStar && typeof res.githubStars === 'number'
+                ? `★ ${formatCompactStars(res.githubStars)}`
+                : res.kind.toUpperCase().slice(0, 10)}
             </span>
           </div>
           <div className="rhp-cover-domain-row">
@@ -472,7 +624,13 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                       borderColor: `${folder.color}4A`,
                     }}
                   >
-                    {isActive || isExpanded ? <FolderOpen size={14} /> : <Folder size={14} />}
+                    {folder.id === 'github-stars' ? (
+                      <Star size={14} />
+                    ) : isActive || isExpanded ? (
+                      <FolderOpen size={14} />
+                    ) : (
+                      <Folder size={14} />
+                    )}
                   </span>
                   <span className="rhp-folder-name" title={folder.name}>
                     {folder.name}
@@ -571,11 +729,15 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                 <button
                   key={sc.id}
                   type="button"
-                  className={`rhp-sc-btn ${isActive ? 'is-active' : ''}`}
+                  className={`rhp-sc-btn ${sc.isBuiltinGithubStars ? 'is-stars' : ''} ${
+                    isActive ? 'is-active' : ''
+                  }`}
                   onClick={() => handleClickShortcut(sc)}
                   title={`Apri lista ${sc.label} (${count})`}
                 >
-                  {sc.isBuiltinGithub ? (
+                  {sc.isBuiltinGithubStars ? (
+                    <Star size={14} />
+                  ) : sc.isBuiltinGithub ? (
                     <GithubLogoIcon size={15} />
                   ) : sc.domain ? (
                     <img
@@ -588,7 +750,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                   )}
                   <span>{sc.label}</span>
                   <span className="rhp-sc-count">{count}</span>
-                  {!sc.isBuiltinGithub && (
+                  {!sc.isBuiltinGithub && !sc.isBuiltinGithubStars && (
                     <span
                       role="button"
                       tabIndex={0}
@@ -614,6 +776,23 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
               title="Aggiungi nuovo shortcut"
             >
               <Plus size={12} /> Shortcut
+            </button>
+
+            <button
+              type="button"
+              className="rhp-sync-btn"
+              onClick={() => void syncGithubStars(true)}
+              disabled={isSyncingStars}
+              title={
+                githubStarsMeta.fetchedAt
+                  ? `Sincronizza GitHub Stars di @${githubStarsMeta.username} · Ultimo sync ${new Date(
+                      githubStarsMeta.fetchedAt
+                    ).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`
+                  : `Sincronizza GitHub Stars di @${githubStarsMeta.username}`
+              }
+            >
+              <RefreshCw size={12} className={isSyncingStars ? 'rhp-spin' : ''} />
+              <span>{isSyncingStars ? 'Sync…' : 'Sync Stars'}</span>
             </button>
           </div>
         </div>
@@ -787,6 +966,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                   >
                     <WebsiteLogoBadge
                       url={res.url}
+                      avatarUrl={res.githubOwnerAvatar}
                       name={res.name}
                       accent={folderMeta?.color || '#a3e635'}
                       size="sm"
@@ -795,8 +975,21 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                       <strong>{res.name}</strong>
                       <span>{res.whenToUse || res.description}</span>
                     </div>
-                    <span className="rhp-kind-pill">{res.kind}</span>
-                    {res.isFreeOrOpenSource && <span className="rhp-free-pill">Gratis</span>}
+                    {res.isGithubStar ? (
+                      <>
+                        {res.githubLanguage && (
+                          <span className="rhp-lang-pill">{res.githubLanguage}</span>
+                        )}
+                        <span className="rhp-star-pill">
+                          <Star size={11} /> {formatCompactStars(res.githubStars)}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="rhp-kind-pill">{res.kind}</span>
+                        {res.isFreeOrOpenSource && <span className="rhp-free-pill">Gratis</span>}
+                      </>
+                    )}
                   </button>
                 );
               }
@@ -818,7 +1011,11 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                       <h3 className="rhp-card-title" title={res.name}>
                         {res.name}
                       </h3>
-                      {res.isFreeOrOpenSource && <span className="rhp-free-pill">Gratis</span>}
+                      {res.isGithubStar && res.githubLanguage ? (
+                        <span className="rhp-lang-pill">{res.githubLanguage}</span>
+                      ) : (
+                        res.isFreeOrOpenSource && <span className="rhp-free-pill">Gratis</span>
+                      )}
                     </div>
                     <p className="rhp-card-desc">
                       {res.whenToUse || res.description || res.purpose}
@@ -906,8 +1103,31 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                 <div className="rhp-insp-box">
                   <span className="rhp-box-lbl">Dettagli &amp; Punti di forza</span>
                   <p>{selectedResource.strengths || selectedResource.description}</p>
+                  {selectedResource.notes && (
+                    <p style={{ marginTop: 6, opacity: 0.78, fontSize: 12 }}>
+                      {selectedResource.notes}
+                    </p>
+                  )}
                 </div>
               )}
+
+              {selectedResource.isGithubStar &&
+                selectedResource.tags &&
+                selectedResource.tags.length > 0 && (
+                  <div className="rhp-insp-box">
+                    <span className="rhp-box-lbl">Topic &amp; Linguaggio</span>
+                    <div className="rhp-insp-tags">
+                      {selectedResource.tags
+                        .filter((t) => t !== 'github-star')
+                        .slice(0, 8)
+                        .map((tag) => (
+                          <span key={tag} className="rhp-insp-tag">
+                            {tag}
+                          </span>
+                        ))}
+                    </div>
+                  </div>
+                )}
 
               <div className="rhp-insp-box">
                 <span className="rhp-box-lbl">
@@ -941,7 +1161,19 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                   rel="noreferrer"
                   className="rhp-btn-lime-full"
                 >
-                  Apri Sito <ExternalLink size={12} />
+                  {selectedResource.isGithubStar ? 'Apri su GitHub' : 'Apri Sito'}{' '}
+                  <ExternalLink size={12} />
+                </a>
+              )}
+              {selectedResource.githubHomepage && (
+                <a
+                  href={selectedResource.githubHomepage}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rhp-btn-ghost-full"
+                  style={{ textDecoration: 'none', justifyContent: 'center' }}
+                >
+                  <Globe size={12} /> Sito / Docs <ExternalLink size={11} />
                 </a>
               )}
               <div className="rhp-insp-btn-row">

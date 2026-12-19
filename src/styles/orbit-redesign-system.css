@@ -13,13 +13,13 @@ html[data-orbit-theme='cobalt'] {
   --orb-bg-radial: radial-gradient(circle at 18% 0%, rgba(37, 99, 235, 0.3), transparent 48%),
     radial-gradient(circle at 86% 100%, rgba(14, 165, 233, 0.22), transparent 46%),
     linear-gradient(180deg, #030816 0%, #02040a 100%);
-  --orb-rail-bg: rgba(11, 15, 25, 0.98);
-  --orb-rail-border: rgba(59, 130, 246, 0.34);
-  --orb-topbar-bg: rgba(3, 8, 20, 0.96);
-  --orb-panel: #060c1a;
-  --orb-card: radial-gradient(circle at 100% 100%, rgba(37, 99, 235, 0.16), transparent 55%),
-    linear-gradient(180deg, rgba(10, 20, 42, 0.96) 0%, rgba(4, 9, 20, 0.98) 100%);
-  --orb-card-solid: #071022;
+  --orb-rail-bg: rgba(9, 12, 24, 0.74);
+  --orb-rail-border: rgba(59, 130, 246, 0.38);
+  --orb-topbar-bg: rgba(6, 9, 22, 0.68);
+  --orb-panel: rgba(7, 11, 24, 0.74);
+  --orb-card: radial-gradient(circle at 100% 100%, rgba(37, 99, 235, 0.18), transparent 55%),
+    linear-gradient(180deg, rgba(10, 18, 38, 0.72) 0%, rgba(5, 9, 22, 0.78) 100%);
+  --orb-card-solid: rgba(8, 14, 30, 0.80);
   --orb-card-hover: #0e1c3a;
   --orb-card-border: rgba(59, 130, 246, 0.54);
   --orb-card-border-strong: rgba(96, 165, 250, 0.82);
@@ -143,13 +143,13 @@ html[data-orbit-theme='neon'] {
     radial-gradient(circle at 88% 92%, rgba(147, 51, 234, 0.22), transparent 44%),
     radial-gradient(circle at 54% 46%, rgba(34, 211, 238, 0.08), transparent 52%),
     linear-gradient(180deg, #03050a 0%, #010204 100%);
-  --orb-rail-bg: rgba(9, 11, 16, 0.98);
-  --orb-rail-border: rgba(255, 255, 255, 0.15);
-  --orb-topbar-bg: rgba(4, 6, 10, 0.96);
-  --orb-panel: #05070c;
-  --orb-card: radial-gradient(circle at 100% 100%, rgba(139, 92, 246, 0.09), transparent 52%),
-    linear-gradient(180deg, rgba(10, 14, 21, 0.97) 0%, rgba(4, 6, 11, 0.99) 100%);
-  --orb-card-solid: #070a11;
+  --orb-rail-bg: rgba(8, 10, 18, 0.74);
+  --orb-rail-border: rgba(255, 255, 255, 0.18);
+  --orb-topbar-bg: rgba(6, 8, 16, 0.68);
+  --orb-panel: rgba(7, 9, 18, 0.74);
+  --orb-card: radial-gradient(circle at 100% 100%, rgba(139, 92, 246, 0.14), transparent 52%),
+    linear-gradient(180deg, rgba(10, 13, 24, 0.72) 0%, rgba(5, 7, 15, 0.78) 100%);
+  --orb-card-solid: rgba(8, 10, 20, 0.80);
   --orb-card-hover: #101623;
   --orb-card-border: rgba(255, 255, 255, 0.19);
   --orb-card-border-strong: rgba(163, 255, 18, 0.62);
@@ -330,6 +330,8 @@ body {
   padding: 12px 0 12px;
   border-radius: 29px;
   background: var(--orb-rail-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--orb-rail-border);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
   display: flex;
@@ -7694,26 +7696,26 @@ html[data-orbit-theme='neon'] {
     overflow: visible !important;
   }
 }
-/* Palette and depth: restrained near-black surfaces, light concentrated at edges. */
+/* Palette and depth: frosted dark glass surfaces so cosmic wallpaper glows through cleanly. */
 html[data-orbit-theme='cobalt'] {
-  --orb-bg-radial: #020307;
-  --orb-panel: #03060c;
-  --orb-card: #03060b;
-  --orb-card-solid: #03060b;
-  --orb-card-hover: #071122;
-  --orb-card-border: rgba(67, 143, 246, 0.52);
-  --orb-card-shadow: 0 12px 26px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(108, 180, 255, 0.09);
+  --orb-bg-radial: #04030d;
+  --orb-panel: rgba(6, 10, 24, 0.72);
+  --orb-card: rgba(7, 11, 24, 0.66);
+  --orb-card-solid: rgba(8, 12, 26, 0.76);
+  --orb-card-hover: rgba(14, 24, 52, 0.80);
+  --orb-card-border: rgba(96, 165, 250, 0.42);
+  --orb-card-shadow: 0 12px 28px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(147, 197, 253, 0.14);
   --orb-progress-fill: linear-gradient(90deg, #174bea, #1258ff);
 }
 
 html[data-orbit-theme='neon'] {
-  --orb-bg-radial: #010102;
-  --orb-panel: #020303;
-  --orb-card: #030405;
-  --orb-card-solid: #030405;
-  --orb-card-hover: #0a0e0d;
-  --orb-card-border: rgba(178, 195, 208, 0.23);
-  --orb-card-shadow: 0 13px 30px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --orb-bg-radial: #04030d;
+  --orb-panel: rgba(6, 7, 16, 0.72);
+  --orb-card: rgba(7, 8, 18, 0.66);
+  --orb-card-solid: rgba(8, 9, 20, 0.76);
+  --orb-card-hover: rgba(16, 20, 32, 0.80);
+  --orb-card-border: rgba(210, 224, 242, 0.24);
+  --orb-card-shadow: 0 13px 30px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.10);
   --orb-progress-fill: linear-gradient(90deg, #a3ff12, #ffe227);
 }
 
@@ -7730,7 +7732,7 @@ html[data-orbit-theme='neon'] .od-briefing-card {
 }
 
 html[data-orbit-theme='neon'] :is(.od-hero-card, .op-hero-card) {
-  background: #030405 !important;
+  background: rgba(7, 8, 18, 0.72) !important;
 }
 
 /* The wave is an edge accent, not a full-panel gradient. The hero keeps its own wave. */

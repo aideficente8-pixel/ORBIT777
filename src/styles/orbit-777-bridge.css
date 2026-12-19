@@ -59,20 +59,259 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  background: var(--orb-bg-radial) !important;
+  background: #04030d !important;
   color: var(--orb-ink) !important;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
 }
 
-/* ── Main Shell + Split Stage (with Ask Source Drawer) ── */
+/* ── Main Shell + Cosmic Background Wallpaper + Split Stage ── */
 .orb777-shell {
+  position: relative;
+  isolation: isolate;
   height: 100vh;
   max-height: 100vh;
   overflow: hidden;
+  background: #04030d !important;
+}
+
+/* Instant first-paint static fallback while WebGL LivingCosmos initializes */
+.orb777-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+  background: url('/assets/orbit-cosmic-bg-hd.jpg') center center / cover no-repeat;
+  filter: saturate(1.08) contrast(1.04) brightness(0.86);
+}
+
+/* ── Living Cosmos WebGL2 + Canvas2D Animated Engine (inspired by FORMA Living Skyline) ── */
+.orb-cosmos-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  z-index: -2;
+  pointer-events: none;
+  display: block;
+}
+
+.orb-cosmos-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 78% at 50% 48%, rgba(5, 3, 16, 0.10) 0%, rgba(4, 3, 13, 0.44) 100%),
+    linear-gradient(180deg, rgba(4, 3, 13, 0.24) 0%, rgba(4, 3, 13, 0.08) 45%, rgba(4, 3, 13, 0.28) 100%);
+  transition: opacity 0.55s ease;
+}
+
+.orb-cosmos-scrim.is-zen {
+  opacity: 0 !important;
+}
+
+.orb777-shell .orb-rail,
+.orb777-shell .orb777-workspace {
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.orb777-shell.is-cosmos-zen .orb-rail,
+.orb777-shell.is-cosmos-zen .orb777-workspace {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.985);
+}
+
+.orb777-cosmos-trigger {
+  border-color: rgba(192, 132, 252, 0.48) !important;
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.42), rgba(30, 58, 138, 0.36)) !important;
+  color: #f3e8ff !important;
+}
+
+.orb777-cosmos-trigger:hover {
+  border-color: rgba(216, 180, 254, 0.85) !important;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.34);
+  color: #ffffff !important;
+}
+
+.orb-cosmos-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 24px;
+  color: #f4f1ff;
+}
+
+.orb-cosmos-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.orb-cosmos-top-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.orb-cosmos-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(10, 8, 24, 0.62);
+  border: 1px solid rgba(192, 132, 252, 0.34);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #f3e8ff;
+}
+
+.orb-cosmos-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c084fc;
+  box-shadow: 0 0 10px #c084fc, 0 0 18px #38bdf8;
+}
+
+.orb-cosmos-summary {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: rgba(10, 8, 24, 0.58);
+  border: 1px solid rgba(192, 132, 252, 0.28);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.orb-cosmos-summary small {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #c4b5fd;
+}
+
+.orb-cosmos-summary strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.orb-cosmos-pill-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(10, 8, 24, 0.66);
+  border: 1px solid rgba(192, 132, 252, 0.36);
+  color: #f8f5ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.orb-cosmos-pill-btn:hover {
+  background: rgba(139, 92, 246, 0.34);
+  border-color: rgba(216, 180, 254, 0.78);
+  transform: translateY(-1px);
+}
+
+.orb-cosmos-dock {
+  pointer-events: auto;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(9, 7, 22, 0.68);
+  border: 1px solid rgba(192, 132, 252, 0.32);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.orb-cosmos-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 31px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.05);
+  color: #d8d0ee;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.orb-cosmos-btn:hover {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: rgba(192, 132, 252, 0.45);
+  color: #ffffff;
+}
+
+.orb-cosmos-btn.is-active {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.48), rgba(56, 189, 248, 0.36));
+  border-color: rgba(216, 180, 254, 0.75);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.34);
+}
+
+.orb-cosmos-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 0 2px;
+}
+
+.orb-cosmos-overlay.is-hud-hidden .orb-cosmos-top,
+.orb-cosmos-overlay.is-hud-hidden .orb-cosmos-dock {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+}
+
+.orb-cosmos-reveal-row {
+  position: fixed;
+  bottom: 20px;
+  right: 24px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
 }
 
 .orb777-workspace {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -80,6 +319,25 @@ body,
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
+  background: transparent;
+}
+
+/* Frosted glass elevation on primary dashboard & workspace cards so cosmic bg breathes through */
+.orb777-shell .od-kpi-strip,
+.orb777-shell .od-card,
+.orb777-shell .od-hero-card,
+.orb777-shell .od-proj-card,
+.orb777-shell .op-card,
+.orb777-shell .op-kpi-bar,
+.orb777-shell .of4-card,
+.orb777-shell .of4-combo-card,
+.orb777-shell .rh-card,
+.orb777-shell .tv-spotlight,
+.orb777-shell .tv-face-front,
+.orb777-shell .tv-face-back,
+.orb777-shell .tv-chain-step {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .orb777-stage-split {
@@ -4667,4 +4925,100 @@ html[data-orbit-theme='cobalt'] .op2-planet-pct {
   border-radius: 10px;
   background: rgba(163, 230, 53, 0.05);
   border: 1px solid rgba(163, 230, 53, 0.32);
+}
+
+.rhp-sc-btn.is-stars {
+  border-color: rgba(250, 204, 21, 0.36);
+  color: #fef08a;
+}
+
+.rhp-sc-btn.is-stars:hover {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: rgba(250, 204, 21, 0.12);
+}
+
+.rhp-sc-btn.is-stars.is-active {
+  background: #facc15;
+  border-color: #facc15;
+  color: #07090e;
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.28);
+}
+
+.rhp-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.34);
+  color: #fde047;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-left: auto;
+  transition: all 0.15s ease;
+}
+
+.rhp-sync-btn:hover:not(:disabled) {
+  background: rgba(250, 204, 21, 0.18);
+  border-color: rgba(250, 204, 21, 0.65);
+}
+
+.rhp-sync-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+@keyframes rhpSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.rhp-spin {
+  animation: rhpSpin 0.9s linear infinite;
+}
+
+.rhp-star-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.36);
+  color: #fde047;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.rhp-lang-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #7dd3fc;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.rhp-insp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.rhp-insp-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
 }

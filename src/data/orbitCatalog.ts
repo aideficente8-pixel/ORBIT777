@@ -118,6 +118,14 @@ export interface ResourceFolderCategory {
 
 export const RESOURCE_FOLDERS: readonly ResourceFolderCategory[] = [
   {
+    id: 'github-stars',
+    name: 'GitHub Stars (Live)',
+    shortName: 'GitHub Stars',
+    color: '#FACC15',
+    description: 'Tutti i repository GitHub a cui hai dato la stella, sincronizzati automaticamente.',
+    shortcutPinned: true,
+  },
+  {
     id: 'estetica-ui',
     name: 'Estetica, Bento & UI Design',
     shortName: 'Estetica & UI',
