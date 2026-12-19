@@ -4864,16 +4864,14 @@ export const TradingVaultView: React.FC = () => {
                       title={`Apri cartella "${folder.title}"`}
                     >
                       {isFolderActive || (children.length > 0 && isFolderOpen) ? (
-                        <FolderOpen size={12} style={{ color: folder.color || '#a3ff12' }} />
+                        <span className="tvw-tree-card-icon"><FolderOpen size={13} /></span>
                       ) : (
-                        <Folder size={12} style={{ color: folder.color || '#a3ff12' }} />
+                        <span className="tvw-tree-card-icon"><Folder size={13} /></span>
                       )}
                       <span className="tvw-tree-node-label">{folder.title}</span>
-                      {(children.length > 0 || folder.tasks.length > 0) && (
-                        <span className="tvw-tree-node-cnt">
-                          {children.length > 0 ? `${children.length}` : folder.tasks.length}
-                        </span>
-                      )}
+                      <span className="tvw-tree-node-cnt" title={children.length > 0 ? 'Sotto-cartelle' : 'Task'}>
+                        {children.length > 0 ? children.length : (folder.tasks || []).length}
+                      </span>
                     </button>
 
                     <button
@@ -4906,11 +4904,9 @@ export const TradingVaultView: React.FC = () => {
                             title={sub.description || sub.title}
                           >
                             <CornerDownRight size={11} className="tvw-tree-sub-branch" />
-                            <Folder size={11} style={{ color: sub.color || '#38bdf8' }} />
+                            <span className="tvw-tree-card-icon"><Folder size={13} /></span>
                             <span className="tvw-tree-node-label">{sub.title}</span>
-                            {sub.tasks.length > 0 && (
-                              <span className="tvw-tree-node-cnt">{sub.tasks.length}</span>
-                            )}
+                            <span className="tvw-tree-node-cnt" title="Task">{(sub.tasks || []).length}</span>
                           </button>
                         );
                       })}
