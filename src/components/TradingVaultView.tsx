@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -104,6 +105,7 @@ const WEBSITES_PILL_KEY = '__websites__';
 const REPOS_PILL_KEY = '__repos__';
 const IMAGES_PILL_KEY = '__images__';
 const AI_BRIDGE_PILL_KEY = '__ai_bridge__';
+const TASKS_PILL_KEY = '__tasks__';
 
 export const TradingVaultView: React.FC = () => {
   const [sites, setSites] = useState<TradingVaultSite[]>(() => loadTradingVaultLocal());
@@ -187,6 +189,10 @@ export const TradingVaultView: React.FC = () => {
   const [ovReposOpen, setOvReposOpen] = useState(true);
   const [ovImagesOpen, setOvImagesOpen] = useState(true);
   const [ovNotesOpen, setOvNotesOpen] = useState(true);
+  const [showOverviewTaskForm, setShowOverviewTaskForm] = useState(false);
+  const [overviewTaskSectionId, setOverviewTaskSectionId] = useState('');
+  const [overviewTaskText, setOverviewTaskText] = useState('');
+  const [overviewTaskEdit, setOverviewTaskEdit] = useState<{ sectionId: string; taskId: string; text: string } | null>(null);
   const [showAddNote, setShowAddNote] = useState(false);
   const [newNoteLabel, setNewNoteLabel] = useState('');
   const [newNoteTone, setNewNoteTone] = useState<TradingNoteTone>('default');
@@ -382,6 +388,10 @@ export const TradingVaultView: React.FC = () => {
     setConfirmDeleteSiteId(null);
     setShowAddAiRule(false);
     setShowAddAiCmd(false);
+    setShowOverviewTaskForm(false);
+    setOverviewTaskSectionId('');
+    setOverviewTaskText('');
+    setOverviewTaskEdit(null);
   }, [activeSite?.id]);
 
   // Keep selectedPillKeys valid if a section gets deleted
@@ -391,6 +401,7 @@ export const TradingVaultView: React.FC = () => {
       WEBSITES_PILL_KEY,
       REPOS_PILL_KEY,
       IMAGES_PILL_KEY,
+      TASKS_PILL_KEY,
       ...(activeSite.aiBridge ? [AI_BRIDGE_PILL_KEY] : []),
       ...(activeSite.sections || []).map((sec) => sec.id),
     ]);
@@ -432,10 +443,11 @@ export const TradingVaultView: React.FC = () => {
 
   // Navigation state:
   // In Overview (no left-tree folder selected), Note & Promemoria is always shown.
-  // AI / MCP, Repository, Website, and Immagini are independent multi-select toggles:
+  // AI / MCP, Tasks, Repository, Website, and Immagini are independent multi-select toggles:
   // click to show, click again to hide, so the user sees only what they choose.
   const OVERVIEW_TOGGLE_KEYS = [
     AI_BRIDGE_PILL_KEY,
+    TASKS_PILL_KEY,
     REPOS_PILL_KEY,
     WEBSITES_PILL_KEY,
     IMAGES_PILL_KEY,
@@ -698,6 +710,68 @@ export const TradingVaultView: React.FC = () => {
       }),
       'Cartella eliminata'
     );
+  };
+
+  // Overview is a second view of the same section tasks, not a separate task store.
+  const overviewSectionPath = (section: TradingSectionItem) => {
+    const parts = [section.title];
+    const seen = new Set([section.id]);
+    let parentId = section.parentId;
+    while (parentId && !seen.has(parentId)) {
+      const parent = (activeSite?.sections || []).find((s) => s.id === parentId);
+      if (!parent) break;
+      seen.add(parent.id);
+      parts.unshift(parent.title);
+      parentId = parent.parentId;
+    }
+    return parts.join(' / ');
+  };
+
+  const openOverviewTaskForm = () => {
+    const sections = activeSite?.sections || [];
+    setOverviewTaskSectionId(sections.length === 1 ? sections[0].id : '');
+    setOverviewTaskText('');
+    setShowOverviewTaskForm(true);
+  };
+
+  const handleAddOverviewTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = overviewTaskText.trim();
+    if (!activeSite || !text) return;
+    const sections = activeSite.sections || [];
+    if (sections.length && !sections.some((s) => s.id === overviewTaskSectionId)) return;
+    const task: TradingChecklistItem = {
+      id: `task-${Date.now()}`,
+      text,
+      done: false,
+      substeps: [],
+      images: [],
+      websites: [],
+    };
+    updateActiveSite(
+      (site) => ({
+        ...site,
+        sections: sections.length
+          ? (site.sections || []).map((sec) =>
+              sec.id === overviewTaskSectionId
+                ? { ...sec, tasks: [...(sec.tasks || []), task] }
+                : sec
+            )
+          : [{
+              id: `sec-${Date.now()}`,
+              title: 'TASKS',
+              color: site.color,
+              tasks: [task],
+              howTos: [],
+              images: [],
+              websites: [],
+            }],
+      }),
+      'Task aggiunta'
+    );
+    setShowOverviewTaskForm(false);
+    setOverviewTaskText('');
+    setOverviewTaskSectionId('');
   };
 
   // ── Task / Step CRUD inside a Section (optionally bound to a specific Come Usarlo) ──
@@ -5201,7 +5275,7 @@ export const TradingVaultView: React.FC = () => {
                   {/* Row 2 beside Big Emblem: Full-Width Phase + Tags + "+ Tag" */}
                   <div className="tvw-hero-tags-line">{renderEditableTagPills()}</div>
 
-                  {/* Row 3 beside Big Emblem: Overview · AI / MCP · Repository · Website · Immagini (Single Unified Pill Row) */}
+                  {/* Row 3 beside Big Emblem: Overview · AI / MCP · Tasks · Repository · Website · Immagini */}
                   <div
                     className="tvw-sec-pill-bar is-global-row"
                     role="group"
@@ -5233,6 +5307,18 @@ export const TradingVaultView: React.FC = () => {
                         </span>
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      className={`tvw-sec-pill ${isPillActive(TASKS_PILL_KEY) ? 'is-active' : ''}`}
+                      aria-pressed={isPillActive(TASKS_PILL_KEY)}
+                      onClick={() => handleSelectOverviewTab(TASKS_PILL_KEY)}
+                      title="Mostra o nascondi tutti i task"
+                    >
+                      <CheckSquare size={12} />
+                      <span>Tasks</span>
+                      <span className="tvw-sec-pill-cnt">{activeStepsTotal}</span>
+                    </button>
 
                     <button
                       type="button"
@@ -5907,6 +5993,155 @@ export const TradingVaultView: React.FC = () => {
                             </div>
                           </>
                         )}
+                      </section>
+                    </div>
+                  )}
+
+                  {/* Overview tasks: grouped by their original folder, sharing existing CRUD. */}
+                  {isOverviewSelected && isPillActive(TASKS_PILL_KEY) && (
+                    <div className="tvw-ov-notes-block">
+                      <section className="tvw-ni-col" aria-label="Tasks">
+                        <div className="tvw-section-head">
+                          <span className="tvw-ov-section-title">
+                            <CheckSquare size={14} /> TASKS ({activeStepsTotal}) · {activeStepsDone} completati
+                          </span>
+                          <button
+                            type="button"
+                            className="tvw-inline-edit-trigger"
+                            onClick={() => showOverviewTaskForm ? setShowOverviewTaskForm(false) : openOverviewTaskForm()}
+                          >
+                            <Plus size={12} /> Task
+                          </button>
+                        </div>
+                        {showOverviewTaskForm && (
+                          <form className="tvw-quick-bar" style={{ flexWrap: 'wrap' }} onSubmit={handleAddOverviewTask}>
+                            {(activeSite.sections || []).length > 0 ? (
+                              <select
+                                required
+                                className="tvw-new-sec-parent-select"
+                                aria-label="Cartella del task"
+                                value={overviewTaskSectionId}
+                                onChange={(e) => setOverviewTaskSectionId(e.target.value)}
+                              >
+                                <option value="">Scegli cartella / sotto-cartella</option>
+                                {(activeSite.sections || []).map((sec) => (
+                                  <option key={sec.id} value={sec.id}>{overviewSectionPath(sec)}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="tvw-task-badge">Nuova cartella: TASKS</span>
+                            )}
+                            <input
+                              required
+                              autoFocus
+                              type="text"
+                              aria-label="Titolo task"
+                              placeholder="Nuovo task..."
+                              value={overviewTaskText}
+                              onChange={(e) => setOverviewTaskText(e.target.value)}
+                            />
+                            <button type="submit" className="tvw-btn-accent-solid">
+                              <Plus size={13} /> Aggiungi Task
+                            </button>
+                            <button type="button" className="tvw-icon-btn" aria-label="Annulla" onClick={() => setShowOverviewTaskForm(false)}>
+                              <X size={13} />
+                            </button>
+                          </form>
+                        )}
+                        {activeStepsTotal === 0 && (
+                          <div className="tvw-empty-inline">Nessun task. Clicca + Task per iniziare.</div>
+                        )}
+                        {(activeSite.sections || []).filter((sec) => (sec.tasks || []).length > 0).map((sec) => (
+                          <div key={sec.id} className="tvw-sec-tasks-list">
+                            <button
+                              type="button"
+                              className="tvw-section-collapse-title"
+                              onClick={() => {
+                                handleJumpToSection(sec.id);
+                                openFolderPanel('tasks');
+                              }}
+                              title="Apri la cartella originale"
+                            >
+                              <Folder size={13} style={{ color: sec.color }} />
+                              <span>{overviewSectionPath(sec)}</span>
+                              <span className="tvw-task-badge">{sec.tasks.length}</span>
+                            </button>
+                            {sec.tasks.map((task) => {
+                              const editing = overviewTaskEdit?.sectionId === sec.id && overviewTaskEdit.taskId === task.id;
+                              const howTo = (sec.howTos || []).find((h) => h.id === task.howToId);
+                              return (
+                                <div key={task.id} className={`tvw-sec-task-card ${task.done ? 'is-done' : ''}`}>
+                                  <div className="tvw-sec-task-head">
+                                    <button
+                                      type="button"
+                                      className="tvw-checkbox-btn"
+                                      aria-label={task.done ? 'Segna da fare' : 'Segna completato'}
+                                      aria-pressed={task.done}
+                                      onClick={() => handleToggleTaskDone(sec.id, task.id)}
+                                    >
+                                      <span className={`tvw-checkbox ${task.done ? 'is-checked' : ''}`}>
+                                        {task.done && <Check size={13} strokeWidth={3} />}
+                                      </span>
+                                    </button>
+                                    {editing && overviewTaskEdit ? (
+                                      <form
+                                        className="tvw-quick-bar"
+                                        style={{ flex: 1, flexWrap: 'wrap' }}
+                                        onSubmit={(e) => {
+                                          e.preventDefault();
+                                          const text = overviewTaskEdit.text.trim();
+                                          if (!text) return;
+                                          handleEditTaskText(sec.id, task.id, text);
+                                          setOverviewTaskEdit(null);
+                                        }}
+                                      >
+                                        <input required autoFocus aria-label="Modifica titolo task" value={overviewTaskEdit.text}
+                                          onChange={(e) => setOverviewTaskEdit({ sectionId: sec.id, taskId: task.id, text: e.target.value })} />
+                                        <button type="submit" className="tvw-inline-edit-trigger" aria-label="Salva"><Check size={13} /></button>
+                                        <button type="button" className="tvw-icon-btn" aria-label="Annulla modifica" onClick={() => setOverviewTaskEdit(null)}><X size={13} /></button>
+                                      </form>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="tvw-sec-task-title-btn"
+                                        title="Apri task nella cartella originale"
+                                        onClick={() => {
+                                          handleJumpToSection(sec.id);
+                                          openFolderPanel('tasks');
+                                          if (howTo) {
+                                            openFolderPanel('howto');
+                                            setExpandedHowToIds((prev) => ({ ...prev, [howTo.id]: true }));
+                                          }
+                                          setExpandedTaskIds((prev) => ({ ...prev, [task.id]: true }));
+                                        }}
+                                      >
+                                        <span className="tvw-step-text">{task.text}</span>
+                                        {howTo && <span className="tvw-task-badge">{howTo.title}</span>}
+                                        <span className="tvw-task-badges">
+                                          <span className="tvw-task-badge" title="Sotto-step"><CornerDownRight size={11} />{(task.substeps || []).length}</span>
+                                          <span className="tvw-task-badge is-web" title="Website"><Globe size={11} />{(task.websites || []).length}</span>
+                                          <span className="tvw-task-badge is-img" title="Immagini"><ImageIcon size={11} />{(task.images || []).length}</span>
+                                        </span>
+                                      </button>
+                                    )}
+                                    <button type="button" className="tvw-inline-edit-trigger" aria-label="Modifica task" title="Modifica task"
+                                      onClick={() => setOverviewTaskEdit({ sectionId: sec.id, taskId: task.id, text: task.text })}>
+                                      <Edit3 size={13} />
+                                    </button>
+                                    <button type="button" className="tvw-row-del-btn" aria-label="Elimina task" title="Elimina task"
+                                      onClick={() => {
+                                        if (!window.confirm('Eliminare questo task e i suoi sotto-step dalla cartella originale?')) return;
+                                        handleDeleteTask(sec.id, task.id);
+                                        if (editing) setOverviewTaskEdit(null);
+                                      }}>
+                                      <Trash2 size={13} />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
                       </section>
                     </div>
                   )}
