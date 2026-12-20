@@ -135,6 +135,12 @@ const collectFolderHowTos = (folder: TradingSectionItem, sections: TradingSectio
   (folder.parentId ? [folder] : [folder, ...sections.filter((section) => section.parentId === folder.id)])
     .flatMap((section) => (section.howTos || []).map((item) => ({ item, section })));
 
+const builderOverviewPills = (site?: TradingVaultSite): string[] => {
+  const keys = [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY];
+  if (site?.aiBridge && site.builderLayouts?.overview && !normalizeBuilderLayout(site.builderLayouts.overview).hidden.includes('ai-mcp')) keys.push(AI_BRIDGE_PILL_KEY);
+  return keys;
+};
+
 export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> = ({ entryMode = 'website' }) => {
   const builderTarget = useRef<{ siteId: string; scope: string } | null>((() => { try { return JSON.parse(sessionStorage.getItem('orbit777-builder-open-target') || 'null'); } catch { return null; } })());
   const [sites, setSites] = useState<TradingVaultSite[]>(() => loadTradingVaultLocal());
@@ -157,7 +163,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
     if (builderTarget.current?.scope && builderTarget.current.scope !== 'overview') return [builderTarget.current.scope];
     const savedSite = loadTradingVaultLocal().find((site) => site.id === builderTarget.current?.siteId)
       || loadTradingVaultLocal().find((site) => (site.entryType || 'website') === entryMode);
-    return savedSite ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY];
+    return savedSite ? builderOverviewPills(savedSite) : [TASKS_PILL_KEY];
   });
 
   // Inline new Website / Project bar (Top of right card)
@@ -400,11 +406,11 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
       setSelectedPillKeys(pendingSitePillRef.current);
       pendingSitePillRef.current = null;
     } else {
-      setSelectedPillKeys(overviewBuilderLayout ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY]);
+      setSelectedPillKeys(builderOverviewPills(activeSite));
     }
     if (builderTarget.current?.siteId === activeSite.id) {
       const target = builderTarget.current;
-      setSelectedPillKeys(target.scope === 'overview' ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [target.scope]);
+      setSelectedPillKeys(target.scope === 'overview' ? builderOverviewPills(activeSite) : [target.scope]);
       if (target.scope !== 'overview') setActiveFolderPanels(['notes', 'howto', 'tasks', 'resources']);
       builderTarget.current = null;
       sessionStorage.removeItem('orbit777-builder-open-target');
@@ -660,7 +666,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
 
   const handleSelectLeftNode = (siteId: string, pillKey: string | null) => {
     const targetSite = sites.find((site) => site.id === siteId);
-    const defaultPills = [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY];
+    const defaultPills = builderOverviewPills(targetSite);
     const selectedFolder = targetSite?.sections?.some((sec) => sec.id === pillKey);
     setActiveFolderPanels(selectedFolder ? ['notes', 'howto', 'tasks', 'resources'] : []);
     if (selectedFolder && pillKey) {
@@ -6304,6 +6310,8 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                       className={`tvw-sec-card tvw-sec-folder tvw-ai-bridge-card ${
                         aiBridgeOpen ? 'is-open' : ''
                       }`}
+                      data-builder-card="ai-mcp"
+                      style={builderCardStyle(overviewBuilderLayout, 'ai-mcp')}
                       aria-label="Capacità e regole AI / MCP"
                     >
                       <div className="tvw-sec-head tvw-sec-folder-head">
