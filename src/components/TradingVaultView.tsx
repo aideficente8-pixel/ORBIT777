@@ -5139,10 +5139,10 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                         setOvNotesOpen(true);
                         setOverviewTasksOpen(true);
                       }}
-                      title="Overview: mostra Note e Tasks"
+                      title="Note: mostra la schermata principale"
                     >
                       <Sparkles size={12} />
-                      <span>Overview</span>
+                      <span>Note</span>
                     </button>
 
                     <button
