@@ -72,6 +72,7 @@
 .is-builder-layout > [data-builder-card="notes"] .tvw-ov-notes-list { padding: 12px 14px; }
 .is-builder-layout > [data-builder-card="notes"] .tvw-section-head,
 .is-builder-layout > [data-builder-card="howto"] > .tvw-section-head,
+.is-builder-layout > [data-builder-card="howto"] > .tvw-sec-head,
 .is-builder-layout > [data-builder-card="tasks"] > .tvw-sec-head,
 .is-builder-layout > [data-builder-card="resources"] > .tvw-resources-group-title {
   box-sizing: border-box;

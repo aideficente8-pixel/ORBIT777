@@ -156,7 +156,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
     if (builderTarget.current?.scope && builderTarget.current.scope !== 'overview') return [builderTarget.current.scope];
     const savedSite = loadTradingVaultLocal().find((site) => site.id === builderTarget.current?.siteId)
       || loadTradingVaultLocal().find((site) => (site.entryType || 'website') === entryMode);
-    return savedSite?.builderLayouts?.overview ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY];
+    return savedSite ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY];
   });
 
   // Inline new Website / Project bar (Top of right card)
@@ -377,10 +377,10 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
     () => sites.find((s) => s.id === selectedSiteId && (s.entryType || 'website') === entryMode) || sites.find((s) => (s.entryType || 'website') === entryMode) || null,
     [sites, selectedSiteId, entryMode]
   );
-  const overviewBuilderLayout = activeSite?.builderLayouts?.overview ? normalizeBuilderLayout(activeSite.builderLayouts.overview) : null;
+  const overviewBuilderLayout = normalizeBuilderLayout(activeSite?.builderLayouts?.overview);
   const folderBuilderLayout = (section: TradingSectionItem): OverviewBuilderLayout | null => {
     const source = activeSite?.builderLayouts?.[section.id] || (section.parentId ? activeSite?.builderLayouts?.[section.parentId] : undefined);
-    return source ? normalizeBuilderLayout(source) : null;
+    return normalizeBuilderLayout(source);
   };
   const builderColumns = (layout: OverviewBuilderLayout | null) => layout ? ({ '1x1': 1, '2x2': 2, '3x1': 3, '3x2': 3, '4x4': 4 }[layout.preset]) : 1;
   const builderCardStyle = (layout: OverviewBuilderLayout | null, id: BuilderCardId): React.CSSProperties | undefined => layout ? {
@@ -660,9 +660,9 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
 
   const handleSelectLeftNode = (siteId: string, pillKey: string | null) => {
     const targetSite = sites.find((site) => site.id === siteId);
-    const defaultPills = targetSite?.builderLayouts?.overview ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY];
+    const defaultPills = [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY];
     const selectedFolder = targetSite?.sections?.some((sec) => sec.id === pillKey);
-    setActiveFolderPanels(selectedFolder ? (targetSite?.builderLayouts?.[pillKey || ''] ? ['notes', 'howto', 'tasks', 'resources'] : ['notes', 'howto', 'tasks']) : []);
+    setActiveFolderPanels(selectedFolder ? ['notes', 'howto', 'tasks', 'resources'] : []);
     if (selectedFolder && pillKey) {
       setSecNotesOpenMap((prev) => ({ ...prev, [pillKey]: true }));
       setSecHowToOpenMap((prev) => ({ ...prev, [pillKey]: false }));

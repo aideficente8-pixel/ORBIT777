@@ -128,7 +128,7 @@ export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
   { id: 'resources', label: 'Risorse' },
 ];
 export const DEFAULT_BUILDER_LAYOUT: OverviewBuilderLayout = {
-  preset: '1x1', cards: BUILDER_CARDS.map((card) => card.id), hidden: [], wide: [],
+  preset: '1x1', cards: ['resources', 'tasks', 'howto', 'notes'], hidden: [], wide: [],
 };
 export function normalizeBuilderLayout(value?: Partial<OverviewBuilderLayout>): OverviewBuilderLayout {
   const ids = BUILDER_CARDS.map((card) => card.id);
@@ -136,7 +136,7 @@ export function normalizeBuilderLayout(value?: Partial<OverviewBuilderLayout>): 
   const presets: BuilderGridPreset[] = ['1x1', '2x2', '3x1', '3x2', '4x4'];
   return {
     preset: presets.includes(value?.preset as BuilderGridPreset) ? value!.preset! : '1x1',
-    cards: [...new Set([...allowed(value?.cards), ...ids])],
+    cards: [...new Set([...allowed(value?.cards), ...DEFAULT_BUILDER_LAYOUT.cards])],
     hidden: allowed(value?.hidden),
     wide: allowed(value?.wide),
   };
