@@ -46,3 +46,56 @@
   .tvw-wb-pane.is-overview.is-builder-layout > [data-builder-card],
   .tvw-sec-stack > .tvw-sec-folder > .tvw-sec-body.is-builder-layout > [data-builder-card] { grid-column: 1 / -1; }
 }
+
+/* A display:contents note wrapper cannot be reordered as a grid card. */
+.tvw-sec-stack > .tvw-sec-folder > .tvw-sec-body.is-builder-layout > .tvw-folder-media-plain[data-builder-card="notes"] { display: block; }
+
+/* Give the four configurable panels one shared card frame and header rhythm. */
+.tvw-wb-pane.is-overview.is-builder-layout > [data-builder-card],
+.tvw-sec-stack > .tvw-sec-folder > .tvw-sec-body.is-builder-layout > [data-builder-card] {
+  box-sizing: border-box;
+  border: 1px solid rgba(98, 129, 175, .38);
+  border-radius: 14px;
+  background: rgba(10, 16, 31, .75);
+  box-shadow: none;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+}
+.tvw-wb-pane.is-overview.is-builder-layout > [data-builder-card="notes"],
+.tvw-sec-stack > .tvw-sec-folder > .tvw-sec-body.is-builder-layout > [data-builder-card="notes"] {
+  border-top: 1px solid rgba(98, 129, 175, .38);
+  border-bottom: 1px solid rgba(98, 129, 175, .38);
+}
+.is-builder-layout > [data-builder-card="notes"] .tvw-ni-col.is-notes { padding: 0; border: 0; background: transparent; }
+.is-builder-layout > [data-builder-card="notes"] .tvw-sec-substrip { border: 0; background: transparent; box-shadow: none; margin: 0; padding: 0; }
+.is-builder-layout > [data-builder-card="notes"] .tvw-ov-notes-list { padding: 12px 14px; }
+.is-builder-layout > [data-builder-card="notes"] .tvw-section-head,
+.is-builder-layout > [data-builder-card="howto"] > .tvw-section-head,
+.is-builder-layout > [data-builder-card="tasks"] > .tvw-sec-head,
+.is-builder-layout > [data-builder-card="resources"] > .tvw-resources-group-title {
+  box-sizing: border-box;
+  min-height: 53px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid rgba(148, 163, 184, .22);
+  background: rgba(13, 22, 38, .82);
+  color: #eef4fa;
+}
+.is-builder-layout > [data-builder-card="notes"] .tvw-section-collapse-title,
+.is-builder-layout > [data-builder-card="howto"] > .tvw-section-head .tvw-section-collapse-title,
+.is-builder-layout > [data-builder-card="tasks"] > .tvw-sec-head .tvw-section-collapse-title,
+.is-builder-layout > [data-builder-card="resources"] > .tvw-resources-group-title .tvw-resources-collapse {
+  color: #eef4fa;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: .01em;
+  text-transform: none;
+}
+.is-builder-layout > [data-builder-card="notes"] .tvw-ov-section-title,
+.is-builder-layout > [data-builder-card="howto"] .tvw-ov-section-title,
+.is-builder-layout > [data-builder-card="tasks"] .tvw-section-collapse-title strong,
+.is-builder-layout > [data-builder-card="resources"] .tvw-resources-collapse strong { font-size: 15px; letter-spacing: .01em; }
+.is-builder-layout > [data-builder-card="resources"] > .tvw-resource-subgroup { margin: 12px; }
+.is-builder-layout > [data-builder-card="tasks"] > .tvw-sec-body { padding: 12px 14px; }
