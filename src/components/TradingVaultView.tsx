@@ -38,6 +38,7 @@ import {
   isRepositoryCompanion,
   loadTradingVaultLocal,
   normalizeBuilderLayout,
+  builderCardSpan,
   saveTradingVaultLocal,
   type BuilderCardId,
   type OverviewBuilderLayout,
@@ -382,10 +383,9 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
     const source = activeSite?.builderLayouts?.[section.id] || (section.parentId ? activeSite?.builderLayouts?.[section.parentId] : undefined);
     return normalizeBuilderLayout(source);
   };
-  const builderColumns = (layout: OverviewBuilderLayout | null) => layout ? ({ '1x1': 1, '2x2': 2, '3x1': 3, '3x2': 3, '4x4': 4 }[layout.preset]) : 1;
   const builderCardStyle = (layout: OverviewBuilderLayout | null, id: BuilderCardId): React.CSSProperties | undefined => layout ? {
     order: layout.cards.indexOf(id), display: layout.hidden.includes(id) ? 'none' : undefined,
-    gridColumn: layout.wide.includes(id) ? '1 / -1' : undefined,
+    gridColumn: `span ${builderCardSpan(layout, id)}`,
   } : undefined;
 
   // Reset transient inputs & section filter pills when switching site
@@ -3534,7 +3534,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
               </div>
 
               {isSecOpen && (
-                <div className={`tvw-sec-body ${sectionLayout ? 'is-builder-layout' : ''}`} style={sectionLayout ? { '--builder-cols': builderColumns(sectionLayout) } as React.CSSProperties : undefined}>
+                <div className={`tvw-sec-body ${sectionLayout ? 'is-builder-layout' : ''}`}>
                   {activeFolderPanels.includes('notes') && <div data-builder-card="notes" style={builderCardStyle(sectionLayout, 'notes')} className={activeSite.entryType === 'project' && isSecNotesOpen ? 'tvw-project-folder-media-notes' : 'tvw-folder-media-plain'}>
                     {activeSite.entryType === 'project' && isSecNotesOpen && <div className="tvw-project-folder-media" aria-label={`Copertina di ${sec.title}`}>
                       {sec.coverImageUrl ? <button type="button" className="tvw-project-folder-cover-preview" onClick={() => triggerPhotoUpload({ kind: 'folder-cover', sectionId: sec.id })} title="Cambia copertina"><img src={sec.coverImageUrl} alt={`Copertina ${sec.title}`} /></button> : <button type="button" className="tvw-project-folder-media-empty" onClick={() => triggerPhotoUpload({ kind: 'folder-cover', sectionId: sec.id })}><ImageIcon size={24} /> Aggiungi copertina della cartella</button>}
@@ -5412,7 +5412,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
               )}
 
               {/* ── OVERVIEW UNICA (SCROLLABLE BODY) ── */}
-              <div className={`tvw-wb-pane is-overview ${overviewBuilderLayout && isOverviewSelected ? 'is-builder-layout' : ''}`} style={overviewBuilderLayout && isOverviewSelected ? { '--builder-cols': builderColumns(overviewBuilderLayout) } as React.CSSProperties : undefined}>
+              <div className={`tvw-wb-pane is-overview ${overviewBuilderLayout && isOverviewSelected ? 'is-builder-layout' : ''}`}>
 
                   {/* Inline "+ Nuova Cartella / Sotto-cartella" Form */}
                   {showNewSectionBar && (

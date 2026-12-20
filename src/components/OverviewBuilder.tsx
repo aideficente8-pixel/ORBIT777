@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Eye, EyeOff, GripVertical, LayoutGrid, RotateCcw, Save } from 'lucide-react';
 import {
-  BUILDER_CARDS, DEFAULT_BUILDER_LAYOUT, loadTradingVaultLocal, normalizeBuilderLayout,
+  BUILDER_CARDS, DEFAULT_BUILDER_LAYOUT, builderCardSpan, loadTradingVaultLocal, normalizeBuilderLayout,
   saveTradingVaultLocal, type BuilderCardId, type BuilderGridPreset,
   type OverviewBuilderLayout, type TradingVaultEntryType, type TradingVaultSite,
 } from '../data/tradingVaultData';
@@ -100,19 +100,21 @@ export const OverviewBuilder: React.FC<{ onUse: (type: TradingVaultEntryType) =>
       <div className="orb-builder-main">
         <aside className="orb-builder-controls">
           <div className="orb-builder-control-head"><h2>Griglia</h2><span>Si adatta alla larghezza dello schermo</span></div>
-          <div className="orb-builder-presets">{PRESETS.map((preset) => <button key={preset.id} type="button" className={draft.preset === preset.id ? 'is-active' : ''} onClick={() => setDraft((prev) => ({ ...prev, preset: preset.id }))}>{preset.label}</button>)}</div>
-          <div className="orb-builder-control-head"><h2>Card e ordine</h2><span>Trascina o usa le frecce</span></div>
+          <div className="orb-builder-presets">{PRESETS.map((preset) => <button key={preset.id} type="button" className={draft.preset === preset.id ? 'is-active' : ''} onClick={() => setDraft((prev) => ({ ...prev, preset: preset.id, widths: {}, wide: [] }))}>{preset.label}</button>)}</div>
+          <div className="orb-builder-control-head"><h2>Card e ordine</h2><span>1 = ¼ · 2 = ½ · 3 = riga intera</span></div>
           <div className="orb-builder-list">{draft.cards.map((id, index) => <div key={id} className={`orb-builder-list-row ${draft.hidden.includes(id) ? 'is-hidden' : ''}`} draggable onDragStart={() => setDragged(id)} onDragEnd={() => setDragged(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (dragged) move(dragged, index); setDragged(null); }}>
             <GripVertical size={16} /><strong>{BUILDER_CARDS.find((card) => card.id === id)?.label}</strong>
             <button type="button" aria-label={`Sposta ${id} su`} disabled={index === 0} onClick={() => move(id, index - 1)}><ArrowUp size={15} /></button>
             <button type="button" aria-label={`Sposta ${id} giù`} disabled={index === draft.cards.length - 1} onClick={() => move(id, index + 1)}><ArrowDown size={15} /></button>
-            <button type="button" aria-label={`${draft.wide.includes(id) ? 'Riduci' : 'Allarga'} ${id}`} className={draft.wide.includes(id) ? 'is-active' : ''} onClick={() => setDraft((prev) => ({ ...prev, wide: prev.wide.includes(id) ? prev.wide.filter((entry) => entry !== id) : [...prev.wide, id] }))}>Largo</button>
+            <div className="orb-builder-widths" role="group" aria-label={`Larghezza ${BUILDER_CARDS.find((card) => card.id === id)?.label}`}>
+              {([1, 2, 3] as const).map((width) => <button key={width} type="button" title={width === 1 ? 'Un quarto di riga' : width === 2 ? 'Metà riga' : 'Riga intera'} aria-label={`${id}: larghezza ${width}`} aria-pressed={builderCardSpan(draft, id) === ({ 1: 3, 2: 6, 3: 12 } as const)[width]} className={builderCardSpan(draft, id) === ({ 1: 3, 2: 6, 3: 12 } as const)[width] ? 'is-active' : ''} onClick={() => setDraft((prev) => ({ ...prev, widths: { ...prev.widths, [id]: width } }))}>{width}</button>)}
+            </div>
             <button type="button" aria-label={`${draft.hidden.includes(id) ? 'Mostra' : 'Nascondi'} ${id}`} onClick={() => setDraft((prev) => ({ ...prev, hidden: prev.hidden.includes(id) ? prev.hidden.filter((entry) => entry !== id) : [...prev.hidden, id] }))}>{draft.hidden.includes(id) ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </div>)}</div>
           <button type="button" className="orb-builder-reset" onClick={() => setDraft(normalizeBuilderLayout())}><RotateCcw size={15} /> Ripristina layout standard</button>
         </aside>
         <section className="orb-builder-preview" aria-label="Anteprima schermata"><div className="orb-builder-preview-head"><div><span>ANTEPRIMA</span><h2>{site.name} / {selectedScope === 'overview' ? 'Overview' : folders.find((folder) => folder.id === selectedScope)?.title}</h2></div><small>{PRESETS.find((preset) => preset.id === draft.preset)?.label}</small></div>
-          <div className="orb-builder-preview-grid" style={{ gridTemplateColumns: `repeat(${PRESETS.find((preset) => preset.id === draft.preset)?.columns || 1}, minmax(0, 1fr))` }}>{draft.cards.filter((id) => !draft.hidden.includes(id)).map((id, index) => <div key={id} className={`orb-builder-preview-card ${draft.wide.includes(id) ? 'is-wide' : ''}`}><span>{String(index + 1).padStart(2, '0')}</span><strong>{BUILDER_CARDS.find((card) => card.id === id)?.label}</strong><small>{id === 'resources' ? 'Repository · Website · Immagini' : 'Contenuto esistente'}</small></div>)}</div>
+          <div className="orb-builder-preview-grid">{draft.cards.filter((id) => !draft.hidden.includes(id)).map((id, index) => <div key={id} className="orb-builder-preview-card" style={{ gridColumn: `span ${builderCardSpan(draft, id)}` }}><span>{String(index + 1).padStart(2, '0')}</span><strong>{BUILDER_CARDS.find((card) => card.id === id)?.label}</strong><small>{id === 'resources' ? 'Repository · Website · Immagini' : 'Contenuto esistente'}</small></div>)}</div>
           {draft.cards.every((id) => draft.hidden.includes(id)) && <p>Nessuna card visibile. Riattivane almeno una.</p>}
         </section>
       </div>

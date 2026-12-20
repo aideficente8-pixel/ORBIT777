@@ -120,6 +120,7 @@ export interface OverviewBuilderLayout {
   cards: BuilderCardId[];
   hidden: BuilderCardId[];
   wide: BuilderCardId[];
+  widths?: Partial<Record<BuilderCardId, 1 | 2 | 3>>;
 }
 export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
   { id: 'notes', label: 'Note e promemoria' },
@@ -128,8 +129,15 @@ export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
   { id: 'resources', label: 'Risorse' },
 ];
 export const DEFAULT_BUILDER_LAYOUT: OverviewBuilderLayout = {
-  preset: '1x1', cards: ['resources', 'tasks', 'howto', 'notes'], hidden: [], wide: [],
+  preset: '1x1', cards: ['resources', 'tasks', 'howto', 'notes'], hidden: [], wide: [], widths: {},
 };
+export function builderCardSpan(layout: OverviewBuilderLayout, id: BuilderCardId): number {
+  const width = layout.widths?.[id];
+  if (width === 1) return 3;
+  if (width === 2) return 6;
+  if (width === 3 || layout.wide.includes(id)) return 12;
+  return ({ '1x1': 12, '2x2': 6, '3x1': 4, '3x2': 4, '4x4': 3 } as const)[layout.preset];
+}
 export function normalizeBuilderLayout(value?: Partial<OverviewBuilderLayout>): OverviewBuilderLayout {
   const ids = BUILDER_CARDS.map((card) => card.id);
   const allowed = (list: unknown): BuilderCardId[] => Array.isArray(list) ? list.filter((id): id is BuilderCardId => ids.includes(id)) : [];
@@ -139,6 +147,7 @@ export function normalizeBuilderLayout(value?: Partial<OverviewBuilderLayout>): 
     cards: [...new Set([...allowed(value?.cards), ...DEFAULT_BUILDER_LAYOUT.cards])],
     hidden: allowed(value?.hidden),
     wide: allowed(value?.wide),
+    widths: Object.fromEntries(ids.filter((id) => [1, 2, 3].includes(value?.widths?.[id] as number)).map((id) => [id, value!.widths![id]])) as OverviewBuilderLayout['widths'],
   };
 }
 
