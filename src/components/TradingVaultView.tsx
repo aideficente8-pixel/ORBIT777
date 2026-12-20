@@ -199,6 +199,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
   const [overviewTaskFilter, setOverviewTaskFilter] = useState<'in-corso' | 'fatte' | 'tutte'>('in-corso');
   const [overviewTasksOpen, setOverviewTasksOpen] = useState(true);
   const [overviewHowToOpen, setOverviewHowToOpen] = useState(true);
+  const [overviewHowToFolderFilter, setOverviewHowToFolderFilter] = useState<string | null>(null);
   const [overviewHowToSectionId, setOverviewHowToSectionId] = useState('');
   const [overviewHowToAdding, setOverviewHowToAdding] = useState(false);
 
@@ -5860,6 +5861,13 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                           {overviewHowToOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           <Zap size={15} /><strong>Come usarlo</strong>
                         </button>
+                        <div className="tvw-resources-header-options tvw-howto-header-options" role="group" aria-label="Filtra Come usarlo per cartella principale">
+                          {(activeSite.sections || []).filter((section) => !section.parentId || !(activeSite.sections || []).some((parent) => parent.id === section.parentId)).map((section) => (
+                            <button key={section.id} type="button" className="tvw-resources-header-option is-cyan" style={{ borderColor: `${section.color}88`, color: section.color }} aria-pressed={overviewHowToFolderFilter === section.id} onClick={() => { setOverviewHowToOpen(true); setOverviewHowToFolderFilter((current) => current === section.id ? null : section.id); }}>
+                              {overviewHowToFolderFilter === section.id ? <ChevronDown size={13} /> : <ChevronRight size={13} />}{section.title}
+                            </button>
+                          ))}
+                        </div>
                         <button type="button" className="tvw-sec-act-btn is-sm" onClick={() => {
                           setOverviewHowToOpen(true);
                           setOverviewHowToAdding((v) => !v);
@@ -5884,7 +5892,16 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                             </div>
                           </form>
                         )}
-                        {([{ id: '__overview__', title: 'Website / Overview', color: activeSite.color, howTos: activeSite.overviewHowTos || [] }, ...(activeSite.sections || [])]).map((sec) => (sec.howTos || []).length > 0 && (
+                        {([{ id: '__overview__', title: 'Website / Overview', color: activeSite.color, howTos: activeSite.overviewHowTos || [] }, ...(activeSite.sections || [])]).map((sec) => {
+                          let parentId = sec.id;
+                          const visited = new Set<string>();
+                          while (!visited.has(parentId)) {
+                            visited.add(parentId);
+                            const parent = (activeSite.sections || []).find((entry) => entry.id === parentId)?.parentId;
+                            if (!parent || !(activeSite.sections || []).some((entry) => entry.id === parent)) break;
+                            parentId = parent;
+                          }
+                          return (!overviewHowToFolderFilter || parentId === overviewHowToFolderFilter) && (sec.howTos || []).length > 0 && (
                           <div key={sec.id} className="tvw-overview-howto-group">
                             <div className="tvw-overview-task-folder" style={{ borderColor: `${sec.color}88`, background: `${sec.color}1a` }}>
                               <span className="tvw-overview-task-folder-dot" style={{ background: sec.color }} />{sec.title}
@@ -5947,7 +5964,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                               );
                             })}
                           </div>
-                        ))}
+                        ); })}
                       </div>}
                     </section>
                   )}
