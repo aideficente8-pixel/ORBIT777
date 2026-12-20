@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   CornerDownRight,
@@ -12,6 +13,7 @@ import {
   GitBranch,
   Globe,
   Image as ImageIcon,
+  Layers,
   Maximize2,
   Plus,
   Search,
@@ -93,6 +95,7 @@ const SiteFaviconBadge: React.FC<{
 
 type UploadTarget =
   | { kind: 'general' }
+  | { kind: 'folder-cover'; sectionId: string }
   | { kind: 'section'; sectionId: string }
   | { kind: 'task'; sectionId: string; taskId: string };
 
@@ -104,24 +107,52 @@ const WEBSITES_PILL_KEY = '__websites__';
 const REPOS_PILL_KEY = '__repos__';
 const IMAGES_PILL_KEY = '__images__';
 const AI_BRIDGE_PILL_KEY = '__ai_bridge__';
+const TASKS_PILL_KEY = '__tasks__';
+const HOWTO_PILL_KEY = '__howto__';
+const RESOURCES_PILL_KEY = '__resources__';
 
-export const TradingVaultView: React.FC = () => {
+const collectFolderRepositories = (folder: TradingSectionItem, sections: TradingSectionItem[]) => {
+  const entries: { resource: TradingCompanionSite; sectionId: string }[] = [];
+  const seen = new Set<string>();
+  const sources = folder.parentId ? [folder] : [folder, ...sections.filter((section) => section.parentId === folder.id)];
+  for (const section of sources) {
+    for (const resource of [...(section.websites || []), ...(section.tasks || []).flatMap((task) => task.websites || [])]) {
+      if (!isRepositoryCompanion(resource)) continue;
+      const key = resource.linkedSiteId || (resource.url || resource.id || resource.name).trim().toLowerCase().replace(/\/+$/, '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push({ resource, sectionId: section.id });
+    }
+  }
+  return entries;
+};
+
+const collectFolderHowTos = (folder: TradingSectionItem, sections: TradingSectionItem[]) =>
+  (folder.parentId ? [folder] : [folder, ...sections.filter((section) => section.parentId === folder.id)])
+    .flatMap((section) => (section.howTos || []).map((item) => ({ item, section })));
+
+export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> = ({ entryMode = 'website' }) => {
   const [sites, setSites] = useState<TradingVaultSite[]>(() => loadTradingVaultLocal());
   const [selectedSiteId, setSelectedSiteId] = useState<string>(
-    () => loadTradingVaultLocal()[0]?.id || 'traderspy'
+    () => loadTradingVaultLocal().find((site) => (site.entryType || 'website') === entryMode)?.id || ''
   );
   const [isEditMode, setIsEditMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [leftEntryView, setLeftEntryView] = useState<TradingVaultEntryType>('website');
+  const leftEntryView = entryMode;
+  const [isLeftCollapsed, setIsLeftCollapsed] = useState(() => localStorage.getItem('orbit777-vault-left-collapsed') === 'true');
+  const toggleLeftPanel = () => setIsLeftCollapsed((current) => {
+    localStorage.setItem('orbit777-vault-left-collapsed', String(!current));
+    return !current;
+  });
 
   // Multi-select section filter pills:
   // Empty array [] = "Tutte" (show Generale + ALL sections)
   // Non-empty array = show ONLY the selected pill keys (1 single section OR 2+ chosen sections!)
-  const [selectedPillKeys, setSelectedPillKeys] = useState<string[]>([]);
+  const [selectedPillKeys, setSelectedPillKeys] = useState<string[]>([TASKS_PILL_KEY]);
 
   // Inline new Website / Project bar (Top of right card)
   const [showNewSiteBar, setShowNewSiteBar] = useState(false);
-  const [newEntryType, setNewEntryType] = useState<TradingVaultEntryType>('website');
+  const [newEntryType, setNewEntryType] = useState<TradingVaultEntryType>(entryMode);
   const [newSiteName, setNewSiteName] = useState('');
   const [newSiteUrl, setNewSiteUrl] = useState('');
 
@@ -135,6 +166,8 @@ export const TradingVaultView: React.FC = () => {
   // Left sidebar folder/subfolder tree expand states
   const [expandedLeftSiteIds, setExpandedLeftSiteIds] = useState<Record<string, boolean>>({});
   const [collapsedLeftFolderIds, setCollapsedLeftFolderIds] = useState<Record<string, boolean>>({});
+  const [collapsedSectionWebsites, setCollapsedSectionWebsites] = useState<Record<string, boolean>>({});
+  const [collapsedFolderTasks, setCollapsedFolderTasks] = useState<Record<string, boolean>>({});
   const pendingSitePillRef = useRef<string[] | null>(null);
   const pendingOpenNewSectionRef = useRef<{ parentId: string | null } | null>(null);
 
@@ -145,10 +178,18 @@ export const TradingVaultView: React.FC = () => {
   // Inline "+ Step" inside a specific section
   const [addingTaskForSectionId, setAddingTaskForSectionId] = useState<string | null>(null);
   const [newTaskText, setNewTaskText] = useState('');
+  const [newTaskTag, setNewTaskTag] = useState('');
+  const [overviewTaskSectionId, setOverviewTaskSectionId] = useState('');
+  const [overviewTaskFilter, setOverviewTaskFilter] = useState<'in-corso' | 'fatte' | 'tutte'>('in-corso');
+  const [overviewTasksOpen, setOverviewTasksOpen] = useState(true);
+  const [overviewHowToOpen, setOverviewHowToOpen] = useState(true);
+  const [overviewHowToSectionId, setOverviewHowToSectionId] = useState('');
+  const [overviewHowToAdding, setOverviewHowToAdding] = useState(false);
 
   // Per-section collapsible states & inline forms for Note, Immagini & Come Usarlo
   const [secNotesOpenMap, setSecNotesOpenMap] = useState<Record<string, boolean>>({});
   const [secImagesOpenMap, setSecImagesOpenMap] = useState<Record<string, boolean>>({});
+  const [collapsedSectionRepos, setCollapsedSectionRepos] = useState<Record<string, boolean>>({});
   const [addingNoteForSectionId, setAddingNoteForSectionId] = useState<string | null>(
     null
   );
@@ -183,9 +224,11 @@ export const TradingVaultView: React.FC = () => {
   const [linkExtDesc, setLinkExtDesc] = useState('');
 
   // Generale (Note & Siti) collapsible states & inputs
-  const [ovWebsitesOpen, setOvWebsitesOpen] = useState(true);
-  const [ovReposOpen, setOvReposOpen] = useState(true);
-  const [ovImagesOpen, setOvImagesOpen] = useState(true);
+  const [ovWebsitesOpen, setOvWebsitesOpen] = useState(false);
+  const [ovReposOpen, setOvReposOpen] = useState(false);
+  const [ovImagesOpen, setOvImagesOpen] = useState(false);
+  const [ovResourcesOpen, setOvResourcesOpen] = useState(true);
+  const [collapsedFolderResources, setCollapsedFolderResources] = useState<Record<string, boolean>>({});
   const [ovNotesOpen, setOvNotesOpen] = useState(true);
   const [showAddNote, setShowAddNote] = useState(false);
   const [newNoteLabel, setNewNoteLabel] = useState('');
@@ -211,9 +254,6 @@ export const TradingVaultView: React.FC = () => {
   const [editCompDesc, setEditCompDesc] = useState('');
 
   // Inline editor for subfolder cards
-  const [editingSubfolderId, setEditingSubfolderId] = useState<string | null>(null);
-  const [editSubTitle, setEditSubTitle] = useState('');
-  const [editSubDesc, setEditSubDesc] = useState('');
 
   // Tag quick-add & edit draft
   const [tagsDraft, setTagsDraft] = useState('');
@@ -283,15 +323,6 @@ export const TradingVaultView: React.FC = () => {
     }).catch(() => {});
   };
 
-  const websitesCount = useMemo(
-    () => sites.filter((s) => (s.entryType || 'website') === 'website').length,
-    [sites]
-  );
-  const projectsCount = useMemo(
-    () => sites.filter((s) => s.entryType === 'project').length,
-    [sites]
-  );
-
   // Filter left list by active view (Website vs Project) + search query
   const filteredSites = useMemo(() => {
     const byType = sites.filter(
@@ -333,28 +364,24 @@ export const TradingVaultView: React.FC = () => {
     });
   }, [sites, searchQuery, leftEntryView]);
 
-  const handleSwitchLeftEntryView = (nextView: TradingVaultEntryType) => {
-    setLeftEntryView(nextView);
-    const matching = sites.filter((s) => (s.entryType || 'website') === nextView);
-    if (matching.length > 0 && !matching.some((s) => s.id === selectedSiteId)) {
-      setSelectedSiteId(matching[0].id);
-    }
-  };
-
   const activeSite = useMemo(
-    () => sites.find((s) => s.id === selectedSiteId) || sites[0] || null,
-    [sites, selectedSiteId]
+    () => sites.find((s) => s.id === selectedSiteId && (s.entryType || 'website') === entryMode) || sites.find((s) => (s.entryType || 'website') === entryMode) || null,
+    [sites, selectedSiteId, entryMode]
   );
 
   // Reset transient inputs & section filter pills when switching site
   useEffect(() => {
     if (!activeSite) return;
     setTagsDraft(activeSite.tags.join(', '));
+    setOvNotesOpen(true);
+    setOverviewTasksOpen(true);
+    setOverviewHowToOpen(true);
+    setOverviewHowToAdding(false);
     if (pendingSitePillRef.current !== null) {
       setSelectedPillKeys(pendingSitePillRef.current);
       pendingSitePillRef.current = null;
     } else {
-      setSelectedPillKeys([]);
+      setSelectedPillKeys([TASKS_PILL_KEY]);
     }
     setExpandedLeftSiteIds((prev) =>
       prev[activeSite.id] ? prev : { ...prev, [activeSite.id]: true }
@@ -391,6 +418,9 @@ export const TradingVaultView: React.FC = () => {
       WEBSITES_PILL_KEY,
       REPOS_PILL_KEY,
       IMAGES_PILL_KEY,
+      TASKS_PILL_KEY,
+      HOWTO_PILL_KEY,
+      RESOURCES_PILL_KEY,
       ...(activeSite.aiBridge ? [AI_BRIDGE_PILL_KEY] : []),
       ...(activeSite.sections || []).map((sec) => sec.id),
     ]);
@@ -439,12 +469,16 @@ export const TradingVaultView: React.FC = () => {
     REPOS_PILL_KEY,
     WEBSITES_PILL_KEY,
     IMAGES_PILL_KEY,
+    TASKS_PILL_KEY,
+    HOWTO_PILL_KEY,
+    RESOURCES_PILL_KEY,
   ];
   const isFolderSelected = selectedPillKeys.some(
     (k) => !OVERVIEW_TOGGLE_KEYS.includes(k)
   );
   const isOverviewSelected = !isFolderSelected;
   const isPillActive = (key: string) => selectedPillKeys.includes(key);
+  const isResourcesSelected = isPillActive(RESOURCES_PILL_KEY);
 
   const handleSelectOverviewTab = (key: string) => {
     setSelectedPillKeys((prev) => {
@@ -459,7 +493,7 @@ export const TradingVaultView: React.FC = () => {
     }
   };
 
-  type FolderPanel = 'notes' | 'howto' | 'tasks' | 'repo' | 'website' | 'images';
+  type FolderPanel = 'notes' | 'howto' | 'tasks' | 'resources' | 'repo' | 'website' | 'images';
   const [activeFolderPanels, setActiveFolderPanels] = useState<FolderPanel[]>([]);
 
   const openFolderPanel = (panel: FolderPanel) => {
@@ -478,6 +512,7 @@ export const TradingVaultView: React.FC = () => {
       selectedPillKeys.includes(s.id)
     );
     if (!sec) return null;
+    const descendants = (activeSite.sections || []).filter((section) => section.parentId === sec.id);
     const seenWeb = new Set<string>();
     const websites: TradingCompanionSite[] = [];
     const pushWeb = (w: TradingCompanionSite) => {
@@ -511,18 +546,18 @@ export const TradingVaultView: React.FC = () => {
     }
     return {
       section: sec,
-      notesCount: (activeSite.notes || []).filter((n) => n.sectionId === sec.id).length,
-      howToCount: (sec.howTos || []).length,
-      tasksCount: (sec.tasks || []).length,
-      repoCount: websites.filter((w) => isRepositoryCompanion(w)).length,
-      websiteCount: websites.filter((w) => !isRepositoryCompanion(w)).length,
-      imagesCount,
+      notesCount: (activeSite.notes || []).filter((n) => n.sectionId === sec.id || descendants.some((child) => child.id === n.sectionId)).length,
+      howToCount: collectFolderHowTos(sec, activeSite.sections || []).length,
+      tasksCount: (sec.tasks || []).length + descendants.reduce((count, child) => count + (child.tasks || []).length, 0),
+      repoCount: collectFolderRepositories(sec, activeSite.sections || []).length,
+      websiteCount: websites.filter((w) => !isRepositoryCompanion(w)).length + descendants.reduce((count, child) => count + [...(child.websites || []), ...(child.tasks || []).flatMap((task) => task.websites || [])].filter((w) => !isRepositoryCompanion(w)).length, 0),
+      imagesCount: imagesCount + descendants.reduce((count, child) => count + (child.images || []).length + (child.tasks || []).reduce((total, task) => total + (task.images || []).length, 0), 0),
     };
   }, [activeSite, isFolderSelected, selectedPillKeys]);
 
   // ── Create New Website or Project ──
   const handleOpenNewSiteInline = () => {
-    setNewEntryType('website');
+    setNewEntryType(entryMode);
     setNewSiteName('');
     setNewSiteUrl('');
     setShowNewSiteBar(true);
@@ -590,7 +625,6 @@ export const TradingVaultView: React.FC = () => {
     };
 
     persistSites([created, ...sites], isProject ? 'Progetto aggiunto' : 'Sito aggiunto');
-    setLeftEntryView(isProject ? 'project' : 'website');
     setSelectedSiteId(created.id);
     setExpandedLeftSiteIds((prev) => ({ ...prev, [created.id]: true }));
     setShowNewSiteBar(false);
@@ -599,22 +633,37 @@ export const TradingVaultView: React.FC = () => {
   };
 
   const handleSelectLeftNode = (siteId: string, pillKey: string | null) => {
-    setActiveFolderPanels([]);
+    const defaultPills = [TASKS_PILL_KEY];
+    const targetSite = sites.find((site) => site.id === siteId);
+    const selectedFolder = targetSite?.sections?.some((sec) => sec.id === pillKey);
+    setActiveFolderPanels(selectedFolder ? ['notes', 'howto', 'tasks'] : []);
+    if (selectedFolder && pillKey) {
+      setSecNotesOpenMap((prev) => ({ ...prev, [pillKey]: true }));
+      setSecHowToOpenMap((prev) => ({ ...prev, [pillKey]: false }));
+      setCollapsedFolderTasks((prev) => ({ ...prev, [pillKey]: false }));
+    }
     setExpandedLeftSiteIds((prev) => ({ ...prev, [siteId]: true }));
     if (
       pillKey &&
       pillKey !== WEBSITES_PILL_KEY &&
       pillKey !== REPOS_PILL_KEY &&
       pillKey !== IMAGES_PILL_KEY &&
+      pillKey !== TASKS_PILL_KEY &&
+      pillKey !== HOWTO_PILL_KEY &&
+      pillKey !== RESOURCES_PILL_KEY &&
       pillKey !== AI_BRIDGE_PILL_KEY
     ) {
       setCollapsedSectionIds((prev) => ({ ...prev, [pillKey]: false }));
     }
     if (activeSite?.id !== siteId) {
-      pendingSitePillRef.current = pillKey ? [pillKey] : [];
+      pendingSitePillRef.current = pillKey ? [pillKey] : defaultPills;
       setSelectedSiteId(siteId);
     } else {
-      setSelectedPillKeys(pillKey ? [pillKey] : []);
+      setSelectedPillKeys(pillKey ? [pillKey] : defaultPills);
+      if (!pillKey) {
+        setOvNotesOpen(true);
+        setOverviewTasksOpen(true);
+      }
     }
   };
 
@@ -700,6 +749,23 @@ export const TradingVaultView: React.FC = () => {
     );
   };
 
+  const moveSiblingFolder = (siteId: string, sectionId: string, direction: -1 | 1) => {
+    if (activeSite?.id !== siteId) return;
+    updateActiveSite((site) => {
+      const sections = [...(site.sections || [])];
+      const current = sections.find((section) => section.id === sectionId);
+      if (!current) return site;
+      const siblingIds = sections.filter((section) => (section.parentId || null) === (current.parentId || null)).map((section) => section.id);
+      const index = siblingIds.indexOf(sectionId);
+      const adjacentId = siblingIds[index + direction];
+      if (!adjacentId) return site;
+      const from = sections.findIndex((section) => section.id === sectionId);
+      const to = sections.findIndex((section) => section.id === adjacentId);
+      [sections[from], sections[to]] = [sections[to], sections[from]];
+      return { ...site, sections };
+    }, 'Ordine cartelle aggiornato');
+  };
+
   // ── Task / Step CRUD inside a Section (optionally bound to a specific Come Usarlo) ──
   const handleAddTask = (
     e: React.FormEvent,
@@ -714,6 +780,7 @@ export const TradingVaultView: React.FC = () => {
     const createdTask: TradingChecklistItem = {
       id: `task-${Date.now()}`,
       text,
+      ...(entryMode === 'project' && newTaskTag.trim() ? { tag: newTaskTag.trim() } : {}),
       done: false,
       ...(resolvedHowToId ? { howToId: resolvedHowToId } : {}),
       substeps: [],
@@ -733,12 +800,14 @@ export const TradingVaultView: React.FC = () => {
     );
     if (isHowToForm) {
       setNewHowToTaskText('');
+      setNewTaskTag('');
       setAddingTaskForHowToKey(null);
       if (resolvedHowToId) {
         setExpandedHowToIds((prev) => ({ ...prev, [resolvedHowToId]: true }));
       }
     } else {
       setNewTaskText('');
+      setNewTaskTag('');
       setNewTaskHowToId('');
       setAddingTaskForSectionId(null);
     }
@@ -805,6 +874,14 @@ export const TradingVaultView: React.FC = () => {
     }));
   };
 
+  const handleEditTaskTag = (sectionId: string, taskId: string, tag: string) => {
+    updateActiveSite((site) => ({ ...site,
+      sections: (site.sections || []).map((sec) => sec.id === sectionId
+        ? { ...sec, tasks: (sec.tasks || []).map((task) => task.id === taskId ? { ...task, tag } : task) }
+        : sec),
+    }));
+  };
+
   const handleDeleteTask = (sectionId: string, taskId: string) => {
     updateActiveSite(
       (site) => ({
@@ -849,12 +926,57 @@ export const TradingVaultView: React.FC = () => {
     setAddingHowToForSectionId(null);
   };
 
+  const handleAddOverviewHowTo = (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = newHowToTitle.trim();
+    if (!title) return;
+    const targetId = overviewHowToSectionId;
+    if (targetId && activeSite?.sections.some((sec) => sec.id === targetId)) {
+      handleAddHowTo(e, targetId);
+    } else {
+      updateActiveSite((site) => ({
+        ...site,
+        overviewHowTos: [...(site.overviewHowTos || []), {
+          id: `howto-${Date.now()}`, title,
+          command: newHowToCommand.trim() || undefined,
+          detail: newHowToDetail.trim() || undefined,
+          steps: [],
+        }],
+      }), 'Come usarlo aggiunto al Website');
+      setNewHowToTitle('');
+      setNewHowToCommand('');
+      setNewHowToDetail('');
+    }
+    setOverviewHowToAdding(false);
+  };
+
+  const handleAddOverviewHowToStep = (e: React.FormEvent, howToId: string) => {
+    e.preventDefault();
+    const text = newHowToStepText.trim();
+    if (!text) return;
+    updateActiveSite((site) => ({ ...site,
+      overviewHowTos: (site.overviewHowTos || []).map((item) => item.id === howToId
+        ? { ...item, steps: [...(item.steps || []), { id: `step-${Date.now()}`, text, command: newHowToStepCmd.trim() || undefined }] }
+        : item),
+    }), 'Passaggio aggiunto');
+    setNewHowToStepText('');
+    setNewHowToStepCmd('');
+    setAddingStepForHowToKey(null);
+    setExpandedHowToIds((prev) => ({ ...prev, [howToId]: true }));
+  };
+
   const handleEditHowTo = (
     sectionId: string,
     howToId: string,
     field: 'title' | 'command' | 'detail',
     value: string
   ) => {
+    if (sectionId === '__overview__') {
+      updateActiveSite((site) => ({ ...site,
+        overviewHowTos: (site.overviewHowTos || []).map((item) => item.id === howToId ? { ...item, [field]: value } : item),
+      }));
+      return;
+    }
     updateActiveSite((site) => ({
       ...site,
       sections: (site.sections || []).map((sec) =>
@@ -936,6 +1058,14 @@ export const TradingVaultView: React.FC = () => {
     field: 'text' | 'command',
     value: string
   ) => {
+    if (sectionId === '__overview__') {
+      updateActiveSite((site) => ({ ...site,
+        overviewHowTos: (site.overviewHowTos || []).map((item) => item.id === howToId
+          ? { ...item, steps: (item.steps || []).map((step) => step.id === stepId ? { ...step, [field]: value } : step) }
+          : item),
+      }));
+      return;
+    }
     updateActiveSite((site) => ({
       ...site,
       sections: (site.sections || []).map((sec) =>
@@ -1398,7 +1528,9 @@ export const TradingVaultView: React.FC = () => {
         caption: file.name.replace(/\.[^.]+$/, ''),
       };
 
-      if (target.kind === 'general') {
+      if (target.kind === 'folder-cover') {
+        updateActiveSite((site) => ({ ...site, sections: (site.sections || []).map((section) => section.id === target.sectionId ? { ...section, coverImageUrl: finalUrl } : section) }), 'Copertina cartella aggiornata');
+      } else if (target.kind === 'general') {
         updateActiveSite(
           (site) => ({
             ...site,
@@ -1870,7 +2002,7 @@ export const TradingVaultView: React.FC = () => {
   };
 
   const renderGalleryImageCard = (entry: AggregatedImageEntry) => (
-    <div key={entry.key} className="tvw-film-card is-sm">
+    <div key={entry.key} className="tvw-film-card is-sm tvw-resource-image-card">
       <button
         type="button"
         className="tvw-film-img-btn"
@@ -1889,6 +2021,7 @@ export const TradingVaultView: React.FC = () => {
           <Maximize2 size={10} /> Zoom
         </span>
       </button>
+      {entry.img.caption && <div className="tvw-resource-image-caption" title={entry.img.caption}>{entry.img.caption}</div>}
       {entry.tagLabel && (
         <button
           type="button"
@@ -2182,12 +2315,15 @@ export const TradingVaultView: React.FC = () => {
   const renderAttachedWebsiteCard = (
     comp: TradingCompanionSite,
     onRemove: () => void,
-    compact = false
+    compact = false,
+    repositoryOverview = false
   ) => {
     const linkedVaultSite = comp.linkedSiteId
       ? sites.find((s) => s.id === comp.linkedSiteId)
       : undefined;
-    const displayName = linkedVaultSite?.name || comp.name;
+    const displayName = repositoryOverview
+      ? (linkedVaultSite?.name || comp.name).replace(/^Git(?:hub|lab)\s*[·:\-]\s*/i, '')
+      : linkedVaultSite?.name || comp.name;
     const displayUrl = linkedVaultSite?.url || comp.url;
     const displayColor = linkedVaultSite?.color || comp.color;
     const displayBadge = linkedVaultSite?.badge || comp.badge;
@@ -2276,7 +2412,7 @@ export const TradingVaultView: React.FC = () => {
         key={comp.id}
         role="button"
         tabIndex={0}
-        className={`tvw-site-row tvw-companion-card ${compact ? 'is-step-link' : 'is-rich'}`}
+        className={`tvw-site-row tvw-companion-card ${compact ? 'is-step-link' : 'is-rich'} ${repositoryOverview ? 'tvw-overview-repo-card' : ''}`}
         style={{ borderColor: `${displayColor}77` }}
         title={
           linkedVaultSite
@@ -2542,120 +2678,7 @@ export const TradingVaultView: React.FC = () => {
   };
 
   // Render the Sections Stack when one or more custom folders are selected from the left sidebar
-  const renderSectionsStack = () => {
-    if (!activeSite) return null;
-    const allSections = activeSite.sections || [];
-    const visibleSections = allSections.filter((sec) =>
-      selectedPillKeys.includes(sec.id)
-    );
-
-    if (visibleSections.length === 0) return null;
-
-    return (
-      <div className="tvw-sec-stack">
-        {visibleSections.map((sec) => {
-          const isSecOpen = !collapsedSectionIds[sec.id];
-          const secTasks = sec.tasks || [];
-          const secDone = secTasks.filter((t) => t.done).length;
-          const secHowTos = sec.howTos || [];
-          const secImages = sec.images || [];
-          const secAllImages: AggregatedImageEntry[] = (() => {
-            const seen = new Set<string>();
-            const list: AggregatedImageEntry[] = [];
-            const push = (entry: AggregatedImageEntry) => {
-              const k = entry.img.id || entry.img.url;
-              if (!k || seen.has(k)) return;
-              seen.add(k);
-              list.push(entry);
-            };
-            for (const img of secImages) {
-              push({
-                key: `sec-${sec.id}-${img.id}`,
-                img,
-                originKind: 'section',
-                sectionId: sec.id,
-              });
-            }
-            for (const t of secTasks) {
-              for (const img of t.images || []) {
-                push({
-                  key: `task-${sec.id}-${t.id}-${img.id}`,
-                  img,
-                  originKind: 'task',
-                  sectionId: sec.id,
-                  taskId: t.id,
-                  tagLabel: t.text,
-                  tagColor: sec.color,
-                });
-              }
-            }
-            return list;
-          })();
-          const secWebsites = (() => {
-            const seen = new Set<string>();
-            const list: TradingCompanionSite[] = [];
-            const push = (w: TradingCompanionSite) => {
-              const k = normalizeWebsiteKey(w);
-              if (seen.has(k)) return;
-              seen.add(k);
-              list.push(w);
-            };
-            for (const w of sec.websites || []) push(w);
-            for (const t of secTasks) {
-              for (const w of t.websites || []) push(w);
-            }
-            return list;
-          })();
-          const secNotes = (activeSite.notes || []).filter(
-            (n) => n.sectionId === sec.id
-          );
-          const isAddingTaskHere = addingTaskForSectionId === sec.id;
-          const isAddingNoteHere = addingNoteForSectionId === sec.id;
-          const isAddingHowToHere = addingHowToForSectionId === sec.id;
-          const isSecNotesOpen =
-            sec.id in secNotesOpenMap ? secNotesOpenMap[sec.id] : true;
-          const isSecImagesOpen =
-            sec.id in secImagesOpenMap ? secImagesOpenMap[sec.id] : true;
-          const isSecHowToOpen =
-            sec.id in secHowToOpenMap
-              ? secHowToOpenMap[sec.id]
-              : secHowTos.length > 0 || isAddingHowToHere;
-          const showNotesUnderSection = true;
-          const isAddingLinkToSec =
-            addingLinkTarget?.kind === 'section' &&
-            addingLinkTarget.sectionId === sec.id;
-          const isAddingWebsiteToSec =
-            isAddingLinkToSec && (addingLinkTarget.group || 'website') === 'website';
-          const isAddingRepoToSec =
-            isAddingLinkToSec && addingLinkTarget.group === 'repo';
-          const secSiteLinks = secWebsites.filter((w) => !isRepositoryCompanion(w));
-          const secRepoLinks = secWebsites.filter((w) => isRepositoryCompanion(w));
-          const secPrimaryRepo =
-            secRepoLinks.find((w) => /github\.com/i.test(w.url || '')) ||
-            secRepoLinks[0] ||
-            secWebsites.find((w) => /github\.com/i.test(w.url || ''));
-          const secPrimaryRepoKind: TradingCompanionKind = secPrimaryRepo
-            ? secPrimaryRepo.kind ||
-              inferCompanionKind(secPrimaryRepo.url, secPrimaryRepo.name)
-            : 'repo';
-          const secRepoKindLabelMap: Record<TradingCompanionKind, string> = {
-            mcp: 'MCP',
-            repo: 'Repo',
-            skill: 'Skill',
-            sito: 'Sito',
-          };
-
-          const parentSec = sec.parentId
-            ? allSections.find((p) => p.id === sec.parentId)
-            : undefined;
-          const childSubfolders = allSections.filter((c) => c.parentId === sec.id);
-
-          const howToIdSet = new Set(secHowTos.map((h) => h.id));
-          const unassignedTasks = secTasks.filter(
-            (t) => !t.howToId || !howToIdSet.has(t.howToId)
-          );
-
-          const renderSectionTaskCard = (task: TradingChecklistItem) => {
+          const renderTaskCardContent = (sec: TradingSectionItem, task: TradingChecklistItem, secHowTos: TradingSectionHowToItem[], howToIdSet: Set<string>) => {
                         const substeps = task.substeps || [];
                         const websites = task.websites || [];
                         const images = task.images || [];
@@ -2672,6 +2695,15 @@ export const TradingVaultView: React.FC = () => {
                           substeps.length + websites.length + images.length;
 
                         return (
+                          <div key={task.id} className="tvw-tagged-task-wrap">
+                            {entryMode === 'project' && (task.tag || isEditMode) && (
+                              <div className="tvw-task-tag-line">
+                                {isEditMode ? <input className="tvw-direct-input tvw-task-tag-input" value={task.tag || ''}
+                                  onChange={(e) => handleEditTaskTag(sec.id, task.id, e.target.value)}
+                                  aria-label={`Tag della task ${task.text}`} placeholder="Tag della task" />
+                                  : <span className="tvw-child-origin-tag tvw-task-tag" style={{ '--child-accent': sec.color || '#a3e635' } as React.CSSProperties}><span className="tvw-child-origin-dot" />{task.tag}<span>1</span></span>}
+                              </div>
+                            )}
                           <div
                             key={task.id}
                             className={`tvw-sec-task-card tvw-sec-sub-folder ${
@@ -3112,8 +3144,143 @@ export const TradingVaultView: React.FC = () => {
                               </div>
                             )}
                           </div>
+                          </div>
                         );
           };
+
+  const renderSectionTaskCard = (sec: TradingSectionItem, task: TradingChecklistItem) =>
+    renderTaskCardContent(sec, task, sec.howTos || [], new Set((sec.howTos || []).map((h) => h.id)));
+
+  const renderSectionsStack = () => {
+    if (!activeSite) return null;
+    const allSections = activeSite.sections || [];
+    const visibleSections = allSections.filter((sec) =>
+      selectedPillKeys.includes(sec.id)
+    );
+
+    if (visibleSections.length === 0) return null;
+
+    return (
+      <div className="tvw-sec-stack">
+        {visibleSections.map((sec) => {
+          const childSections = allSections.filter((child) => child.parentId === sec.id);
+          const renderChildOriginTag = (child: TradingSectionItem, count: number) => (
+            <div className="tvw-child-origin-tags" key={`origin-${child.id}`}>
+              <button type="button" className="tvw-child-origin-tag" style={{ '--child-accent': child.color || '#a3e635' } as React.CSSProperties} onClick={() => handleSelectLeftNode(activeSite.id, child.id)} title={`Apri ${child.title}`}><span className="tvw-child-origin-dot" />{child.title}<span>{count}</span></button>
+            </div>
+          );
+          const isSecOpen = !collapsedSectionIds[sec.id];
+          const secTasks = sec.tasks || [];
+          const secDone = secTasks.filter((t) => t.done).length;
+          const secHowTos = sec.howTos || [];
+          const displayHowTos = collectFolderHowTos(sec, allSections);
+          const secImages = sec.images || [];
+          const secAllImages: AggregatedImageEntry[] = (() => {
+            const seen = new Set<string>();
+            const list: AggregatedImageEntry[] = [];
+            const push = (entry: AggregatedImageEntry) => {
+              const k = entry.img.id || entry.img.url;
+              if (!k || seen.has(k)) return;
+              seen.add(k);
+              list.push(entry);
+            };
+            for (const img of secImages) {
+              push({
+                key: `sec-${sec.id}-${img.id}`,
+                img,
+                originKind: 'section',
+                sectionId: sec.id,
+              });
+            }
+            for (const t of secTasks) {
+              for (const img of t.images || []) {
+                push({
+                  key: `task-${sec.id}-${t.id}-${img.id}`,
+                  img,
+                  originKind: 'task',
+                  sectionId: sec.id,
+                  taskId: t.id,
+                  tagLabel: t.text,
+                  tagColor: sec.color,
+                });
+              }
+            }
+            return list;
+          })();
+          const secWebsites = (() => {
+            const seen = new Set<string>();
+            const list: TradingCompanionSite[] = [];
+            const push = (w: TradingCompanionSite) => {
+              const k = normalizeWebsiteKey(w);
+              if (seen.has(k)) return;
+              seen.add(k);
+              list.push(w);
+            };
+            for (const w of sec.websites || []) push(w);
+            for (const t of secTasks) {
+              for (const w of t.websites || []) push(w);
+            }
+            return list;
+          })();
+          const secNotes = (activeSite.notes || []).filter(
+            (n) => n.sectionId === sec.id
+          );
+          const noteGroups = [sec, ...childSections].map((section) => ({ section, notes: (activeSite.notes || []).filter((note) => note.sectionId === section.id) })).filter((group) => group.notes.length > 0);
+          const totalNotes = noteGroups.reduce((count, group) => count + group.notes.length, 0);
+          const isAddingTaskHere = addingTaskForSectionId === sec.id;
+          const isAddingNoteHere = addingNoteForSectionId === sec.id;
+          const isAddingHowToHere = addingHowToForSectionId === sec.id;
+          const isSecNotesOpen =
+            sec.id in secNotesOpenMap ? secNotesOpenMap[sec.id] : true;
+          const isSecImagesOpen =
+            sec.id in secImagesOpenMap ? secImagesOpenMap[sec.id] : true;
+          const isSecHowToOpen =
+            sec.id in secHowToOpenMap
+              ? secHowToOpenMap[sec.id]
+              : displayHowTos.length > 0 || isAddingHowToHere;
+          const showNotesUnderSection = true;
+          const isAddingLinkToSec =
+            addingLinkTarget?.kind === 'section' &&
+            addingLinkTarget.sectionId === sec.id;
+          const isAddingWebsiteToSec =
+            isAddingLinkToSec && (addingLinkTarget.group || 'website') === 'website';
+          const isAddingRepoToSec =
+            isAddingLinkToSec && addingLinkTarget.group === 'repo';
+          const secSiteLinks = secWebsites.filter((w) => !isRepositoryCompanion(w));
+          const childWebsiteGroups = childSections.map((section) => ({ section, links: [...(section.websites || []), ...(section.tasks || []).flatMap((task) => task.websites || [])].filter((link) => !isRepositoryCompanion(link)) })).filter((group) => group.links.length > 0);
+          const totalWebsites = secSiteLinks.length + childWebsiteGroups.reduce((count, group) => count + group.links.length, 0);
+          const secRepoEntries = collectFolderRepositories(sec, allSections);
+          const repoGroups = [sec, ...childSections].map((section) => ({ section, entries: secRepoEntries.filter((entry) => entry.sectionId === section.id) })).filter((group) => group.entries.length > 0);
+          const secRepoLinks = secRepoEntries.map((entry) => entry.resource);
+          const secPrimaryRepo =
+            secRepoLinks.find((w) => /github\.com/i.test(w.url || '')) ||
+            secRepoLinks[0] ||
+            secWebsites.find((w) => /github\.com/i.test(w.url || ''));
+          const secPrimaryRepoKind: TradingCompanionKind = secPrimaryRepo
+            ? secPrimaryRepo.kind ||
+              inferCompanionKind(secPrimaryRepo.url, secPrimaryRepo.name)
+            : 'repo';
+          const secRepoKindLabelMap: Record<TradingCompanionKind, string> = {
+            mcp: 'MCP',
+            repo: 'Repo',
+            skill: 'Skill',
+            sito: 'Sito',
+          };
+
+          const parentSec = sec.parentId
+            ? allSections.find((p) => p.id === sec.parentId)
+            : undefined;
+
+          const howToIdSet = new Set(secHowTos.map((h) => h.id));
+          const unassignedTasks = secTasks.filter(
+            (t) => !t.howToId || !howToIdSet.has(t.howToId)
+          );
+          const childTaskGroups = childSections.map((section) => ({ section, tasks: section.tasks || [] })).filter((group) => group.tasks.length > 0);
+          const totalTasks = secTasks.length + childTaskGroups.reduce((count, group) => count + group.tasks.length, 0);
+          const childImageGroups = childSections.map((section) => ({ section, entries: [...(section.images || []).map((img): AggregatedImageEntry => ({ key: `sec-${section.id}-${img.id}`, img, originKind: 'section', sectionId: section.id })), ...(section.tasks || []).flatMap((task) => (task.images || []).map((img): AggregatedImageEntry => ({ key: `task-${section.id}-${task.id}-${img.id}`, img, originKind: 'task', sectionId: section.id, taskId: task.id, tagLabel: task.text, tagColor: section.color })))] })).filter((group) => group.entries.length > 0);
+          const totalImages = secAllImages.length + childImageGroups.reduce((count, group) => count + group.entries.length, 0);
+
+          const renderSectionTaskCard = (task: TradingChecklistItem) => renderTaskCardContent(sec, task, secHowTos, howToIdSet);
 
           return (
             <section
@@ -3122,9 +3289,6 @@ export const TradingVaultView: React.FC = () => {
               className={`tvw-sec-card tvw-sec-folder ${isSecOpen ? 'is-open' : ''} ${
                 parentSec ? 'is-subfolder' : ''
               }`}
-              style={{
-                borderColor: isSecOpen ? `${sec.color}77` : `${sec.color}30`,
-              }}
               aria-label={`Sezione ${sec.title}`}
             >
               {/* ── ORBIT FOLDER HEADER BAR ── */}
@@ -3148,7 +3312,7 @@ export const TradingVaultView: React.FC = () => {
                         badge={secPrimaryRepo.badge || sec.title.slice(0, 2).toUpperCase()}
                         name={secPrimaryRepo.name || sec.title}
                         color={sec.color}
-                        size="sm"
+                        size="md"
                       />
                     </button>
                   ) : (
@@ -3175,18 +3339,6 @@ export const TradingVaultView: React.FC = () => {
 
                   {isEditMode ? (
                     <div className="tvw-sec-head-edit">
-                      {parentSec && (
-                        <button
-                          type="button"
-                          className="tvw-sec-parent-crumb"
-                          title={`Torna alla cartella padre "${parentSec.title}"`}
-                          onClick={() => handleSelectLeftNode(activeSite.id, parentSec.id)}
-                        >
-                          <Folder size={11} />
-                          <span>{parentSec.title}</span>
-                          <ChevronRight size={11} />
-                        </button>
-                      )}
                       <input
                         type="text"
                         className="tvw-direct-input tvw-sec-title-input"
@@ -3209,18 +3361,6 @@ export const TradingVaultView: React.FC = () => {
                   ) : secPrimaryRepo ? (
                     <div className="tvw-sec-repo-head-main">
                       <div className="tvw-sec-repo-head-row1">
-                        {parentSec && (
-                          <button
-                            type="button"
-                            className="tvw-sec-parent-crumb"
-                            title={`Torna alla cartella padre "${parentSec.title}"`}
-                            onClick={() => handleSelectLeftNode(activeSite.id, parentSec.id)}
-                          >
-                            <Folder size={11} />
-                            <span>{parentSec.title}</span>
-                            <ChevronRight size={11} />
-                          </button>
-                        )}
                         <span className="tvw-sec-title">{sec.title}</span>
                         <span className={`tvw-kind-badge is-${secPrimaryRepoKind}`}>
                           {secRepoKindLabelMap[secPrimaryRepoKind]}
@@ -3246,16 +3386,6 @@ export const TradingVaultView: React.FC = () => {
                         )}
                       </div>
                       <div className="tvw-sec-repo-head-row2">
-                        <a
-                          href={secPrimaryRepo.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="tvw-sec-repo-domain-link"
-                          title={`Apri ${secPrimaryRepo.url}`}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {extractTradingDomain(secPrimaryRepo.url)}
-                        </a>
                         {sec.description && (
                           <span className="tvw-sec-desc">— {sec.description}</span>
                         )}
@@ -3263,18 +3393,6 @@ export const TradingVaultView: React.FC = () => {
                     </div>
                   ) : (
                     <>
-                      {parentSec && (
-                        <button
-                          type="button"
-                          className="tvw-sec-parent-crumb"
-                          title={`Torna alla cartella padre "${parentSec.title}"`}
-                          onClick={() => handleSelectLeftNode(activeSite.id, parentSec.id)}
-                        >
-                          <Folder size={11} />
-                          <span>{parentSec.title}</span>
-                          <ChevronRight size={11} />
-                        </button>
-                      )}
                       <button
                         type="button"
                         className="tvw-sec-title-btn"
@@ -3303,6 +3421,7 @@ export const TradingVaultView: React.FC = () => {
                 </div>
 
                 <div className="tvw-sec-head-actions">
+                  {activeSite.entryType === 'project' && !sec.parentId && <button type="button" className="tvw-sec-act-btn" disabled={uploadingShot} onClick={() => triggerPhotoUpload({ kind: 'folder-cover', sectionId: sec.id })}><ImageIcon size={12} /> Copertina</button>}
                   {!sec.parentId && (
                     <button
                       type="button"
@@ -3389,251 +3508,10 @@ export const TradingVaultView: React.FC = () => {
 
               {isSecOpen && (
                 <div className="tvw-sec-body">
-                  {/* SUBFOLDERS STRIP (when a parent folder contains sub-folders) */}
-                  {childSubfolders.length > 0 && (
-                    <div className="tvw-sec-substrip tvw-subfolders-strip">
-                      <div className="tvw-subfolders-head">
-                        <span className="tvw-sec-mini-label">
-                          <Folder size={12} /> SOTTO-CARTELLE ({childSubfolders.length})
-                        </span>
-                        <button
-                          type="button"
-                          className="tvw-sec-act-btn is-sm"
-                          onClick={() => handleOpenNewFolderForSite(activeSite.id, sec.id)}
-                        >
-                          <Plus size={11} /> Nuova sotto-cartella
-                        </button>
-                      </div>
-                      <div className="tvw-subfolders-grid">
-                        {childSubfolders.map((sub) => {
-                          const subDone = (sub.tasks || []).filter((t) => t.done).length;
-                          const subTotal = (sub.tasks || []).length;
-                          const subWebsites = sub.websites || [];
-                          const subLinks = subWebsites.length;
-                          const primaryLink =
-                            subWebsites.find((w) => /github\.com/i.test(w.url || '')) ||
-                            subWebsites[0];
-                          const subKind: TradingCompanionKind | null = primaryLink
-                            ? primaryLink.kind ||
-                              inferCompanionKind(primaryLink.url, primaryLink.name)
-                            : null;
-                          const kindLabelMap: Record<TradingCompanionKind, string> = {
-                            mcp: 'MCP',
-                            repo: 'Repo',
-                            skill: 'Skill',
-                            sito: 'Sito',
-                          };
-                          const isEditingSub = editingSubfolderId === sub.id;
-
-                          if (isEditingSub) {
-                            return (
-                              <form
-                                key={sub.id}
-                                className="tvw-companion-card tvw-companion-edit-card"
-                                style={{ borderColor: `${sub.color}aa` }}
-                                onClick={(e) => e.stopPropagation()}
-                                onSubmit={(e) => {
-                                  e.preventDefault();
-                                  const cleanTitle = editSubTitle.trim();
-                                  if (!cleanTitle) return;
-                                  updateActiveSite(
-                                    (site) => ({
-                                      ...site,
-                                      sections: (site.sections || []).map((item) =>
-                                        item.id === sub.id
-                                          ? {
-                                              ...item,
-                                              title: cleanTitle,
-                                              description: editSubDesc.trim(),
-                                            }
-                                          : item
-                                      ),
-                                    }),
-                                    'Sotto-cartella aggiornata'
-                                  );
-                                  setEditingSubfolderId(null);
-                                }}
-                              >
-                                <input
-                                  required
-                                  value={editSubTitle}
-                                  onChange={(e) => setEditSubTitle(e.target.value)}
-                                  placeholder="Nome sotto-cartella *"
-                                  autoFocus
-                                />
-                                <textarea
-                                  rows={2}
-                                  value={editSubDesc}
-                                  onChange={(e) => setEditSubDesc(e.target.value)}
-                                  placeholder="Descrizione sotto-cartella..."
-                                />
-                                <div className="tvw-companion-edit-actions">
-                                  <button
-                                    type="button"
-                                    className="tvw-btn-outline is-xs"
-                                    onClick={() => setEditingSubfolderId(null)}
-                                  >
-                                    Annulla
-                                  </button>
-                                  <button type="submit" className="tvw-btn-accent-solid is-xs">
-                                    <Check size={12} /> Salva
-                                  </button>
-                                </div>
-                              </form>
-                            );
-                          }
-
-                          return (
-                            <div
-                              key={sub.id}
-                              role="button"
-                              tabIndex={0}
-                              className="tvw-site-row tvw-companion-card is-rich tvw-subfolder-rich-card"
-                              style={{ borderColor: `${sub.color}77` }}
-                              title={`Apri sotto-cartella ${sub.title}`}
-                              onClick={() => handleSelectLeftNode(activeSite.id, sub.id)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  handleSelectLeftNode(activeSite.id, sub.id);
-                                }
-                              }}
-                            >
-                              <div className="tvw-companion-card-top is-rich-head">
-                                {primaryLink?.url ? (
-                                  <SiteFaviconBadge
-                                    url={primaryLink.url}
-                                    badge={primaryLink.badge || sub.title.slice(0, 2).toUpperCase()}
-                                    name={sub.title}
-                                    color={sub.color}
-                                    size="sm"
-                                  />
-                                ) : (
-                                  <span
-                                    className="tvw-subfolder-rich-ico"
-                                    style={{
-                                      borderColor: `${sub.color}88`,
-                                      background: `${sub.color}1c`,
-                                      color: sub.color,
-                                    }}
-                                  >
-                                    <FolderOpen size={15} />
-                                  </span>
-                                )}
-
-                                <div className="tvw-companion-head-main">
-                                  <div className="tvw-companion-head-row1">
-                                    <span className="tvw-site-row-name" title={sub.title}>
-                                      {sub.title}
-                                    </span>
-                                    <div className="tvw-companion-actions">
-                                      <button
-                                        type="button"
-                                        className="tvw-row-edit-btn"
-                                        title="Modifica nome e descrizione"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setEditingSubfolderId(sub.id);
-                                          setEditSubTitle(sub.title);
-                                          setEditSubDesc(sub.description || '');
-                                        }}
-                                      >
-                                        <Edit3 size={12} />
-                                      </button>
-                                      {primaryLink?.url ? (
-                                        <a
-                                          href={primaryLink.url}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          className="tvw-row-edit-btn"
-                                          title={`Apri ${primaryLink.url}`}
-                                          onClick={(e) => e.stopPropagation()}
-                                        >
-                                          <ExternalLink size={12} />
-                                        </a>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          className="tvw-row-edit-btn"
-                                          title={`Apri ${sub.title}`}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleSelectLeftNode(activeSite.id, sub.id);
-                                          }}
-                                        >
-                                          <ExternalLink size={12} />
-                                        </button>
-                                      )}
-                                      <button
-                                        type="button"
-                                        className="tvw-row-del-btn"
-                                        title="Elimina sotto-cartella"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleDeleteSection(sub.id);
-                                        }}
-                                      >
-                                        <Trash2 size={12} />
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  <div className="tvw-companion-head-row2">
-                                    <span
-                                      className="tvw-site-row-domain"
-                                      title={primaryLink?.url || sub.title}
-                                    >
-                                      {primaryLink?.url
-                                        ? extractTradingDomain(primaryLink.url)
-                                        : subLinks > 0
-                                          ? `${subLinks} link`
-                                          : 'Sotto-cartella'}
-                                    </span>
-                                    <div className="tvw-companion-meta-pills">
-                                      {subKind ? (
-                                        <span className={`tvw-kind-badge is-${subKind}`}>
-                                          {kindLabelMap[subKind]}
-                                        </span>
-                                      ) : (
-                                        <span className="tvw-kind-badge">DIR</span>
-                                      )}
-                                      {primaryLink?.status ? (
-                                        renderStatusPill(primaryLink.status)
-                                      ) : subTotal > 0 ? (
-                                        <span className="tvw-status-pill is-inuso">
-                                          {subDone}/{subTotal}
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {sub.description ? (
-                                <div className="tvw-companion-desc" title={sub.description}>
-                                  {sub.description}
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="tvw-companion-desc-add"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditingSubfolderId(sub.id);
-                                    setEditSubTitle(sub.title);
-                                    setEditSubDesc('');
-                                  }}
-                                >
-                                  + Descrivi cosa ci puoi fare...
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
+                  {activeFolderPanels.includes('notes') && <div className={activeSite.entryType === 'project' && isSecNotesOpen ? 'tvw-project-folder-media-notes' : 'tvw-folder-media-plain'}>
+                    {activeSite.entryType === 'project' && isSecNotesOpen && <div className="tvw-project-folder-media" aria-label={`Copertina di ${sec.title}`}>
+                      {sec.coverImageUrl ? <button type="button" className="tvw-project-folder-cover-preview" onClick={() => triggerPhotoUpload({ kind: 'folder-cover', sectionId: sec.id })} title="Cambia copertina"><img src={sec.coverImageUrl} alt={`Copertina ${sec.title}`} /></button> : <button type="button" className="tvw-project-folder-media-empty" onClick={() => triggerPhotoUpload({ kind: 'folder-cover', sectionId: sec.id })}><ImageIcon size={24} /> Aggiungi copertina della cartella</button>}
+                    </div>}
                   {/* 1° · NOTE & PROMEMORIA DELLA SEZIONE (Full width) */}
                   {activeFolderPanels.includes('notes') && (
                     <div
@@ -3641,6 +3519,7 @@ export const TradingVaultView: React.FC = () => {
                       aria-label={`Note per ${sec.title}`}
                     >
                       <div className="tvw-ni-col is-notes">
+
                         <div className="tvw-section-head">
                           <button
                             type="button"
@@ -3659,7 +3538,7 @@ export const TradingVaultView: React.FC = () => {
                               <ChevronRight size={14} />
                             )}
                             <span className="tvw-ov-section-title">
-                              NOTE &amp; PROMEMORIA ({secNotes.length})
+                              NOTE &amp; PROMEMORIA ({totalNotes})
                             </span>
                           </button>
                           <div className="tvw-step-row-actions">
@@ -3762,9 +3641,9 @@ export const TradingVaultView: React.FC = () => {
                               </form>
                             )}
 
-                            {secNotes.length > 0 && (
+                            {totalNotes > 0 && (
                               <div className="tvw-ov-notes-list">
-                                {secNotes.map((note) => {
+                                {noteGroups.flatMap(({ section, notes }) => notes.map((note, noteIndex) => {
                                   const tone =
                                     note.tone ||
                                     (/^(occhio|attenzione|rischio|warning|stop|no\s)/i.test(
@@ -3773,7 +3652,7 @@ export const TradingVaultView: React.FC = () => {
                                       ? 'rose'
                                       : 'default');
                                   return (
-                                    <div key={note.id} className="tvw-ov-note-row">
+                                    <React.Fragment key={note.id}>{section.id !== sec.id && noteIndex === 0 && renderChildOriginTag(section, notes.length)}<div className="tvw-ov-note-row">
                                       {isEditMode ? (
                                         <input
                                           type="text"
@@ -3827,9 +3706,9 @@ export const TradingVaultView: React.FC = () => {
                                       >
                                         <Trash2 size={13} />
                                       </button>
-                                    </div>
+                                    </div></React.Fragment>
                                   );
-                                })}
+                                }))}
                               </div>
                             )}
                           </>
@@ -3837,91 +3716,105 @@ export const TradingVaultView: React.FC = () => {
                       </div>
                     </div>
                   )}
+                  </div>}
 
                   {/* 0° · REPOSITORY, WEBSITE & IMMAGINI DELLA SEZIONE (Visibili solo se selezionati nella barra sotto Overview) */}
-                  {(activeFolderPanels.includes('repo') ||
+                  {(activeFolderPanels.includes('resources') ||
+                    activeFolderPanels.includes('repo') ||
                     activeFolderPanels.includes('website') ||
                     activeFolderPanels.includes('images') ||
                     isAddingLinkToSec) && (
                     <div
-                      className="tvw-sec-substrip tvw-resource-split-stack"
+                      className={`tvw-sec-substrip tvw-resource-split-stack ${collapsedFolderResources[sec.id] ? 'is-collapsed' : ''}`}
                       aria-label={`Risorse collegate a ${sec.title}`}
                     >
-                      {(activeFolderPanels.includes('repo') || isAddingRepoToSec) && (
+                      <div className="tvw-resources-group-title"><button type="button" className="tvw-resources-collapse" aria-expanded={!collapsedFolderResources[sec.id]} aria-label={`${collapsedFolderResources[sec.id] ? 'Espandi' : 'Chiudi'} Risorse di ${sec.title}`} onClick={() => setCollapsedFolderResources((prev) => ({ ...prev, [sec.id]: !prev[sec.id] }))}>{collapsedFolderResources[sec.id] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}<Layers size={15} /><strong>Risorse</strong></button><span>Website · Immagini · Repository</span></div>
+                      {(activeFolderPanels.includes('resources') || activeFolderPanels.includes('repo') || isAddingRepoToSec) && (
                         <div className="tvw-resource-subgroup is-repo">
+
                           <div className="tvw-resource-subhead">
-                            <span className="tvw-ov-section-title is-sm is-cyan">
-                              <GitBranch size={12} />
-                              <span>REPOSITORY ({secRepoLinks.length})</span>
-                            </span>
+                            <button type="button" className="tvw-section-collapse-title"
+                              aria-expanded={!collapsedSectionRepos[sec.id]}
+                              onClick={() => setCollapsedSectionRepos((prev) => ({ ...prev, [sec.id]: !prev[sec.id] }))}>
+                              {collapsedSectionRepos[sec.id] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                              <span className="tvw-ov-section-title is-sm is-cyan">
+                                <GitBranch size={12} />
+                                <span>REPOSITORY ({secRepoLinks.length})</span>
+                              </span>
+                            </button>
                             <button
                               type="button"
                               className="tvw-inline-edit-trigger"
-                              onClick={() =>
+                              onClick={() => {
+                                setCollapsedSectionRepos((prev) => ({ ...prev, [sec.id]: false }));
                                 handleOpenLinkTarget({
                                   kind: 'section',
                                   sectionId: sec.id,
                                   group: 'repo',
-                                })
-                              }
+                                });
+                              }}
                             >
                               <Plus size={12} /> Repo
                             </button>
                           </div>
-                          {secRepoLinks.length > 0 && (
-                            <div className="tvw-top-websites-grid">
-                              {secRepoLinks.map((w) =>
-                                renderAttachedWebsiteCard(w, () =>
-                                  handleRemoveSectionWebsite(sec.id, w)
-                                )
-                              )}
+                          {!collapsedSectionRepos[sec.id] && secRepoLinks.length > 0 && (
+                            <div className="tvw-top-websites-grid tvw-resource-cards-grid">
+                              {repoGroups.flatMap(({ section, entries }) => entries.map(({ resource, sectionId }, index) => <div className="tvw-resource-card-cell" key={`${sectionId}-${resource.id}`}>
+                                {section.id !== sec.id && index === 0 && renderChildOriginTag(section, entries.length)}
+                                {renderAttachedWebsiteCard(resource, () => handleRemoveSectionWebsite(sectionId, resource))}
+                              </div>))}
                             </div>
                           )}
-                          {isAddingRepoToSec &&
+                          {!collapsedSectionRepos[sec.id] && isAddingRepoToSec &&
                             renderInlineLinkAdderForm(`COLLEGA REPOSITORY A "${sec.title}"`)}
                         </div>
                       )}
 
-                      {(activeFolderPanels.includes('website') || isAddingWebsiteToSec) && (
+                      {(activeFolderPanels.includes('resources') || activeFolderPanels.includes('website') || isAddingWebsiteToSec) && (
                         <div className="tvw-resource-subgroup is-website">
+
                           <div className="tvw-resource-subhead">
-                            <span className="tvw-ov-section-title is-sm">
-                              <Globe size={12} />
-                              <span>WEBSITE ({secSiteLinks.length})</span>
-                            </span>
+                            <button type="button" className="tvw-section-collapse-title"
+                              aria-expanded={!collapsedSectionWebsites[sec.id]}
+                              onClick={() => setCollapsedSectionWebsites((prev) => ({ ...prev, [sec.id]: !prev[sec.id] }))}>
+                              {collapsedSectionWebsites[sec.id] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                              <span className="tvw-ov-section-title is-sm"><Globe size={12} /> WEBSITE ({totalWebsites})</span>
+                            </button>
                             <button
                               type="button"
                               className="tvw-inline-edit-trigger"
-                              onClick={() =>
+                              onClick={() => {
+                                setCollapsedSectionWebsites((prev) => ({ ...prev, [sec.id]: false }));
                                 handleOpenLinkTarget({
                                   kind: 'section',
                                   sectionId: sec.id,
                                   group: 'website',
-                                })
-                              }
+                                });
+                              }}
                             >
                               <Plus size={12} /> Sito
                             </button>
                           </div>
-                          {secSiteLinks.length > 0 && (
-                            <div className="tvw-top-websites-grid">
-                              {secSiteLinks.map((w) =>
-                                renderAttachedWebsiteCard(w, () =>
-                                  handleRemoveSectionWebsite(sec.id, w)
-                                )
-                              )}
+                          {!collapsedSectionWebsites[sec.id] && totalWebsites > 0 && (
+                            <div className="tvw-top-websites-grid tvw-resource-cards-grid">
+                              {secSiteLinks.map((w) => <div className="tvw-resource-card-cell" key={w.id}>{renderAttachedWebsiteCard(w, () => handleRemoveSectionWebsite(sec.id, w))}</div>)}
+                              {childWebsiteGroups.flatMap(({ section, links }) => links.map((link, index) => <div className="tvw-resource-card-cell" key={`${section.id}-${link.id}`}>
+                                {index === 0 && renderChildOriginTag(section, links.length)}
+                                {renderAttachedWebsiteCard(link, () => handleRemoveSectionWebsite(section.id, link))}
+                              </div>))}
                             </div>
                           )}
-                          {isAddingWebsiteToSec &&
+                          {!collapsedSectionWebsites[sec.id] && isAddingWebsiteToSec &&
                             renderInlineLinkAdderForm(`COLLEGA WEBSITE A "${sec.title}"`)}
                         </div>
                       )}
 
-                      {activeFolderPanels.includes('images') && (
+                      {(activeFolderPanels.includes('resources') || activeFolderPanels.includes('images')) && (
                         <div
                           className="tvw-resource-subgroup is-images"
                           aria-label={`Immagini per ${sec.title}`}
                         >
+
                           <div className="tvw-resource-subhead">
                             <button
                               type="button"
@@ -3941,7 +3834,7 @@ export const TradingVaultView: React.FC = () => {
                               )}
                               <span className="tvw-ov-section-title is-sm is-violet">
                                 <ImageIcon size={12} />
-                                <span>IMMAGINI ({secAllImages.length})</span>
+                                <span>IMMAGINI ({totalImages})</span>
                               </span>
                             </button>
                             <div className="tvw-step-row-actions">
@@ -3980,9 +3873,13 @@ export const TradingVaultView: React.FC = () => {
                             </div>
                           </div>
 
-                          {isSecImagesOpen && secAllImages.length > 0 && (
-                            <div className="tvw-filmstrip is-compact">
+                          {isSecImagesOpen && totalImages > 0 && (
+                            <div className="tvw-filmstrip is-compact tvw-resource-image-grid">
                               {secAllImages.map(renderGalleryImageCard)}
+                              {childImageGroups.flatMap(({ section, entries }) => entries.map((entry, index) => <div className="tvw-resource-card-cell" key={entry.key}>
+                                {index === 0 && renderChildOriginTag(section, entries.length)}
+                                {renderGalleryImageCard(entry)}
+                              </div>))}
                             </div>
                           )}
                         </div>
@@ -3993,9 +3890,10 @@ export const TradingVaultView: React.FC = () => {
                   {/* 2° · COME USARLO DI QUESTA SEZIONE (Subito sotto Note, con supporto Multi-Step!) */}
                   {activeFolderPanels.includes('howto') && (
                   <div
-                    className="tvw-sec-substrip"
+                    className="tvw-sec-substrip tvw-folder-howto-panel"
                     aria-label={`Come usarlo per ${sec.title}`}
                   >
+
                     <div className="tvw-section-head">
                       <button
                         type="button"
@@ -4014,7 +3912,7 @@ export const TradingVaultView: React.FC = () => {
                           <ChevronRight size={14} />
                         )}
                         <span className="tvw-ov-section-title is-cyan">
-                          <Zap size={13} /> COME USARLO ({secHowTos.length})
+                          <Zap size={13} /> COME USARLO ({displayHowTos.length})
                         </span>
                       </button>
                       <div className="tvw-step-row-actions">
@@ -4098,15 +3996,15 @@ export const TradingVaultView: React.FC = () => {
                           </form>
                         )}
 
-                        {secHowTos.length > 0 && (
+                        {displayHowTos.length > 0 && (
                           <div className="tvw-howto-list">
-                            {secHowTos.map((item) => {
+                            {displayHowTos.map(({ item, section: howToSection }, howToIndex) => {
                               const steps = item.steps || [];
-                              const howToTasks = secTasks.filter(
+                              const howToTasks = (howToSection.tasks || []).filter(
                                 (t) => t.howToId === item.id
                               );
                               const howToDone = howToTasks.filter((t) => t.done).length;
-                              const howToKey = `${sec.id}::${item.id}`;
+                              const howToKey = `${howToSection.id}::${item.id}`;
                               const isAddingStepHere =
                                 addingStepForHowToKey === howToKey;
                               const isAddingTaskToHowTo =
@@ -4122,8 +4020,9 @@ export const TradingVaultView: React.FC = () => {
                                 isAddingTaskToHowTo;
 
                               return (
+                                <React.Fragment key={`${howToSection.id}::${item.id}`}>
+                                {howToSection.id !== sec.id && (howToIndex === 0 || displayHowTos[howToIndex - 1].section.id !== howToSection.id) && renderChildOriginTag(howToSection, displayHowTos.filter(({ section }) => section.id === howToSection.id).length)}
                                 <div
-                                  key={item.id}
                                   className={`tvw-howto-card ${
                                     hasExpandableBody ? 'has-steps' : ''
                                   }`}
@@ -4155,7 +4054,7 @@ export const TradingVaultView: React.FC = () => {
                                     ) : (
                                       <span
                                         className="tvw-howto-bullet"
-                                        style={{ background: sec.color }}
+                                        style={{ background: howToSection.color }}
                                         aria-hidden="true"
                                       />
                                     )}
@@ -4168,7 +4067,7 @@ export const TradingVaultView: React.FC = () => {
                                           value={item.title}
                                           onChange={(e) =>
                                             handleEditHowTo(
-                                              sec.id,
+                                              howToSection.id,
                                               item.id,
                                               'title',
                                               e.target.value
@@ -4182,7 +4081,7 @@ export const TradingVaultView: React.FC = () => {
                                           value={item.command || ''}
                                           onChange={(e) =>
                                             handleEditHowTo(
-                                              sec.id,
+                                              howToSection.id,
                                               item.id,
                                               'command',
                                               e.target.value
@@ -4196,7 +4095,7 @@ export const TradingVaultView: React.FC = () => {
                                           value={item.detail || ''}
                                           onChange={(e) =>
                                             handleEditHowTo(
-                                              sec.id,
+                                              howToSection.id,
                                               item.id,
                                               'detail',
                                               e.target.value
@@ -4323,7 +4222,7 @@ export const TradingVaultView: React.FC = () => {
                                         className="tvw-row-del-btn"
                                         title="Elimina azione"
                                         onClick={() =>
-                                          handleDeleteHowTo(sec.id, item.id)
+                                          handleDeleteHowTo(howToSection.id, item.id)
                                         }
                                       >
                                         <Trash2 size={13} />
@@ -4350,7 +4249,7 @@ export const TradingVaultView: React.FC = () => {
                                                   value={st.text}
                                                   onChange={(e) =>
                                                     handleEditHowToStep(
-                                                      sec.id,
+                                                      howToSection.id,
                                                       item.id,
                                                       st.id,
                                                       'text',
@@ -4364,7 +4263,7 @@ export const TradingVaultView: React.FC = () => {
                                                   value={st.command || ''}
                                                   onChange={(e) =>
                                                     handleEditHowToStep(
-                                                      sec.id,
+                                                      howToSection.id,
                                                       item.id,
                                                       st.id,
                                                       'command',
@@ -4433,7 +4332,7 @@ export const TradingVaultView: React.FC = () => {
                                                 title="Elimina passaggio"
                                                 onClick={() =>
                                                   handleDeleteHowToStep(
-                                                    sec.id,
+                                                    howToSection.id,
                                                     item.id,
                                                     st.id
                                                   )
@@ -4449,7 +4348,7 @@ export const TradingVaultView: React.FC = () => {
                                           <form
                                             className="tvw-howto-step-add-form"
                                             onSubmit={(e) =>
-                                              handleAddHowToStep(e, sec.id, item.id)
+                                              handleAddHowToStep(e, howToSection.id, item.id)
                                             }
                                           >
                                             <span className="tvw-howto-step-num is-new">
@@ -4519,7 +4418,7 @@ export const TradingVaultView: React.FC = () => {
                                           <form
                                             className="tvw-quick-bar"
                                             onSubmit={(e) =>
-                                              handleAddTask(e, sec.id, item.id)
+                                              handleAddTask(e, howToSection.id, item.id)
                                             }
                                           >
                                             <input
@@ -4531,6 +4430,7 @@ export const TradingVaultView: React.FC = () => {
                                               placeholder={`Nuova task per "${item.title}"...`}
                                               autoFocus
                                             />
+                                            {entryMode === 'project' && <input className="tvw-new-task-tag" type="text" value={newTaskTag} onChange={(e) => setNewTaskTag(e.target.value)} placeholder="Tag (opzionale)" aria-label="Tag della nuova task" />}
                                             <button
                                               type="submit"
                                               className="tvw-btn-accent-solid"
@@ -4552,12 +4452,12 @@ export const TradingVaultView: React.FC = () => {
 
                                         {howToTasks.length > 0 && (
                                           <div className="tvw-sec-tasks-list">
-                                            {howToTasks.map(renderSectionTaskCard)}
+                                            {howToTasks.map((task) => renderTaskCardContent(howToSection, task, howToSection.howTos || [], new Set((howToSection.howTos || []).map((howTo) => howTo.id))))}
                                           </div>
                                         )}
                                       </div>
                                     )}
-                                </div>
+                                </div></React.Fragment>
                               );
                             })}
                           </div>
@@ -4570,9 +4470,9 @@ export const TradingVaultView: React.FC = () => {
                   {/* Section-level Images (only shown here when in Tutte view, since in Section view they live beside Notes!) */}
                   {!showNotesUnderSection && secImages.length > 0 && (
                     <div className="tvw-sec-media-strip">
-                      <div className="tvw-filmstrip is-compact">
+                      <div className="tvw-filmstrip is-compact tvw-resource-image-grid">
                         {secImages.map((img) => (
-                          <div key={img.id} className="tvw-film-card is-sm">
+                          <div key={img.id} className="tvw-film-card is-sm tvw-resource-image-card">
                             <button
                               type="button"
                               className="tvw-film-img-btn"
@@ -4585,6 +4485,7 @@ export const TradingVaultView: React.FC = () => {
                                 <Maximize2 size={10} /> Zoom
                               </span>
                             </button>
+                            {img.caption && <div className="tvw-resource-image-caption" title={img.caption}>{img.caption}</div>}
                             <button
                               type="button"
                               className="tvw-film-del"
@@ -4600,7 +4501,18 @@ export const TradingVaultView: React.FC = () => {
                   )}
 
                   {activeFolderPanels.includes('tasks') && (
-                  <>
+                  <section className={`tvw-sec-card tvw-folder-tasks-panel ${collapsedFolderTasks[sec.id] ? '' : 'is-open'}`} aria-label={`Tasks di ${sec.title}`}>
+                    <div className="tvw-sec-head tvw-sec-folder-head">
+                      <button type="button" className="tvw-section-collapse-title"
+                        aria-expanded={!collapsedFolderTasks[sec.id]}
+                        onClick={() => setCollapsedFolderTasks((prev) => ({ ...prev, [sec.id]: !prev[sec.id] }))}>
+                        {collapsedFolderTasks[sec.id] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                        <Check size={15} /><strong>Tasks</strong>
+                        <span className="tvw-sec-pill-cnt">{totalTasks}</span>
+                      </button>
+                    </div>
+                    {!collapsedFolderTasks[sec.id] && <div className="tvw-sec-body">
+
                   {/* Inline "+ Step" Form inside this Section */}
                   {isAddingTaskHere && (
                     <form
@@ -4614,6 +4526,7 @@ export const TradingVaultView: React.FC = () => {
                         placeholder={`Nuovo step / task per ${sec.title}...`}
                         autoFocus
                       />
+                      {entryMode === 'project' && <input className="tvw-new-task-tag" type="text" value={newTaskTag} onChange={(e) => setNewTaskTag(e.target.value)} placeholder="Tag (opzionale)" aria-label="Tag della nuova task" />}
                       <button type="submit" className="tvw-btn-accent-solid">
                         <Plus size={13} /> Aggiungi Step
                       </button>
@@ -4630,7 +4543,7 @@ export const TradingVaultView: React.FC = () => {
 
                   {/* ── TASKS LIST DELLA SEZIONE (Task generali + quelle personali dentro ogni Come Usarlo) ── */}
                   {unassignedTasks.length === 0 ? (
-                    secTasks.length === 0 ? (
+                    totalTasks === 0 ? (
                       <div className="tvw-empty-inline">
                         Nessuno step in questa sezione · clicca{' '}
                         <button
@@ -4651,7 +4564,12 @@ export const TradingVaultView: React.FC = () => {
                       {unassignedTasks.map(renderSectionTaskCard)}
                     </div>
                   )}
-                  </>
+                  {childTaskGroups.map(({ section, tasks }) => <div key={section.id} className="tvw-sec-tasks-list">
+                    {renderChildOriginTag(section, tasks.length)}
+                    {tasks.map((task) => renderTaskCardContent(section, task, section.howTos || [], new Set((section.howTos || []).map((howTo) => howTo.id))))}
+                  </div>)}
+                    </div>}
+                  </section>
                   )}
                 </div>
               )}
@@ -4750,7 +4668,7 @@ export const TradingVaultView: React.FC = () => {
         {isExpanded && (
           <div className="tvw-left-tree-children" role="group" aria-label={`Cartelle di ${site.name}`}>
             {/* Top-level Folders + nested Sub-folders */}
-            {topFolders.map((folder) => {
+            {topFolders.map((folder, folderIndex) => {
               const children = siteSections.filter((c) => c.parentId === folder.id);
               const isFolderOpen = !collapsedLeftFolderIds[folder.id];
               const isFolderActive =
@@ -4789,18 +4707,17 @@ export const TradingVaultView: React.FC = () => {
                       onClick={() => handleSelectLeftNode(site.id, folder.id)}
                       title={`Apri cartella "${folder.title}"`}
                     >
-                      {isFolderActive || (children.length > 0 && isFolderOpen) ? (
-                        <FolderOpen size={12} style={{ color: folder.color || '#a3ff12' }} />
-                      ) : (
-                        <Folder size={12} style={{ color: folder.color || '#a3ff12' }} />
-                      )}
+                      <span className="tvw-tree-folder-icon" style={{ color: folder.color || '#a3e635', borderColor: `${folder.color || '#a3e635'}66`, background: `${folder.color || '#a3e635'}18` }}>
+                        {folder.coverImageUrl ? <img src={folder.coverImageUrl} alt="" /> : isFolderActive || (children.length > 0 && isFolderOpen) ? <FolderOpen size={13} /> : <Folder size={13} />}
+                      </span>
                       <span className="tvw-tree-node-label">{folder.title}</span>
-                      {(children.length > 0 || folder.tasks.length > 0) && (
-                        <span className="tvw-tree-node-cnt">
-                          {children.length > 0 ? `${children.length}` : folder.tasks.length}
-                        </span>
-                      )}
+                      <span className="tvw-tree-node-cnt">{children.length || folder.tasks.length}</span>
                     </button>
+
+                    {isSelected && isEditMode && <span className="tvw-tree-reorder" onClick={(event) => event.stopPropagation()}>
+                      <button type="button" disabled={folderIndex === 0} title={`Sposta ${folder.title} su`} aria-label={`Sposta ${folder.title} su`} onClick={() => moveSiblingFolder(site.id, folder.id, -1)}>↑</button>
+                      <button type="button" disabled={folderIndex === topFolders.length - 1} title={`Sposta ${folder.title} giù`} aria-label={`Sposta ${folder.title} giù`} onClick={() => moveSiblingFolder(site.id, folder.id, 1)}>↓</button>
+                    </span>}
 
                     <button
                       type="button"
@@ -4817,27 +4734,24 @@ export const TradingVaultView: React.FC = () => {
 
                   {children.length > 0 && isFolderOpen && (
                     <div className="tvw-tree-subfolders">
-                      {children.map((sub) => {
+                      {children.map((sub, subIndex) => {
                         const isSubActive =
                           isSelected &&
                           selectedPillKeys.length === 1 &&
                           selectedPillKeys[0] === sub.id;
                         return (
-                          <button
-                            key={sub.id}
-                            type="button"
-                            className={`tvw-tree-node is-subfolder ${isSubActive ? 'is-active' : ''}`}
-                            style={{ '--node-accent': sub.color || folder.color || '#38bdf8' } as React.CSSProperties}
-                            onClick={() => handleSelectLeftNode(site.id, sub.id)}
-                            title={sub.description || sub.title}
-                          >
-                            <CornerDownRight size={11} className="tvw-tree-sub-branch" />
-                            <Folder size={11} style={{ color: sub.color || '#38bdf8' }} />
-                            <span className="tvw-tree-node-label">{sub.title}</span>
-                            {sub.tasks.length > 0 && (
+                          <div key={sub.id} className={`tvw-tree-node is-subfolder ${isSubActive ? 'is-active' : ''}`} style={{ '--node-accent': sub.color || folder.color || '#38bdf8' } as React.CSSProperties}>
+                            <button type="button" className="tvw-tree-node-main" onClick={() => handleSelectLeftNode(site.id, sub.id)} title={sub.description || sub.title}>
+                              <span className="tvw-tree-folder-icon" style={{ color: sub.color || '#a3e635', borderColor: `${sub.color || '#a3e635'}66`, background: `${sub.color || '#a3e635'}18` }}><Folder size={13} /></span>
+                              <span className="tvw-tree-node-label">{sub.title}</span>
                               <span className="tvw-tree-node-cnt">{sub.tasks.length}</span>
-                            )}
-                          </button>
+                            </button>
+                            {isSelected && isEditMode && <span className="tvw-tree-reorder">
+                              <button type="button" disabled={subIndex === 0} aria-label={`Sposta ${sub.title} su`} title={`Sposta ${sub.title} su`} onClick={() => moveSiblingFolder(site.id, sub.id, -1)}>↑</button>
+                              <button type="button" disabled={subIndex === children.length - 1} aria-label={`Sposta ${sub.title} giù`} title={`Sposta ${sub.title} giù`} onClick={() => moveSiblingFolder(site.id, sub.id, 1)}>↓</button>
+                            </span>}
+                            {isSelected && isEditMode && <button type="button" className="tvw-tree-subfolder-delete" aria-label={`Elimina ${sub.title}`} title={`Elimina ${sub.title}`} onClick={() => handleDeleteSection(sub.id)}><Trash2 size={12} /></button>}
+                          </div>
                         );
                       })}
                     </div>
@@ -4872,47 +4786,39 @@ export const TradingVaultView: React.FC = () => {
         onChange={handleSharedPhotoUpload}
       />
 
-      <div className="tvw-split">
+      <div className={`tvw-split ${isLeftCollapsed ? 'is-left-collapsed' : ''}`}>
         {/* ════════════════════════════════════════════════════════
             LEFT CARD: CLEAN FLAT LIST OF WEBSITES (NO FOLDERS!)
         ════════════════════════════════════════════════════════ */}
-        <article className="tvw-card tvw-left-card" aria-label="Elenco siti di trading">
+        <article className={`tvw-card tvw-left-card ${isLeftCollapsed ? 'is-collapsed' : ''}`} aria-label="Elenco siti di trading">
+          <button type="button" className="tvw-left-collapse-toggle" onClick={toggleLeftPanel}
+            aria-label={isLeftCollapsed ? 'Espandi Siti e Agenti Trading' : 'Riduci Siti e Agenti Trading'}
+            aria-expanded={!isLeftCollapsed} title={isLeftCollapsed ? 'Espandi navigazione' : 'Riduci navigazione'}>
+            {isLeftCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+            {isLeftCollapsed && <span>Siti</span>}
+          </button>
+          {isLeftCollapsed && (
+            <nav className="tvw-collapsed-sites" aria-label="Seleziona website o project">
+              {sites.filter((site) => (site.entryType || 'website') === entryMode).map((site) => (
+                <button key={site.id} type="button"
+                  className={`tvw-collapsed-site ${activeSite?.id === site.id ? 'is-active' : ''}`}
+                  aria-label={`Apri ${site.entryType === 'project' ? 'project' : 'website'} ${site.name}`}
+                  aria-current={activeSite?.id === site.id ? 'page' : undefined}
+                  title={site.name}
+                  onClick={() => {
+                    handleSelectLeftNode(site.id, null);
+                  }}>
+                  <SiteFaviconBadge url={site.url} badge={site.badge} name={site.name} color={site.color} size="sm" />
+                </button>
+              ))}
+            </nav>
+          )}
           <header className="tvw-left-head">
             <div className="tvw-left-title">
-              <span className="tvw-eyebrow">AI TRADING VAULT</span>
-              <h2>Siti &amp; Agenti Trading</h2>
+              <span className="tvw-eyebrow">{entryMode === 'project' ? 'PROJECTS' : 'AI TRADING VAULT'}</span>
+              <h2>{entryMode === 'project' ? 'Projects' : 'Siti & Agenti Trading'}</h2>
             </div>
 
-            <div className="tvw-left-actions tvw-left-view-switch" role="tablist" aria-label="Filtra Website o Project">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={leftEntryView === 'website'}
-                className={`tvw-view-switch-pill is-website ${
-                  leftEntryView === 'website' ? 'is-active' : ''
-                }`}
-                onClick={() => handleSwitchLeftEntryView('website')}
-                title="Mostra solo Website"
-              >
-                <Globe size={13} />
-                <span>Website</span>
-                <span className="tvw-view-switch-cnt">{websitesCount}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={leftEntryView === 'project'}
-                className={`tvw-view-switch-pill is-project ${
-                  leftEntryView === 'project' ? 'is-active' : ''
-                }`}
-                onClick={() => handleSwitchLeftEntryView('project')}
-                title="Mostra solo Projects"
-              >
-                <Folder size={13} />
-                <span>Projects</span>
-                <span className="tvw-view-switch-cnt">{projectsCount}</span>
-              </button>
-            </div>
           </header>
 
           {/* Clean Full-Width Search + Quick Create Row right below Search */}
@@ -4938,21 +4844,9 @@ export const TradingVaultView: React.FC = () => {
             </div>
 
             <div className="tvw-left-bottom-add is-top-under-search">
-              <button
-                type="button"
-                className="tvw-left-add-tile is-accent"
-                onClick={handleOpenNewSiteInline}
-              >
-                <Globe size={14} />
-                <span>+ Website</span>
-              </button>
-              <button
-                type="button"
-                className="tvw-left-add-tile is-project"
-                onClick={handleOpenNewProjectInline}
-              >
-                <Folder size={14} />
-                <span>+ Project</span>
+              <button type="button" className={`tvw-left-add-tile ${entryMode === 'project' ? 'is-project' : 'is-accent'}`} onClick={entryMode === 'project' ? handleOpenNewProjectInline : handleOpenNewSiteInline}>
+                {entryMode === 'project' ? <Folder size={14} /> : <Globe size={14} />}
+                <span>+ {entryMode === 'project' ? 'Project' : 'Website'}</span>
               </button>
             </div>
           </div>
@@ -5008,22 +4902,7 @@ export const TradingVaultView: React.FC = () => {
                       ? 'AGGIUNGI NUOVO PROGETTO'
                       : 'AGGIUNGI NUOVO SITO TRADING'}
                   </span>
-                  <div className="tvw-companion-mode-row">
-                    <button
-                      type="button"
-                      className={`tvw-filter-pill ${newEntryType === 'website' ? 'is-active' : ''}`}
-                      onClick={() => setNewEntryType('website')}
-                    >
-                      Website
-                    </button>
-                    <button
-                      type="button"
-                      className={`tvw-filter-pill ${newEntryType === 'project' ? 'is-active' : ''}`}
-                      onClick={() => setNewEntryType('project')}
-                    >
-                      Project
-                    </button>
-                  </div>
+
                 </div>
                 <button
                   type="button"
@@ -5201,7 +5080,7 @@ export const TradingVaultView: React.FC = () => {
                   {/* Row 2 beside Big Emblem: Full-Width Phase + Tags + "+ Tag" */}
                   <div className="tvw-hero-tags-line">{renderEditableTagPills()}</div>
 
-                  {/* Row 3 beside Big Emblem: Overview · AI / MCP · Repository · Website · Immagini (Single Unified Pill Row) */}
+                  {/* Overview controls shared by Website and Project entries */}
                   <div
                     className="tvw-sec-pill-bar is-global-row"
                     role="group"
@@ -5210,11 +5089,38 @@ export const TradingVaultView: React.FC = () => {
                     <button
                       type="button"
                       className={`tvw-sec-pill is-all ${isOverviewSelected ? 'is-active' : ''}`}
-                      onClick={() => setSelectedPillKeys([])}
-                      title="Overview: mostra solo Note & Promemoria (deseleziona gli altri pannelli)"
+                      onClick={() => {
+                        setSelectedPillKeys([TASKS_PILL_KEY]);
+                        setOvNotesOpen(true);
+                        setOverviewTasksOpen(true);
+                      }}
+                      title="Overview: mostra Note e Tasks"
                     >
                       <Sparkles size={12} />
                       <span>Overview</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`tvw-sec-pill ${isPillActive(TASKS_PILL_KEY) ? 'is-active' : ''}`}
+                      onClick={() => handleSelectOverviewTab(TASKS_PILL_KEY)}
+                      title="Mostra i task e crea un nuovo task"
+                    >
+                      <Check size={12} />
+                      <span>Tasks</span>
+                      <span className="tvw-sec-pill-cnt">
+                        {(activeSite.sections || []).reduce((count, sec) => count + (sec.tasks || []).length, 0)}
+                      </span>
+                    </button>
+
+                    <button type="button"
+                      className={`tvw-sec-pill ${isPillActive(HOWTO_PILL_KEY) ? 'is-active' : ''}`}
+                      onClick={() => handleSelectOverviewTab(HOWTO_PILL_KEY)}
+                      title="Come usarlo delle cartelle e sotto-cartelle">
+                      <Zap size={12} /><span>Come usarlo</span>
+                      <span className="tvw-sec-pill-cnt">
+                        {(activeSite.overviewHowTos || []).length + (activeSite.sections || []).reduce((count, sec) => count + (sec.howTos || []).length, 0)}
+                      </span>
                     </button>
 
                     {activeSite.aiBridge && (
@@ -5234,47 +5140,12 @@ export const TradingVaultView: React.FC = () => {
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      className={`tvw-sec-pill ${
-                        isPillActive(REPOS_PILL_KEY) ? 'is-active' : ''
-                      }`}
-                      onClick={() => handleSelectOverviewTab(REPOS_PILL_KEY)}
-                      title="Mostra la sezione Repository"
-                    >
-                      <GitBranch size={12} />
-                      <span>Repository</span>
-                      <span className="tvw-sec-pill-cnt">
-                        {allSiteRepositories.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`tvw-sec-pill ${
-                        isPillActive(WEBSITES_PILL_KEY) ? 'is-active' : ''
-                      }`}
-                      onClick={() => handleSelectOverviewTab(WEBSITES_PILL_KEY)}
-                      title="Mostra la sezione Website"
-                    >
-                      <Globe size={12} />
-                      <span>Website</span>
-                      <span className="tvw-sec-pill-cnt">
-                        {allSiteOnlyWebsites.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`tvw-sec-pill ${
-                        isPillActive(IMAGES_PILL_KEY) ? 'is-active' : ''
-                      }`}
-                      onClick={() => handleSelectOverviewTab(IMAGES_PILL_KEY)}
-                      title="Mostra la sezione Immagini"
-                    >
-                      <ImageIcon size={12} />
-                      <span>Immagini</span>
-                      <span className="tvw-sec-pill-cnt">{allSiteImages.length}</span>
+                    <button type="button"
+                      className={`tvw-sec-pill ${isResourcesSelected ? 'is-active' : ''}`}
+                      onClick={() => handleSelectOverviewTab(RESOURCES_PILL_KEY)}
+                      title="Mostra Website, Repository e Immagini">
+                      <Layers size={12} /><span>Risorse</span>
+                      <span className="tvw-sec-pill-cnt">{allSiteOnlyWebsites.length + allSiteRepositories.length + allSiteImages.length}</span>
                     </button>
                   </div>
 
@@ -5333,64 +5204,26 @@ export const TradingVaultView: React.FC = () => {
                         <span className="tvw-sec-tab-ico">
                           <Check size={13} />
                         </span>
-                        <span>Task</span>
+                        <span>Tasks</span>
                         <span className="tvw-sec-pill-cnt">
                           {activeFolderSummary.tasksCount}
                         </span>
                       </button>
 
-                      <button
-                        type="button"
-                        className={`tvw-sec-pill is-section-tab ${
-                          activeFolderPanels.includes('repo') ? 'is-active' : ''
-                        }`}
+                      <button type="button"
+                        className={`tvw-sec-pill is-section-tab ${activeFolderPanels.includes('resources') ? 'is-active' : ''}`}
                         style={{ '--sec-accent': '#38bdf8' } as React.CSSProperties}
-                        onClick={() => toggleFolderPanel('repo')}
-                        title={`Mostra o nascondi Repository di "${activeFolderSummary.section.title}"`}
-                      >
-                        <span className="tvw-sec-tab-ico">
-                          <GitBranch size={13} />
-                        </span>
-                        <span>Repository</span>
-                        <span className="tvw-sec-pill-cnt">
-                          {activeFolderSummary.repoCount}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className={`tvw-sec-pill is-section-tab ${
-                          activeFolderPanels.includes('website') ? 'is-active' : ''
-                        }`}
-                        style={{ '--sec-accent': '#a3ff12' } as React.CSSProperties}
-                        onClick={() => toggleFolderPanel('website')}
-                        title={`Mostra o nascondi Website di "${activeFolderSummary.section.title}"`}
-                      >
-                        <span className="tvw-sec-tab-ico">
-                          <Globe size={13} />
-                        </span>
-                        <span>Website</span>
-                        <span className="tvw-sec-pill-cnt">
-                          {activeFolderSummary.websiteCount}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className={`tvw-sec-pill is-section-tab ${
-                          activeFolderPanels.includes('images') ? 'is-active' : ''
-                        }`}
-                        style={{ '--sec-accent': '#c084fc' } as React.CSSProperties}
-                        onClick={() => toggleFolderPanel('images')}
-                        title={`Mostra o nascondi Immagini di "${activeFolderSummary.section.title}"`}
-                      >
-                        <span className="tvw-sec-tab-ico">
-                          <ImageIcon size={13} />
-                        </span>
-                        <span>Immagini</span>
-                        <span className="tvw-sec-pill-cnt">
-                          {activeFolderSummary.imagesCount}
-                        </span>
+                        onClick={() => {
+                          const sectionId = activeFolderSummary.section.id;
+                          setCollapsedSectionRepos((prev) => sectionId in prev ? prev : { ...prev, [sectionId]: true });
+                          setCollapsedSectionWebsites((prev) => sectionId in prev ? prev : { ...prev, [sectionId]: true });
+                          setSecImagesOpenMap((prev) => sectionId in prev ? prev : { ...prev, [sectionId]: false });
+                          toggleFolderPanel('resources');
+                        }}
+                        title={`Mostra o nascondi le risorse di "${activeFolderSummary.section.title}"`}>
+                        <span className="tvw-sec-tab-ico"><Layers size={13} /></span>
+                        <span>Risorse</span>
+                        <span className="tvw-sec-pill-cnt">{activeFolderSummary.repoCount + activeFolderSummary.websiteCount + activeFolderSummary.imagesCount}</span>
                       </button>
                     </div>
                   )}
@@ -5911,8 +5744,173 @@ export const TradingVaultView: React.FC = () => {
                     </div>
                   )}
 
+                  {isPillActive(TASKS_PILL_KEY) && (
+                    <section className={`tvw-sec-card tvw-sec-folder ${overviewTasksOpen ? 'is-open' : ''}`} aria-label="Tasks del website o project">
+                      <div className="tvw-sec-head tvw-sec-folder-head">
+                        <div className="tvw-sec-head-left">
+                          <button type="button" className="tvw-section-collapse-title"
+                            aria-expanded={overviewTasksOpen}
+                            onClick={() => setOverviewTasksOpen((v) => !v)}>
+                            {overviewTasksOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            <Check size={15} /><strong>Tasks</strong>
+                          </button>
+                        </div>
+                        {overviewTasksOpen && <div className="tvw-filter-pills" role="group" aria-label="Filtra task">
+                          {([['in-corso', 'In corso'], ['fatte', 'Fatte'], ['tutte', 'Tutte']] as const).map(([value, label]) => (
+                            <button key={value} type="button"
+                              className={`tvw-filter-pill ${overviewTaskFilter === value ? 'is-active' : ''}`}
+                              aria-pressed={overviewTaskFilter === value}
+                              onClick={() => setOverviewTaskFilter(value)}>{label}</button>
+                          ))}
+                        </div>}
+                      </div>
+                      {overviewTasksOpen && <div className="tvw-sec-body">
+                        <form className="tvw-quick-bar" onSubmit={(e) => {
+                            if (activeSite.sections?.length) {
+                              const sectionId = activeSite.sections.some((sec) => sec.id === overviewTaskSectionId)
+                                ? overviewTaskSectionId : activeSite.sections[0].id;
+                              handleAddTask(e, sectionId);
+                            } else {
+                              e.preventDefault();
+                              const text = newTaskText.trim();
+                              if (!text) return;
+                              updateActiveSite((site) => ({ ...site, sections: [{
+                                id: `sec-${Date.now()}`, title: 'TASKS', description: '',
+                                color: TRADING_COLOR_SWATCHES[0], howTos: [], images: [], websites: [],
+                                tasks: [{ id: `task-${Date.now()}`, text, ...(entryMode === 'project' && newTaskTag.trim() ? { tag: newTaskTag.trim() } : {}), done: false, substeps: [], images: [], websites: [] }],
+                              }] }), 'Task aggiunta');
+                              setNewTaskText('');
+                              setNewTaskTag('');
+                            }
+                          }}>
+                            {!!activeSite.sections?.length && <select value={overviewTaskSectionId} onChange={(e) => setOverviewTaskSectionId(e.target.value)} aria-label="Cartella del task">
+                              <option value="">{activeSite.sections[0].title}</option>
+                              {activeSite.sections.slice(1).map((sec) => <option key={sec.id} value={sec.id}>{sec.title}</option>)}
+                            </select>}
+                            <input required type="text" value={newTaskText} onChange={(e) => setNewTaskText(e.target.value)} placeholder="Nome del nuovo task..." />
+                            {entryMode === 'project' && <input className="tvw-new-task-tag" type="text" value={newTaskTag} onChange={(e) => setNewTaskTag(e.target.value)} placeholder="Tag (opzionale)" aria-label="Tag della nuova task" />}
+                            <button type="submit" className="tvw-btn-accent-solid"><Plus size={13} /> Crea task</button>
+                          </form>
+                        {(activeSite.sections || []).map((sec) => {
+                          const visibleTasks = (sec.tasks || []).filter((task) =>
+                            overviewTaskFilter === 'tutte' || (overviewTaskFilter === 'fatte' ? task.done : !task.done));
+                          return visibleTasks.length > 0 && (
+                          <div key={sec.id} className="tvw-sec-tasks-list tvw-overview-task-group">
+                            <div className="tvw-overview-task-folder" style={{ borderColor: `${sec.color}88`, background: `${sec.color}1a` }}>
+                              <span className="tvw-overview-task-folder-dot" style={{ background: sec.color }} />
+                              {sec.title}
+                            </div>
+                            {visibleTasks.map((task) => renderSectionTaskCard(sec, task))}
+                          </div>
+                          );
+                        })}
+                      </div>}
+                    </section>
+                  )}
+
+                  {isPillActive(HOWTO_PILL_KEY) && (
+                    <section className={`tvw-sec-card tvw-sec-folder ${overviewHowToOpen ? 'is-open' : ''}`} aria-label="Come usarlo di cartelle e sotto-cartelle">
+                      <div className="tvw-sec-head tvw-sec-folder-head">
+                        <button type="button" className="tvw-section-collapse-title"
+                          aria-expanded={overviewHowToOpen} onClick={() => setOverviewHowToOpen((v) => !v)}>
+                          {overviewHowToOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                          <Zap size={15} /><strong>Come usarlo</strong>
+                        </button>
+                        <button type="button" className="tvw-sec-act-btn is-sm" onClick={() => {
+                          setOverviewHowToOpen(true);
+                          setOverviewHowToAdding((v) => !v);
+                        }}><Plus size={12} /> Aggiungi Come usarlo</button>
+                      </div>
+                      {overviewHowToOpen && <div className="tvw-sec-body tvw-overview-howto-body">
+                        {overviewHowToAdding && (
+                          <form className="tvw-companion-add-box tvw-overview-howto-form" onSubmit={handleAddOverviewHowTo}>
+                            <div className="tvw-howto-add-grid is-with-sec">
+                            <select value={overviewHowToSectionId} onChange={(e) => setOverviewHowToSectionId(e.target.value)} aria-label="Dove salvare Come usarlo">
+                              <option value="">Website / Overview</option>
+                              {activeSite.sections.slice(1).map((sec) => <option key={sec.id} value={sec.id}>{sec.title}</option>)}
+                              {activeSite.sections[0] && <option value={activeSite.sections[0].id}>{activeSite.sections[0].title}</option>}
+                            </select>
+                            <input required value={newHowToTitle} onChange={(e) => setNewHowToTitle(e.target.value)} placeholder="Cosa fare (titolo) *" />
+                            <input value={newHowToCommand} onChange={(e) => setNewHowToCommand(e.target.value)} placeholder="Comando (opzionale)" />
+                            <input value={newHowToDetail} onChange={(e) => setNewHowToDetail(e.target.value)} placeholder="Note / descrizione (opzionale)" />
+                            <div className="tvw-howto-form-btns">
+                              <button type="submit" className="tvw-btn-outline"><Check size={12} /> Salva</button>
+                              <button type="button" className="tvw-icon-btn" aria-label="Annulla" onClick={() => setOverviewHowToAdding(false)}><X size={13} /></button>
+                            </div>
+                            </div>
+                          </form>
+                        )}
+                        {([{ id: '__overview__', title: 'Website / Overview', color: activeSite.color, howTos: activeSite.overviewHowTos || [] }, ...(activeSite.sections || [])]).map((sec) => (sec.howTos || []).length > 0 && (
+                          <div key={sec.id} className="tvw-overview-howto-group">
+                            <div className="tvw-overview-task-folder" style={{ borderColor: `${sec.color}88`, background: `${sec.color}1a` }}>
+                              <span className="tvw-overview-task-folder-dot" style={{ background: sec.color }} />{sec.title}
+                            </div>
+                            {(sec.howTos || []).map((item) => {
+                              const steps = item.steps || [];
+                              const isAddingOverviewStep = addingStepForHowToKey === `overview::${item.id}`;
+                              const expanded = isHowToExpanded(item) || isAddingOverviewStep;
+                              return (
+                                <div key={item.id} className="tvw-howto-card has-steps">
+                                  <div className="tvw-howto-row">
+                                    <button type="button" className="tvw-howto-toggle-btn" aria-expanded={expanded}
+                                      aria-label={expanded ? 'Chiudi passaggi' : 'Espandi passaggi'}
+                                      onClick={() => setExpandedHowToIds((prev) => ({ ...prev, [item.id]: !expanded }))}>
+                                      {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                                    </button>
+                                    {isEditMode ? <div className="tvw-howto-edit-row">
+                                      <input className="tvw-direct-input" value={item.title} onChange={(e) => handleEditHowTo(sec.id, item.id, 'title', e.target.value)} aria-label="Titolo Come usarlo" />
+                                      <input className="tvw-direct-input" value={item.command || ''} onChange={(e) => handleEditHowTo(sec.id, item.id, 'command', e.target.value)} aria-label="Comando Come usarlo" placeholder="Comando" />
+                                      <input className="tvw-direct-input" value={item.detail || ''} onChange={(e) => handleEditHowTo(sec.id, item.id, 'detail', e.target.value)} aria-label="Note Come usarlo" placeholder="Note" />
+                                    </div> : <div className="tvw-howto-content" onClick={() => setExpandedHowToIds((prev) => ({ ...prev, [item.id]: !expanded }))} onDoubleClick={() => setIsEditMode(true)}>
+                                      <span className="tvw-howto-title">{item.title}</span>
+                                      {item.command && <button type="button" className="tvw-howto-cmd" title="Copia comando"
+                                        onClick={(e) => { e.stopPropagation(); handleCopyHowTo(item); }}><code>{item.command}</code></button>}
+                                      {item.detail && <span className="tvw-howto-detail">{item.detail}</span>}
+                                    </div>}
+                                    {sec.id === '__overview__' ? (<div className="tvw-howto-actions">
+                                      <button type="button" className="tvw-sec-act-btn is-sm" onClick={() => {
+                                        setExpandedHowToIds((prev) => ({ ...prev, [item.id]: true }));
+                                        setAddingStepForHowToKey(isAddingOverviewStep ? null : `overview::${item.id}`);
+                                      }}><Plus size={11} /> Step</button>
+                                      <button type="button" className="tvw-row-del-btn" title="Elimina Come usarlo"
+                                        onClick={() => updateActiveSite((site) => ({ ...site, overviewHowTos: (site.overviewHowTos || []).filter((entry) => entry.id !== item.id) }), 'Come usarlo eliminato')}>
+                                        <Trash2 size={12} />
+                                      </button>
+                                    </div>) : (
+                                      <button type="button" className="tvw-row-edit-btn" title={`Apri ${sec.title} per modificare`}
+                                        onClick={() => handleSelectLeftNode(activeSite.id, sec.id)}><ExternalLink size={12} /></button>
+                                    )}
+                                  </div>
+                                  {expanded && (steps.length > 0 || isAddingOverviewStep) && <div className="tvw-howto-steps-wrap">
+                                    {steps.map((step, index) => <div key={step.id} className="tvw-howto-step-row">
+                                      <span className="tvw-howto-step-num">{index + 1}</span>
+                                      {isEditMode ? <div className="tvw-howto-step-edit">
+                                        <input className="tvw-direct-input" value={step.text} onChange={(e) => handleEditHowToStep(sec.id, item.id, step.id, 'text', e.target.value)} aria-label="Testo passaggio" />
+                                        <input className="tvw-direct-input" value={step.command || ''} onChange={(e) => handleEditHowToStep(sec.id, item.id, step.id, 'command', e.target.value)} aria-label="Comando passaggio" placeholder="Comando" />
+                                      </div> : <div className="tvw-howto-step-content">
+                                        <span className="tvw-howto-step-text">{step.text}</span>
+                                        {step.command && <button type="button" className="tvw-howto-cmd" title="Copia comando"
+                                          onClick={() => handleCopySnippet(step.id, step.command!)}><code>{step.command}</code></button>}
+                                      </div>}
+                                    </div>)}
+                                    {isAddingOverviewStep && <form className="tvw-howto-step-add-form" onSubmit={(e) => handleAddOverviewHowToStep(e, item.id)}>
+                                      <input required value={newHowToStepText} onChange={(e) => setNewHowToStepText(e.target.value)} placeholder="Descrivi il passaggio..." />
+                                      <input value={newHowToStepCmd} onChange={(e) => setNewHowToStepCmd(e.target.value)} placeholder="Comando (opzionale)" />
+                                      <button type="submit" className="tvw-btn-outline is-xs"><Check size={12} /> Salva</button>
+                                    </form>}
+                                  </div>}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>}
+                    </section>
+                  )}
+
                   {/* 1 · SEZIONI RISORSE SELEZIONABILI SU OVERVIEW: WEBSITE · REPOSITORY · IMMAGINI */}
-                  {(isPillActive(WEBSITES_PILL_KEY) ||
+                  {(isResourcesSelected ||
+                    isPillActive(WEBSITES_PILL_KEY) ||
                     isPillActive(REPOS_PILL_KEY) ||
                     isPillActive(IMAGES_PILL_KEY)) && (() => {
                     const renderTopCompanionAddForm = (target: 'website' | 'repo') => (
@@ -6066,11 +6064,19 @@ export const TradingVaultView: React.FC = () => {
                     );
 
                     return (
-                      <div className="tvw-resource-sections-stack">
+                      <div className={`tvw-resource-sections-stack tvw-resources-group ${ovResourcesOpen ? '' : 'is-collapsed'}`}>
+                        <div className="tvw-resources-group-title">
+                          <button type="button" className="tvw-resources-collapse" aria-expanded={ovResourcesOpen} aria-label={`${ovResourcesOpen ? 'Chiudi' : 'Espandi'} Risorse`} onClick={() => setOvResourcesOpen((open) => !open)}>{ovResourcesOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}<Layers size={15} /><strong>Risorse</strong></button>
+                          <div className="tvw-resources-header-options">
+                            <button type="button" className="tvw-resources-header-option is-cyan" aria-expanded={ovReposOpen} onClick={() => { setOvResourcesOpen(true); setOvReposOpen((open) => !open); }}>{ovReposOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}<GitBranch size={13} /> Repository ({allSiteRepositories.length})</button>
+                            <button type="button" className="tvw-resources-header-option" aria-expanded={ovWebsitesOpen} onClick={() => { setOvResourcesOpen(true); setOvWebsitesOpen((open) => !open); }}>{ovWebsitesOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}<Globe size={13} /> Website ({allSiteOnlyWebsites.length})</button>
+                            <button type="button" className="tvw-resources-header-option is-violet" aria-expanded={ovImagesOpen} onClick={() => { setOvResourcesOpen(true); setOvImagesOpen((open) => !open); }}>{ovImagesOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}<ImageIcon size={13} /> Immagini ({allSiteImages.length})</button>
+                          </div>
+                        </div>
                         {/* 1A · WEBSITE */}
-                        {isPillActive(WEBSITES_PILL_KEY) && (
+                        {(isResourcesSelected || isPillActive(WEBSITES_PILL_KEY)) && (
                         <section
-                          className="tvw-top-websites-strip tvw-resource-section is-website"
+                          className={`tvw-top-websites-strip tvw-resource-section is-website ${ovWebsitesOpen ? '' : 'is-closed'}`}
                           aria-label="Website collegati"
                         >
                           <div className="tvw-section-head">
@@ -6118,7 +6124,7 @@ export const TradingVaultView: React.FC = () => {
                           {ovWebsitesOpen && (
                             <>
                               {allSiteOnlyWebsites.length > 0 && (
-                                <div className="tvw-top-websites-grid">
+                                <div className="tvw-top-websites-grid tvw-resource-cards-grid">
                                   {allSiteOnlyWebsites.map((comp) =>
                                     renderAttachedWebsiteCard(comp, () =>
                                       handleRemoveTopWebsite(comp)
@@ -6135,9 +6141,9 @@ export const TradingVaultView: React.FC = () => {
                         )}
 
                         {/* 1B · REPOSITORY */}
-                        {isPillActive(REPOS_PILL_KEY) && (
+                        {(isResourcesSelected || isPillActive(REPOS_PILL_KEY)) && (
                         <section
-                          className="tvw-top-websites-strip tvw-resource-section is-repo"
+                          className={`tvw-top-websites-strip tvw-resource-section is-repo ${ovReposOpen ? '' : 'is-closed'}`}
                           aria-label="Repository collegati"
                         >
                           <div className="tvw-section-head">
@@ -6185,10 +6191,13 @@ export const TradingVaultView: React.FC = () => {
                           {ovReposOpen && (
                             <>
                               {allSiteRepositories.length > 0 && (
-                                <div className="tvw-top-websites-grid">
+                                <div className="tvw-top-websites-grid tvw-overview-repos-grid">
                                   {allSiteRepositories.map((comp) =>
-                                    renderAttachedWebsiteCard(comp, () =>
-                                      handleRemoveTopWebsite(comp)
+                                    renderAttachedWebsiteCard(
+                                      comp,
+                                      () => handleRemoveTopWebsite(comp),
+                                      false,
+                                      true
                                     )
                                   )}
                                 </div>
@@ -6202,9 +6211,9 @@ export const TradingVaultView: React.FC = () => {
                         )}
 
                         {/* 1C · IMMAGINI */}
-                        {isPillActive(IMAGES_PILL_KEY) && (
+                        {(isResourcesSelected || isPillActive(IMAGES_PILL_KEY)) && (
                         <section
-                          className="tvw-top-websites-strip tvw-resource-section is-images"
+                          className={`tvw-top-websites-strip tvw-resource-section is-images ${ovImagesOpen ? '' : 'is-closed'}`}
                           aria-label="Immagini generali"
                         >
                           <div className="tvw-section-head">
@@ -6228,18 +6237,6 @@ export const TradingVaultView: React.FC = () => {
                               <button
                                 type="button"
                                 className="tvw-inline-edit-trigger"
-                                onClick={() => setOvImagesOpen((v) => !v)}
-                              >
-                                {ovImagesOpen ? (
-                                  <ChevronDown size={13} />
-                                ) : (
-                                  <ChevronRight size={13} />
-                                )}
-                                <span>{ovImagesOpen ? 'Chiudi' : 'Espandi'}</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="tvw-inline-edit-trigger"
                                 disabled={uploadingShot}
                                 onClick={() => {
                                   setOvImagesOpen(true);
@@ -6253,7 +6250,7 @@ export const TradingVaultView: React.FC = () => {
                           </div>
 
                           {ovImagesOpen && allSiteImages.length > 0 && (
-                            <div className="tvw-filmstrip is-compact">
+                            <div className="tvw-filmstrip is-compact tvw-resource-image-grid">
                               {allSiteImages.map(renderGalleryImageCard)}
                             </div>
                           )}
@@ -6273,6 +6270,12 @@ export const TradingVaultView: React.FC = () => {
                     >
                       <div className="tvw-sec-head tvw-sec-folder-head">
                         <div className="tvw-sec-head-left">
+                          <button type="button" className="tvw-section-collapse-title"
+                            aria-expanded={aiBridgeOpen}
+                            aria-label={aiBridgeOpen ? 'Chiudi AI / MCP' : 'Espandi AI / MCP'}
+                            onClick={() => setAiBridgeOpen((v) => !v)}>
+                            {aiBridgeOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                          </button>
                           <button
                             type="button"
                             className="tvw-folder-ico tvw-sec-folder-ico tvw-ai-zap-ico"
@@ -6655,9 +6658,9 @@ export const TradingVaultView: React.FC = () => {
               <button
                 type="button"
                 className="tvw-btn-accent-solid"
-                onClick={handleOpenNewSiteInline}
+                onClick={entryMode === 'project' ? handleOpenNewProjectInline : handleOpenNewSiteInline}
               >
-                <Plus size={14} /> Aggiungi il primo sito
+                <Plus size={14} /> Aggiungi il primo {entryMode === 'project' ? 'project' : 'sito'}
               </button>
             </div>
           )}

@@ -808,16 +808,6 @@ export const OverviewCardsView: React.FC<OverviewCardsViewProps> = ({
 
             <button
               type="button"
-              className="od-eco-node od-eco-node--right"
-              onClick={() => navTo('orbit-form')}
-              title="ORBIT · BASE FORM (Guida e architettura base per avviare nuovi progetti)"
-            >
-              <FileText size={20} />
-              <span>Base Form</span>
-            </button>
-
-            <button
-              type="button"
               className="od-eco-node od-eco-node--bl"
               onClick={() => navTo('mcp-hub')}
               title="Integrazioni MCP Hub"

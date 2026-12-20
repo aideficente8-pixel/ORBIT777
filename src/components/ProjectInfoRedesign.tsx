@@ -309,10 +309,10 @@ function getNodeWebsitePhoto(task: RealTask | null): NodeWebsitePhotoResult {
     }
     return {
       imageUrl: '/personal-design/screenshots/live_preview/real_orbit777_studio_rami.jpg',
-      imageName: 'BASE FORM (4ª icona Sidebar) & Resource Hub (5ª icona Sidebar)',
+      imageName: 'Resource Hub · Catalogo centrale',
       websiteUrl: 'http://localhost:5777/?section=resource-hub',
       websiteLabel: 'ORBIT 777 · Resource Hub (?section=resource-hub)',
-      websiteDesc: 'Realtà attuale dell’applicazione: 4ª icona sidebar = BASE FORM (?section=orbit-form) · 5ª icona sidebar = Resource Hub (?section=resource-hub).',
+      websiteDesc: 'Catalogo centrale delle risorse disponibili nel Resource Hub.',
     };
   }
 

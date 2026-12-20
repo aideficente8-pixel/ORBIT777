@@ -13,6 +13,8 @@ import {
   Layers,
   LayoutGrid,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -50,10 +52,8 @@ import {
   mergeResourceCatalog,
 } from './data/orbitCatalog';
 import { OverviewCardsView } from './components/OverviewCardsView';
-import { ProjectsWorkspaceView } from './components/ProjectsWorkspaceView';
 import { GlobalSidebarViews } from './components/GlobalSidebarViews';
 import { StudioRamiFormView } from './components/StudioRamiFormView';
-import { BaseFormView } from './components/BaseFormView';
 import { generateLean4TasksForProject } from './data/baseFormData';
 import { AskSourceDrawer } from './components/AskSourceDrawer';
 import { TaskBranchBuilderModal } from './components/TaskBranchBuilderModal';
@@ -222,11 +222,17 @@ export function App() {
   const [orbitTheme, setOrbitTheme] = useState<OrbitThemeId>(() => loadOrbitTheme());
   const [audioEnabled, setAudioEnabled] = useState<boolean>(() => audioNotifier.isEnabled());
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [railExpanded, setRailExpanded] = useState(() => localStorage.getItem('orbit777-main-rail-expanded') === 'true');
+  const toggleRail = () => setRailExpanded((current) => {
+    localStorage.setItem('orbit777-main-rail-expanded', String(!current));
+    return !current;
+  });
   const [prefsOpen, setPrefsOpen] = useState(false);
   const prefsRef = useRef<HTMLDivElement>(null);
 
   // Active Sidebar Section
-  const initialSectionParam = params.get('section') as SidebarSectionId | null;
+  const requestedSection = params.get('section');
+  const initialSectionParam = (requestedSection === 'orbit-form' ? 'projects' : requestedSection) as SidebarSectionId | null;
   const [sidebarSection, setSidebarSection] = useState<SidebarSectionId>(
     initialSectionParam || 'projects'
   );
@@ -1124,7 +1130,7 @@ export function App() {
     },
     projects: {
       title: 'ORBIT – PROGETTI',
-      sub: activeProject ? `Progetto: ${activeProject.name}` : 'Area progetti operativa',
+      sub: 'Projects · cartelle, task e risorse',
     },
     'tasks-global': {
       title: 'ORBIT – TASKS',
@@ -1135,7 +1141,7 @@ export function App() {
       sub: `${catalog.length} risorse collegate`,
     },
     'trading-vault': {
-      title: 'ORBIT – AI TRADING VAULT',
+      title: 'ORBIT – WEBSITE',
       sub: 'Playbook, prompt e catena operativa dei tuoi agenti AI',
     },
     'ai-wizard': {
@@ -1150,10 +1156,7 @@ export function App() {
       title: 'ORBIT – MCP HUB',
       sub: 'Connettori e integrazioni locali',
     },
-    'orbit-form': {
-      title: 'ORBIT – BASE FORM',
-      sub: 'Guida e architettura base per avviare nuovi progetti',
-    },
+    'orbit-form': { title: 'ORBIT – PROGETTI', sub: 'Projects · cartelle, task e risorse' },
   };
 
   const currentHeader = sectionHeaderMeta[sidebarSection];
@@ -1178,11 +1181,10 @@ export function App() {
     count?: number;
   }> = [
     { id: 'overview', label: 'Dashboard', icon: <LayoutGrid size={20} /> },
-    { id: 'projects', label: 'Projects', icon: <Folder size={20} />, count: userProjects.length },
+    { id: 'projects', label: 'Projects', icon: <Folder size={20} /> },
     { id: 'tasks-global', label: 'Tasks', icon: <CheckSquare size={20} />, count: allUserProjectTasks.length },
-    { id: 'orbit-form', label: 'BASE FORM', icon: <FileText size={20} /> },
     { id: 'resource-hub', label: 'Resource Hub', icon: <Layers size={20} />, count: catalog.length },
-    { id: 'trading-vault', label: 'Trading Vault', icon: <TrendingUp size={20} /> },
+    { id: 'trading-vault', label: 'Website', icon: <TrendingUp size={20} /> },
     { id: 'mcp-hub', label: 'MCP Hub', icon: <Box size={20} /> },
     { id: 'ai-wizard', label: 'AI Wizard', icon: <Sparkles size={20} /> },
     { id: 'ai-guardian', label: 'AI Guardian', icon: <ShieldCheck size={20} /> },
@@ -1213,9 +1215,15 @@ export function App() {
         />
       )}
 
+      <button type="button" className={`orb-rail-expand-toggle ${railExpanded ? 'is-expanded' : ''}`}
+        onClick={toggleRail} aria-label={railExpanded ? 'Chiudi sidebar' : 'Apri sidebar'}
+        aria-expanded={railExpanded} title={railExpanded ? 'Chiudi sidebar' : 'Apri sidebar'}>
+        {railExpanded ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+      </button>
+
       {/* ── NARROW VERTICAL FLOATING SIDEBAR (Unified ORBIT Rail) ── */}
       <aside
-        className={`orb-rail ${mobileNavOpen ? 'is-open' : ''}`}
+        className={`orb-rail ${mobileNavOpen ? 'is-open' : ''} ${railExpanded ? 'is-expanded' : ''}`}
         aria-label="Navigazione principale ORBIT 777"
       >
         <div className="orb-rail-top">
@@ -1264,6 +1272,7 @@ export function App() {
                   {typeof item.count === 'number' && item.count > 0 ? ` (${item.count})` : ''}
                 </span>
                 <span className="orb-rail-mobile-label">{item.label}</span>
+                <span className="orb-rail-expanded-label">{item.label}</span>
               </button>
             );
           })}
@@ -1282,6 +1291,7 @@ export function App() {
               Sync Shared r{snapshot.revision}
             </span>
             <span className="orb-rail-mobile-label">ORBIT › INFO</span>
+            <span className="orb-rail-expanded-label">ORBIT › INFO</span>
           </button>
         </nav>
 
@@ -1546,39 +1556,8 @@ export function App() {
               />
             )}
 
-            {/* 2 · PROJECTS (Immagini 2..11: 2.1 Panoramica, 2.2 Form, 2.3 Tasks, 2.4 Note, 2.5 Canvas, 2.6 Memoria/Dati/Servizi) */}
-            {sidebarSection === 'projects' && activeProject && provaProject && (
-              <ProjectsWorkspaceView
-                activeProject={activeProject}
-                allProjects={userProjects}
-                provaProject={provaProject}
-                allTasks={allUserProjectTasks}
-                studioByProject={mergedStudioByProject}
-                catalog={catalog}
-                selectedTaskId={effectiveSelectedTask?.id || ''}
-                taskLaneOverrides={overlay.taskLanes}
-                onSelectProject={(pid) => setActiveProjectId(pid)}
-                onSelectTask={(tid) => setSelectedTaskId(tid)}
-                onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
-                onOpenBuilder={(parent) => setBuilderParentTask(parent)}
-                onOpenAskSourceDrawer={() => setIsAskSourceOpen(true)}
-                onUpdateFormSectionSandbox={handleUpdateFormSectionSandbox}
-                onToggleApproveFormSandbox={handleToggleApproveFormSandbox}
-                onToggleResourceLinkSandbox={handleToggleResourceLinkSandbox}
-                onToggleChecklistItemSandbox={handleToggleChecklistItemSandbox}
-                onAddChecklistItemSandbox={handleAddChecklistItemSandbox}
-                onToggleTaskDoneSandbox={handleToggleTaskDoneSandbox}
-                onSetTaskLaneSandbox={handleSetTaskLaneSandbox}
-                onQuickAddTaskSandbox={handleQuickAddTaskSandbox}
-                onAddProjectNoteSandbox={handleAddProjectNoteSandbox}
-                onConfirmNoteToFormSandbox={handleConfirmNoteToFormSandbox}
-                onDeleteNoteSandbox={handleDeleteNoteSandbox}
-                onAddAiHandoffSandbox={handleAddAiHandoffSandbox}
-                customGalleryByNode={overlay.customGalleryByNode || snapshot.customGalleryByNode || {}}
-                onUpdateCustomGallery={handleUpdateCustomGallery}
-                onCommitWorkbenchChanges={handleCommitWorkbenchChanges}
-              />
-            )}
+            {/* Projects uses the project entries stored by Trading Vault. */}
+            {sidebarSection === 'projects' && <TradingVaultView entryMode="project" />}
 
             {/* 3 · TASKS, 4 · RESOURCE HUB, 5 · AI WIZARD, 6 · AI GUARDIAN, 7 · MCP HUB */}
             {(sidebarSection === 'tasks-global' ||
@@ -1613,19 +1592,8 @@ export function App() {
               />
             )}
 
-            {/* 8 · BASE FORM (Guida e struttura base per avviare nuovi progetti) */}
-            {sidebarSection === 'orbit-form' && (
-              <BaseFormView
-                catalog={catalog}
-                onOpenNewProjectModal={(template) => {
-                  setNewProjTemplate(template);
-                  setIsNewProjectModalOpen(true);
-                }}
-              />
-            )}
-
             {/* 9 · AI TRADING VAULT (Flip-Card Playbook + Spotlight + Catena AI) */}
-            {sidebarSection === 'trading-vault' && <TradingVaultView />}
+            {sidebarSection === 'trading-vault' && <TradingVaultView entryMode="website" />}
           </div>
 
           <AskSourceDrawer

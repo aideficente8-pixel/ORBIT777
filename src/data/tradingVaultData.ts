@@ -15,6 +15,7 @@ export interface TradingPromptItem {
 export interface TradingChecklistItem {
   id: string;
   text: string;
+  tag?: string;
   done: boolean;
   howToId?: string;
   description?: string;
@@ -70,6 +71,7 @@ export interface TradingSectionHowToItem {
 
 export interface TradingSectionItem {
   id: string;
+  coverImageUrl?: string;
   parentId?: string;
   title: string;
   description?: string;
@@ -131,6 +133,7 @@ export interface TradingVaultSite {
   prompts: TradingPromptItem[];
   checklist: TradingChecklistItem[];
   sections: TradingSectionItem[];
+  overviewHowTos?: TradingSectionHowToItem[];
   aiBridge?: TradingAiBridgeProfile | null;
   notes: TradingNoteItem[];
   companions: TradingCompanionSite[];
@@ -794,6 +797,7 @@ function hydrateChecklistTask(raw: TradingChecklistItem): TradingChecklistItem {
   return {
     id: raw.id || `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     text: raw.text || '',
+    tag: typeof raw.tag === 'string' ? raw.tag : undefined,
     done: Boolean(raw.done),
     description: typeof raw.description === 'string' ? raw.description : undefined,
     notes: Array.isArray(raw.notes) ? raw.notes : undefined,
@@ -815,6 +819,7 @@ function hydrateSection(
 ): TradingSectionItem {
   return {
     id: raw.id || `sec-${Date.now()}-${idx}`,
+    ...(raw.coverImageUrl ? { coverImageUrl: raw.coverImageUrl } : {}),
     ...(raw.parentId ? { parentId: raw.parentId } : {}),
     title: raw.title || `SEZIONE ${idx + 1}`,
     description: typeof raw.description === 'string' ? raw.description : '',
@@ -946,6 +951,9 @@ export function hydrateTradingSite(raw: Partial<TradingVaultSite>, idx = 0): Tra
     prompts: Array.isArray(raw.prompts) ? raw.prompts : def?.prompts || [],
     checklist: resolvedChecklist,
     sections: resolvedSections,
+    overviewHowTos: Array.isArray(raw.overviewHowTos)
+      ? raw.overviewHowTos.map((item) => ({ ...item, steps: Array.isArray(item.steps) ? item.steps : [] }))
+      : [],
     aiBridge: resolvedAiBridge,
     notes: Array.isArray(raw.notes) ? raw.notes : def?.notes || [],
     companions: Array.isArray(raw.companions) ? raw.companions : def?.companions || [],
