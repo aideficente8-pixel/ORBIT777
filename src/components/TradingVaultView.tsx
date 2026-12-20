@@ -3728,9 +3728,16 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                       className={`tvw-sec-substrip tvw-resource-split-stack ${collapsedFolderResources[sec.id] ? 'is-collapsed' : ''}`}
                       aria-label={`Risorse collegate a ${sec.title}`}
                     >
-                      <div className="tvw-resources-group-title"><button type="button" className="tvw-resources-collapse" aria-expanded={!collapsedFolderResources[sec.id]} aria-label={`${collapsedFolderResources[sec.id] ? 'Espandi' : 'Chiudi'} Risorse di ${sec.title}`} onClick={() => setCollapsedFolderResources((prev) => ({ ...prev, [sec.id]: !prev[sec.id] }))}>{collapsedFolderResources[sec.id] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}<Layers size={15} /><strong>Risorse</strong></button><span>Website · Immagini · Repository</span></div>
+                      <div className="tvw-resources-group-title">
+                        <button type="button" className="tvw-resources-collapse" aria-expanded={!collapsedFolderResources[sec.id]} aria-label={`${collapsedFolderResources[sec.id] ? 'Espandi' : 'Chiudi'} Risorse di ${sec.title}`} onClick={() => setCollapsedFolderResources((prev) => ({ ...prev, [sec.id]: !prev[sec.id] }))}>{collapsedFolderResources[sec.id] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}<Layers size={15} /><strong>Risorse</strong></button>
+                        <div className="tvw-resources-header-options">
+                          <button type="button" className="tvw-resources-header-option is-cyan" aria-expanded={!collapsedSectionRepos[sec.id]} onClick={() => { setCollapsedFolderResources((prev) => ({ ...prev, [sec.id]: false })); if (!activeFolderPanels.includes('resources') && !activeFolderPanels.includes('repo')) toggleFolderPanel('repo'); setCollapsedSectionRepos((prev) => ({ ...prev, [sec.id]: !prev[sec.id] })); }}>{collapsedSectionRepos[sec.id] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}<GitBranch size={13} /> Repository ({secRepoLinks.length})</button>
+                          <button type="button" className="tvw-resources-header-option" aria-expanded={!collapsedSectionWebsites[sec.id]} onClick={() => { setCollapsedFolderResources((prev) => ({ ...prev, [sec.id]: false })); if (!activeFolderPanels.includes('resources') && !activeFolderPanels.includes('website')) toggleFolderPanel('website'); setCollapsedSectionWebsites((prev) => ({ ...prev, [sec.id]: !prev[sec.id] })); }}>{collapsedSectionWebsites[sec.id] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}<Globe size={13} /> Website ({totalWebsites})</button>
+                          <button type="button" className="tvw-resources-header-option is-violet" aria-expanded={isSecImagesOpen} onClick={() => { setCollapsedFolderResources((prev) => ({ ...prev, [sec.id]: false })); if (!activeFolderPanels.includes('resources') && !activeFolderPanels.includes('images')) toggleFolderPanel('images'); setSecImagesOpenMap((prev) => ({ ...prev, [sec.id]: !isSecImagesOpen })); }}>{isSecImagesOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}<ImageIcon size={13} /> Immagini ({totalImages})</button>
+                        </div>
+                      </div>
                       {(activeFolderPanels.includes('resources') || activeFolderPanels.includes('repo') || isAddingRepoToSec) && (
-                        <div className="tvw-resource-subgroup is-repo">
+                        <div className={`tvw-resource-subgroup is-repo ${collapsedSectionRepos[sec.id] ? 'is-closed' : ''}`}>
 
                           <div className="tvw-resource-subhead">
                             <button type="button" className="tvw-section-collapse-title"
@@ -3771,7 +3778,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                       )}
 
                       {(activeFolderPanels.includes('resources') || activeFolderPanels.includes('website') || isAddingWebsiteToSec) && (
-                        <div className="tvw-resource-subgroup is-website">
+                        <div className={`tvw-resource-subgroup is-website ${collapsedSectionWebsites[sec.id] ? 'is-closed' : ''}`}>
 
                           <div className="tvw-resource-subhead">
                             <button type="button" className="tvw-section-collapse-title"
@@ -3811,7 +3818,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
 
                       {(activeFolderPanels.includes('resources') || activeFolderPanels.includes('images')) && (
                         <div
-                          className="tvw-resource-subgroup is-images"
+                          className={`tvw-resource-subgroup is-images ${isSecImagesOpen ? '' : 'is-closed'}`}
                           aria-label={`Immagini per ${sec.title}`}
                         >
 
