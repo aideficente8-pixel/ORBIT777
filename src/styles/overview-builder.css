@@ -1,9 +1,6 @@
 .orb-builder { height: 100%; overflow: auto; padding: 22px; color: #e8f1fa; background: #080e1b; }
-.orb-builder-hero { display: flex; justify-content: space-between; align-items: center; padding: 24px 28px; border: 1px solid #28465a; border-radius: 18px; background: radial-gradient(circle at 85% 20%, #19334a, #101828 62%); }
-.orb-builder-kicker, .orb-builder-preview-head span { color: #a3ff12; font-size: 11px; font-weight: 800; letter-spacing: .15em; }
-.orb-builder-hero h1 { margin: 5px 0; font-size: 30px; }.orb-builder-hero p { margin: 0; color: #a8b7c9; }
-.orb-builder-hero > svg { color: #a3ff12; }
-.orb-builder-toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.orb-builder-preview-head span { color: #a3ff12; font-size: 11px; font-weight: 800; letter-spacing: .15em; }
+.orb-builder-toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
 .orb-builder-field { display: flex; flex: 1 1 220px; flex-direction: column; gap: 7px; color: #a8b7c9; font-size: 12px; font-weight: 700; }
 .orb-builder-field select, .orb-builder-segment, .orb-builder-presets button { min-height: 39px; border: 1px solid #34485c; border-radius: 9px; background: #111c2c; color: #edf4fa; }
 .orb-builder-field select { width: 100%; padding: 0 10px; }
