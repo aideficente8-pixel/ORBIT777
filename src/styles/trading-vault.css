@@ -3919,16 +3919,6 @@ html[data-orbit-theme='cobalt'] .tvw-sec-pill-bar.is-sections-row .tvw-sec-pill.
 .tvw-resources-group > .tvw-resource-section.is-website .tvw-step-row-actions > button:first-child,
 .tvw-resources-group > .tvw-resource-section.is-repo .tvw-step-row-actions > button:first-child { display: none; }
 .tvw-resources-group > .tvw-resource-section .tvw-section-head { justify-content: flex-end; }
-.tvw-resource-split-stack > .tvw-resource-subgroup.is-closed { display: none; }
-.tvw-resource-split-stack > .tvw-resource-subgroup .tvw-resource-subhead > .tvw-section-collapse-title,
-.tvw-resource-split-stack > .tvw-resource-subgroup.is-images .tvw-step-row-actions > button:first-child { display: none; }
-.tvw-resource-split-stack > .tvw-resource-subgroup .tvw-resource-subhead { justify-content: flex-end; }
-.tvw-resource-split-stack > .tvw-resource-subgroup { grid-column: 1 / -1; }
-.tvw-resources-header-options { margin-left: 18px; }
-@media (max-width: 760px) {
-  .tvw-resources-group-title { flex-wrap: wrap; }
-  .tvw-resources-header-options { width: 100%; margin-left: 0; }
-}
 .tvw-resources-collapse {
   display: inline-flex;
   align-items: center;

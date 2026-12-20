@@ -12,6 +12,7 @@ import {
   Info,
   Layers,
   LayoutGrid,
+  PanelsTopLeft,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -58,6 +59,7 @@ import { generateLean4TasksForProject } from './data/baseFormData';
 import { AskSourceDrawer } from './components/AskSourceDrawer';
 import { TaskBranchBuilderModal } from './components/TaskBranchBuilderModal';
 import { TradingVaultView } from './components/TradingVaultView';
+import { OverviewBuilder } from './components/OverviewBuilder';
 import { LivingCosmos } from './components/LivingCosmos';
 
 export type SidebarSectionId =
@@ -66,6 +68,7 @@ export type SidebarSectionId =
   | 'tasks-global'
   | 'resource-hub'
   | 'trading-vault'
+  | 'builder'
   | 'ai-wizard'
   | 'ai-guardian'
   | 'mcp-hub'
@@ -1144,6 +1147,7 @@ export function App() {
       title: 'ORBIT – WEBSITE',
       sub: 'Playbook, prompt e catena operativa dei tuoi agenti AI',
     },
+    builder: { title: 'ORBIT – BUILDER', sub: 'Componi le schermate di Website e Project' },
     'ai-wizard': {
       title: 'ORBIT – AI WIZARD',
       sub: 'Assistente e orchestrazione progetti',
@@ -1185,6 +1189,7 @@ export function App() {
     { id: 'tasks-global', label: 'Tasks', icon: <CheckSquare size={20} />, count: allUserProjectTasks.length },
     { id: 'resource-hub', label: 'Resource Hub', icon: <Layers size={20} />, count: catalog.length },
     { id: 'trading-vault', label: 'Website', icon: <TrendingUp size={20} /> },
+    { id: 'builder', label: 'Builder', icon: <PanelsTopLeft size={20} /> },
     { id: 'mcp-hub', label: 'MCP Hub', icon: <Box size={20} /> },
     { id: 'ai-wizard', label: 'AI Wizard', icon: <Sparkles size={20} /> },
     { id: 'ai-guardian', label: 'AI Guardian', icon: <ShieldCheck size={20} /> },
@@ -1594,6 +1599,7 @@ export function App() {
 
             {/* 9 · AI TRADING VAULT (Flip-Card Playbook + Spotlight + Catena AI) */}
             {sidebarSection === 'trading-vault' && <TradingVaultView entryMode="website" />}
+            {sidebarSection === 'builder' && <OverviewBuilder onUse={(type) => handleSectionChange(type === 'project' ? 'projects' : 'trading-vault')} />}
           </div>
 
           <AskSourceDrawer

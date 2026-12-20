@@ -113,6 +113,35 @@ export interface TradingAiBridgeProfile {
 
 export type TradingVaultEntryType = 'website' | 'project';
 
+export type BuilderCardId = 'notes' | 'tasks' | 'howto' | 'resources';
+export type BuilderGridPreset = '1x1' | '2x2' | '3x1' | '3x2' | '4x4';
+export interface OverviewBuilderLayout {
+  preset: BuilderGridPreset;
+  cards: BuilderCardId[];
+  hidden: BuilderCardId[];
+  wide: BuilderCardId[];
+}
+export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
+  { id: 'notes', label: 'Note e promemoria' },
+  { id: 'tasks', label: 'Tasks' },
+  { id: 'howto', label: 'Come usarlo' },
+  { id: 'resources', label: 'Risorse' },
+];
+export const DEFAULT_BUILDER_LAYOUT: OverviewBuilderLayout = {
+  preset: '1x1', cards: BUILDER_CARDS.map((card) => card.id), hidden: [], wide: [],
+};
+export function normalizeBuilderLayout(value?: Partial<OverviewBuilderLayout>): OverviewBuilderLayout {
+  const ids = BUILDER_CARDS.map((card) => card.id);
+  const allowed = (list: unknown): BuilderCardId[] => Array.isArray(list) ? list.filter((id): id is BuilderCardId => ids.includes(id)) : [];
+  const presets: BuilderGridPreset[] = ['1x1', '2x2', '3x1', '3x2', '4x4'];
+  return {
+    preset: presets.includes(value?.preset as BuilderGridPreset) ? value!.preset! : '1x1',
+    cards: [...new Set([...allowed(value?.cards), ...ids])],
+    hidden: allowed(value?.hidden),
+    wide: allowed(value?.wide),
+  };
+}
+
 export interface TradingVaultSite {
   id: string;
   entryType?: TradingVaultEntryType;
@@ -133,6 +162,7 @@ export interface TradingVaultSite {
   prompts: TradingPromptItem[];
   checklist: TradingChecklistItem[];
   sections: TradingSectionItem[];
+  builderLayouts?: Record<string, OverviewBuilderLayout>;
   overviewHowTos?: TradingSectionHowToItem[];
   aiBridge?: TradingAiBridgeProfile | null;
   notes: TradingNoteItem[];
@@ -951,6 +981,7 @@ export function hydrateTradingSite(raw: Partial<TradingVaultSite>, idx = 0): Tra
     prompts: Array.isArray(raw.prompts) ? raw.prompts : def?.prompts || [],
     checklist: resolvedChecklist,
     sections: resolvedSections,
+    builderLayouts: raw.builderLayouts && typeof raw.builderLayouts === 'object' ? raw.builderLayouts : {},
     overviewHowTos: Array.isArray(raw.overviewHowTos)
       ? raw.overviewHowTos.map((item) => ({ ...item, steps: Array.isArray(item.steps) ? item.steps : [] }))
       : [],

@@ -37,7 +37,10 @@ import {
   inferCompanionKind,
   isRepositoryCompanion,
   loadTradingVaultLocal,
+  normalizeBuilderLayout,
   saveTradingVaultLocal,
+  type BuilderCardId,
+  type OverviewBuilderLayout,
   type TradingAiBridgeProfile,
   type TradingAiCommandItem,
   type TradingAiRuleItem,
@@ -132,9 +135,10 @@ const collectFolderHowTos = (folder: TradingSectionItem, sections: TradingSectio
     .flatMap((section) => (section.howTos || []).map((item) => ({ item, section })));
 
 export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> = ({ entryMode = 'website' }) => {
+  const builderTarget = useRef<{ siteId: string; scope: string } | null>((() => { try { return JSON.parse(sessionStorage.getItem('orbit777-builder-open-target') || 'null'); } catch { return null; } })());
   const [sites, setSites] = useState<TradingVaultSite[]>(() => loadTradingVaultLocal());
   const [selectedSiteId, setSelectedSiteId] = useState<string>(
-    () => loadTradingVaultLocal().find((site) => (site.entryType || 'website') === entryMode)?.id || ''
+    () => builderTarget.current?.siteId || loadTradingVaultLocal().find((site) => (site.entryType || 'website') === entryMode)?.id || ''
   );
   const [isEditMode, setIsEditMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -148,7 +152,12 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
   // Multi-select section filter pills:
   // Empty array [] = "Tutte" (show Generale + ALL sections)
   // Non-empty array = show ONLY the selected pill keys (1 single section OR 2+ chosen sections!)
-  const [selectedPillKeys, setSelectedPillKeys] = useState<string[]>([TASKS_PILL_KEY]);
+  const [selectedPillKeys, setSelectedPillKeys] = useState<string[]>(() => {
+    if (builderTarget.current?.scope && builderTarget.current.scope !== 'overview') return [builderTarget.current.scope];
+    const savedSite = loadTradingVaultLocal().find((site) => site.id === builderTarget.current?.siteId)
+      || loadTradingVaultLocal().find((site) => (site.entryType || 'website') === entryMode);
+    return savedSite?.builderLayouts?.overview ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY];
+  });
 
   // Inline new Website / Project bar (Top of right card)
   const [showNewSiteBar, setShowNewSiteBar] = useState(false);
@@ -368,6 +377,16 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
     () => sites.find((s) => s.id === selectedSiteId && (s.entryType || 'website') === entryMode) || sites.find((s) => (s.entryType || 'website') === entryMode) || null,
     [sites, selectedSiteId, entryMode]
   );
+  const overviewBuilderLayout = activeSite?.builderLayouts?.overview ? normalizeBuilderLayout(activeSite.builderLayouts.overview) : null;
+  const folderBuilderLayout = (section: TradingSectionItem): OverviewBuilderLayout | null => {
+    const source = activeSite?.builderLayouts?.[section.id] || (section.parentId ? activeSite?.builderLayouts?.[section.parentId] : undefined);
+    return source ? normalizeBuilderLayout(source) : null;
+  };
+  const builderColumns = (layout: OverviewBuilderLayout | null) => layout ? ({ '1x1': 1, '2x2': 2, '3x1': 3, '3x2': 3, '4x4': 4 }[layout.preset]) : 1;
+  const builderCardStyle = (layout: OverviewBuilderLayout | null, id: BuilderCardId): React.CSSProperties | undefined => layout ? {
+    order: layout.cards.indexOf(id), display: layout.hidden.includes(id) ? 'none' : undefined,
+    gridColumn: layout.wide.includes(id) ? '1 / -1' : undefined,
+  } : undefined;
 
   // Reset transient inputs & section filter pills when switching site
   useEffect(() => {
@@ -381,7 +400,14 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
       setSelectedPillKeys(pendingSitePillRef.current);
       pendingSitePillRef.current = null;
     } else {
-      setSelectedPillKeys([TASKS_PILL_KEY]);
+      setSelectedPillKeys(overviewBuilderLayout ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY]);
+    }
+    if (builderTarget.current?.siteId === activeSite.id) {
+      const target = builderTarget.current;
+      setSelectedPillKeys(target.scope === 'overview' ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [target.scope]);
+      if (target.scope !== 'overview') setActiveFolderPanels(['notes', 'howto', 'tasks', 'resources']);
+      builderTarget.current = null;
+      sessionStorage.removeItem('orbit777-builder-open-target');
     }
     setExpandedLeftSiteIds((prev) =>
       prev[activeSite.id] ? prev : { ...prev, [activeSite.id]: true }
@@ -633,10 +659,10 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
   };
 
   const handleSelectLeftNode = (siteId: string, pillKey: string | null) => {
-    const defaultPills = [TASKS_PILL_KEY];
     const targetSite = sites.find((site) => site.id === siteId);
+    const defaultPills = targetSite?.builderLayouts?.overview ? [TASKS_PILL_KEY, HOWTO_PILL_KEY, RESOURCES_PILL_KEY] : [TASKS_PILL_KEY];
     const selectedFolder = targetSite?.sections?.some((sec) => sec.id === pillKey);
-    setActiveFolderPanels(selectedFolder ? ['notes', 'howto', 'tasks'] : []);
+    setActiveFolderPanels(selectedFolder ? (targetSite?.builderLayouts?.[pillKey || ''] ? ['notes', 'howto', 'tasks', 'resources'] : ['notes', 'howto', 'tasks']) : []);
     if (selectedFolder && pillKey) {
       setSecNotesOpenMap((prev) => ({ ...prev, [pillKey]: true }));
       setSecHowToOpenMap((prev) => ({ ...prev, [pillKey]: false }));
@@ -3164,6 +3190,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
       <div className="tvw-sec-stack">
         {visibleSections.map((sec) => {
           const childSections = allSections.filter((child) => child.parentId === sec.id);
+          const sectionLayout = folderBuilderLayout(sec);
           const renderChildOriginTag = (child: TradingSectionItem, count: number) => (
             <div className="tvw-child-origin-tags" key={`origin-${child.id}`}>
               <button type="button" className="tvw-child-origin-tag" style={{ '--child-accent': child.color || '#a3e635' } as React.CSSProperties} onClick={() => handleSelectLeftNode(activeSite.id, child.id)} title={`Apri ${child.title}`}><span className="tvw-child-origin-dot" />{child.title}<span>{count}</span></button>
@@ -3507,8 +3534,8 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
               </div>
 
               {isSecOpen && (
-                <div className="tvw-sec-body">
-                  {activeFolderPanels.includes('notes') && <div className={activeSite.entryType === 'project' && isSecNotesOpen ? 'tvw-project-folder-media-notes' : 'tvw-folder-media-plain'}>
+                <div className={`tvw-sec-body ${sectionLayout ? 'is-builder-layout' : ''}`} style={sectionLayout ? { '--builder-cols': builderColumns(sectionLayout) } as React.CSSProperties : undefined}>
+                  {activeFolderPanels.includes('notes') && <div data-builder-card="notes" style={builderCardStyle(sectionLayout, 'notes')} className={activeSite.entryType === 'project' && isSecNotesOpen ? 'tvw-project-folder-media-notes' : 'tvw-folder-media-plain'}>
                     {activeSite.entryType === 'project' && isSecNotesOpen && <div className="tvw-project-folder-media" aria-label={`Copertina di ${sec.title}`}>
                       {sec.coverImageUrl ? <button type="button" className="tvw-project-folder-cover-preview" onClick={() => triggerPhotoUpload({ kind: 'folder-cover', sectionId: sec.id })} title="Cambia copertina"><img src={sec.coverImageUrl} alt={`Copertina ${sec.title}`} /></button> : <button type="button" className="tvw-project-folder-media-empty" onClick={() => triggerPhotoUpload({ kind: 'folder-cover', sectionId: sec.id })}><ImageIcon size={24} /> Aggiungi copertina della cartella</button>}
                     </div>}
@@ -3726,6 +3753,8 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                     isAddingLinkToSec) && (
                     <div
                       className={`tvw-sec-substrip tvw-resource-split-stack ${collapsedFolderResources[sec.id] ? 'is-collapsed' : ''}`}
+                      data-builder-card="resources"
+                      style={builderCardStyle(sectionLayout, 'resources')}
                       aria-label={`Risorse collegate a ${sec.title}`}
                     >
                       <div className="tvw-resources-group-title">
@@ -3898,6 +3927,8 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                   {activeFolderPanels.includes('howto') && (
                   <div
                     className="tvw-sec-substrip tvw-folder-howto-panel"
+                    data-builder-card="howto"
+                    style={builderCardStyle(sectionLayout, 'howto')}
                     aria-label={`Come usarlo per ${sec.title}`}
                   >
 
@@ -4508,7 +4539,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                   )}
 
                   {activeFolderPanels.includes('tasks') && (
-                  <section className={`tvw-sec-card tvw-folder-tasks-panel ${collapsedFolderTasks[sec.id] ? '' : 'is-open'}`} aria-label={`Tasks di ${sec.title}`}>
+                  <section className={`tvw-sec-card tvw-folder-tasks-panel ${collapsedFolderTasks[sec.id] ? '' : 'is-open'}`} data-builder-card="tasks" style={builderCardStyle(sectionLayout, 'tasks')} aria-label={`Tasks di ${sec.title}`}>
                     <div className="tvw-sec-head tvw-sec-folder-head">
                       <button type="button" className="tvw-section-collapse-title"
                         aria-expanded={!collapsedFolderTasks[sec.id]}
@@ -5381,7 +5412,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
               )}
 
               {/* ── OVERVIEW UNICA (SCROLLABLE BODY) ── */}
-              <div className="tvw-wb-pane is-overview">
+              <div className={`tvw-wb-pane is-overview ${overviewBuilderLayout && isOverviewSelected ? 'is-builder-layout' : ''}`} style={overviewBuilderLayout && isOverviewSelected ? { '--builder-cols': builderColumns(overviewBuilderLayout) } as React.CSSProperties : undefined}>
 
                   {/* Inline "+ Nuova Cartella / Sotto-cartella" Form */}
                   {showNewSectionBar && (
@@ -5457,7 +5488,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
 
                   {/* 2 · OVERVIEW DEFAULT: NOTE & PROMEMORIA (+ AI / MCP sotto) */}
                   {isOverviewSelected && (
-                    <div className="tvw-ov-notes-block">
+                    <div className="tvw-ov-notes-block" data-builder-card="notes" style={builderCardStyle(overviewBuilderLayout, 'notes')}>
                       <section className="tvw-ni-col is-notes" aria-label="Note e promemoria">
                         <div className="tvw-section-head">
                           <button
@@ -5752,7 +5783,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                   )}
 
                   {isPillActive(TASKS_PILL_KEY) && (
-                    <section className={`tvw-sec-card tvw-sec-folder ${overviewTasksOpen ? 'is-open' : ''}`} aria-label="Tasks del website o project">
+                    <section className={`tvw-sec-card tvw-sec-folder ${overviewTasksOpen ? 'is-open' : ''}`} data-builder-card="tasks" style={builderCardStyle(overviewBuilderLayout, 'tasks')} aria-label="Tasks del website o project">
                       <div className="tvw-sec-head tvw-sec-folder-head">
                         <div className="tvw-sec-head-left">
                           <button type="button" className="tvw-section-collapse-title"
@@ -5816,7 +5847,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                   )}
 
                   {isPillActive(HOWTO_PILL_KEY) && (
-                    <section className={`tvw-sec-card tvw-sec-folder ${overviewHowToOpen ? 'is-open' : ''}`} aria-label="Come usarlo di cartelle e sotto-cartelle">
+                    <section className={`tvw-sec-card tvw-sec-folder ${overviewHowToOpen ? 'is-open' : ''}`} data-builder-card="howto" style={builderCardStyle(overviewBuilderLayout, 'howto')} aria-label="Come usarlo di cartelle e sotto-cartelle">
                       <div className="tvw-sec-head tvw-sec-folder-head">
                         <button type="button" className="tvw-section-collapse-title"
                           aria-expanded={overviewHowToOpen} onClick={() => setOverviewHowToOpen((v) => !v)}>
@@ -6071,7 +6102,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                     );
 
                     return (
-                      <div className={`tvw-resource-sections-stack tvw-resources-group ${ovResourcesOpen ? '' : 'is-collapsed'}`}>
+                      <div className={`tvw-resource-sections-stack tvw-resources-group ${ovResourcesOpen ? '' : 'is-collapsed'}`} data-builder-card="resources" style={builderCardStyle(overviewBuilderLayout, 'resources')}>
                         <div className="tvw-resources-group-title">
                           <button type="button" className="tvw-resources-collapse" aria-expanded={ovResourcesOpen} aria-label={`${ovResourcesOpen ? 'Chiudi' : 'Espandi'} Risorse`} onClick={() => setOvResourcesOpen((open) => !open)}>{ovResourcesOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}<Layers size={15} /><strong>Risorse</strong></button>
                           <div className="tvw-resources-header-options">
