@@ -4753,7 +4753,7 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                       title={`Apri cartella "${folder.title}"`}
                     >
                       <span className="tvw-tree-folder-icon" style={{ color: folder.color || '#a3e635', borderColor: `${folder.color || '#a3e635'}66`, background: `${folder.color || '#a3e635'}18` }}>
-                        {folder.coverImageUrl ? <img src={folder.coverImageUrl} alt="" /> : isFolderActive || (children.length > 0 && isFolderOpen) ? <FolderOpen size={13} /> : <Folder size={13} />}
+                        {folder.coverImageUrl || folder.images?.[0]?.url ? <img src={folder.coverImageUrl || folder.images?.[0]?.url} alt="" /> : isFolderActive || (children.length > 0 && isFolderOpen) ? <FolderOpen size={13} /> : <Folder size={13} />}
                       </span>
                       <span className="tvw-tree-node-label">{folder.title}</span>
                       <span className="tvw-tree-node-cnt">{children.length || folder.tasks.length}</span>
@@ -4787,7 +4787,9 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                         return (
                           <div key={sub.id} className={`tvw-tree-node is-subfolder ${isSubActive ? 'is-active' : ''}`} style={{ '--node-accent': sub.color || folder.color || '#38bdf8' } as React.CSSProperties}>
                             <button type="button" className="tvw-tree-node-main" onClick={() => handleSelectLeftNode(site.id, sub.id)} title={sub.description || sub.title}>
-                              <span className="tvw-tree-folder-icon" style={{ color: sub.color || '#a3e635', borderColor: `${sub.color || '#a3e635'}66`, background: `${sub.color || '#a3e635'}18` }}><Folder size={13} /></span>
+                              <span className="tvw-tree-folder-icon" style={{ color: sub.color || '#a3e635', borderColor: `${sub.color || '#a3e635'}66`, background: `${sub.color || '#a3e635'}18` }}>
+                                {sub.coverImageUrl || sub.images?.[0]?.url ? <img src={sub.coverImageUrl || sub.images?.[0]?.url} alt="" /> : <Folder size={13} />}
+                              </span>
                               <span className="tvw-tree-node-label">{sub.title}</span>
                               <span className="tvw-tree-node-cnt">{sub.tasks.length}</span>
                             </button>
