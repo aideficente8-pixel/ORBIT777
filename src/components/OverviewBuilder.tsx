@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Eye, EyeOff, GripVertical, LayoutGrid, RotateCcw, Save } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Eye, EyeOff, GripVertical, RotateCcw, Save } from 'lucide-react';
 import {
   BUILDER_CARDS, DEFAULT_BUILDER_LAYOUT, builderCardSpan, loadTradingVaultLocal, normalizeBuilderLayout,
   saveTradingVaultLocal, type BuilderCardId, type BuilderGridPreset,
@@ -91,7 +91,6 @@ export const OverviewBuilder: React.FC<{ onUse: (type: TradingVaultEntryType) =>
   };
 
   return <main className="orb-builder">
-    <header className="orb-builder-hero"><div><span className="orb-builder-kicker">ORBIT 777 · WORKSPACE</span><h1>Builder</h1><p>Componi la schermata di Overview o di una cartella principale. Trascina le card, scegli la griglia e salva il risultato.</p></div><LayoutGrid size={40} /></header>
     <div className="orb-builder-toolbar">
       <div className="orb-builder-field"><span>Tipo</span><div className="orb-builder-segment" role="group" aria-label="Tipo di contenuto">{(['website', 'project'] as const).map((value) => <button key={value} type="button" className={type === value ? 'is-active' : ''} onClick={() => { setType(value); setSiteId(''); setScope('overview'); }}>{value === 'website' ? 'Website' : 'Project'}</button>)}</div></div>
       <label className="orb-builder-field"><span>{type === 'website' ? 'Website' : 'Project'}</span><select value={selectedId} onChange={(event) => { setSiteId(event.target.value); setScope('overview'); }}>{choices.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
