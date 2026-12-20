@@ -113,7 +113,7 @@ export interface TradingAiBridgeProfile {
 
 export type TradingVaultEntryType = 'website' | 'project';
 
-export type BuilderCardId = 'notes' | 'tasks' | 'howto' | 'resources';
+export type BuilderCardId = 'notes' | 'tasks' | 'howto' | 'resources' | 'ai-mcp';
 export type BuilderGridPreset = '1x1' | '2x2' | '3x1' | '3x2' | '4x4';
 export interface OverviewBuilderLayout {
   preset: BuilderGridPreset;
@@ -127,9 +127,10 @@ export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'howto', label: 'Come usarlo' },
   { id: 'resources', label: 'Risorse' },
+  { id: 'ai-mcp', label: 'AI / MCP' },
 ];
 export const DEFAULT_BUILDER_LAYOUT: OverviewBuilderLayout = {
-  preset: '1x1', cards: ['resources', 'tasks', 'howto', 'notes'], hidden: [], wide: [], widths: {},
+  preset: '1x1', cards: ['resources', 'tasks', 'howto', 'ai-mcp', 'notes'], hidden: ['ai-mcp'], wide: [], widths: {},
 };
 export function builderCardSpan(layout: OverviewBuilderLayout, id: BuilderCardId): number {
   const width = layout.widths?.[id];
@@ -145,7 +146,8 @@ export function normalizeBuilderLayout(value?: Partial<OverviewBuilderLayout>): 
   return {
     preset: presets.includes(value?.preset as BuilderGridPreset) ? value!.preset! : '1x1',
     cards: [...new Set([...allowed(value?.cards), ...DEFAULT_BUILDER_LAYOUT.cards])],
-    hidden: allowed(value?.hidden),
+    hidden: value?.cards && !allowed(value.cards).includes('ai-mcp')
+      ? [...allowed(value.hidden), 'ai-mcp'] : (value ? allowed(value.hidden) : [...DEFAULT_BUILDER_LAYOUT.hidden]),
     wide: allowed(value?.wide),
     widths: Object.fromEntries(ids.filter((id) => [1, 2, 3].includes(value?.widths?.[id] as number)).map((id) => [id, value!.widths![id]])) as OverviewBuilderLayout['widths'],
   };
