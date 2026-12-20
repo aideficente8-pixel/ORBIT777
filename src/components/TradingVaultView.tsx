@@ -5863,8 +5863,8 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                         </button>
                         <div className="tvw-resources-header-options tvw-howto-header-options" role="group" aria-label="Filtra Come usarlo per cartella principale">
                           {(activeSite.sections || []).filter((section) => !section.parentId || !(activeSite.sections || []).some((parent) => parent.id === section.parentId)).map((section) => (
-                            <button key={section.id} type="button" className="tvw-resources-header-option is-cyan" style={{ borderColor: `${section.color}88`, color: section.color }} aria-pressed={overviewHowToFolderFilter === section.id} onClick={() => { setOverviewHowToOpen(true); setOverviewHowToFolderFilter((current) => current === section.id ? null : section.id); }}>
-                              {overviewHowToFolderFilter === section.id ? <ChevronDown size={13} /> : <ChevronRight size={13} />}{section.title}
+                            <button key={section.id} type="button" className="tvw-resources-header-option tvw-howto-folder-option" style={{ borderColor: `${section.color}77`, color: section.color, background: `${section.color}1a` }} aria-pressed={overviewHowToFolderFilter === section.id} onClick={() => { setOverviewHowToOpen(true); setOverviewHowToFolderFilter((current) => current === section.id ? null : section.id); }}>
+                              {overviewHowToFolderFilter === section.id ? <ChevronDown size={17} /> : <ChevronRight size={17} />}<Folder size={19} /><span>{section.title} ({collectFolderHowTos(section, activeSite.sections || []).length})</span>
                             </button>
                           ))}
                         </div>
