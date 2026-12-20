@@ -3914,11 +3914,25 @@ html[data-orbit-theme='cobalt'] .tvw-sec-pill-bar.is-sections-row .tvw-sec-pill.
 .tvw-resources-header-option.is-cyan { border-color: rgba(56, 189, 248, .3); color: #7dd3fc; }
 .tvw-resources-header-option.is-violet { border-color: rgba(192, 132, 252, .3); color: #d8b4fe; }
 .tvw-resources-header-option[aria-expanded="true"] { background: rgba(148, 163, 184, .16); }
+.tvw-howto-header-options { min-width: 0; margin-left: 12px; }
+.tvw-howto-header-options .tvw-resources-header-option { max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tvw-howto-header-options .tvw-resources-header-option[aria-pressed="true"] { background: rgba(148, 163, 184, .2); box-shadow: inset 0 0 0 1px currentColor; }
+@media (max-width: 760px) { .tvw-sec-head:has(.tvw-howto-header-options) { flex-wrap: wrap; }.tvw-howto-header-options { width: 100%; margin-left: 0; } }
 .tvw-resources-group > .tvw-resource-section.is-closed { display: none; }
 .tvw-resources-group > .tvw-resource-section .tvw-section-head > .tvw-section-collapse-title,
 .tvw-resources-group > .tvw-resource-section.is-website .tvw-step-row-actions > button:first-child,
 .tvw-resources-group > .tvw-resource-section.is-repo .tvw-step-row-actions > button:first-child { display: none; }
 .tvw-resources-group > .tvw-resource-section .tvw-section-head { justify-content: flex-end; }
+.tvw-resource-split-stack > .tvw-resource-subgroup.is-closed { display: none; }
+.tvw-resource-split-stack > .tvw-resource-subgroup .tvw-resource-subhead > .tvw-section-collapse-title,
+.tvw-resource-split-stack > .tvw-resource-subgroup.is-images .tvw-step-row-actions > button:first-child { display: none; }
+.tvw-resource-split-stack > .tvw-resource-subgroup .tvw-resource-subhead { justify-content: flex-end; }
+.tvw-resource-split-stack > .tvw-resource-subgroup { grid-column: 1 / -1; }
+.tvw-resources-header-options { margin-left: 18px; }
+@media (max-width: 760px) {
+  .tvw-resources-group-title { flex-wrap: wrap; }
+  .tvw-resources-header-options { width: 100%; margin-left: 0; }
+}
 .tvw-resources-collapse {
   display: inline-flex;
   align-items: center;
