@@ -3910,10 +3910,11 @@ html[data-orbit-theme='cobalt'] .tvw-sec-pill-bar.is-sections-row .tvw-sec-pill.
 }
 .tvw-resources-group-title .tvw-resources-header-action { flex: none; margin-left: 8px; }
 .tvw-resources-header-options { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-left: 14px; }
-.tvw-resources-header-option { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid rgba(163, 230, 53, .25); border-radius: 8px; background: rgba(15, 23, 42, .65); color: #d9e7c4; font: inherit; font-weight: 700; cursor: pointer; }
+.tvw-resources-header-option { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 10px; border: 1px solid rgba(163, 230, 53, .25); border-radius: 8px; background: rgba(15, 23, 42, .65); color: #d9e7c4; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .tvw-resources-header-option.is-cyan { border-color: rgba(56, 189, 248, .3); color: #7dd3fc; }
 .tvw-resources-header-option.is-violet { border-color: rgba(192, 132, 252, .3); color: #d8b4fe; }
 .tvw-resources-header-option[aria-expanded="true"] { background: rgba(148, 163, 184, .16); }
+.tvw-resources-header-option svg { flex: none; }
 .tvw-howto-header-options { min-width: 0; margin-left: 12px; }
 .tvw-howto-header-options .tvw-howto-folder-option { max-width: 280px; min-height: 40px; padding: 7px 13px; gap: 9px; border-width: 1px; border-radius: 12px; font-size: 15px; font-weight: 750; line-height: 1.2; }
 .tvw-howto-folder-option svg { flex: none; }
