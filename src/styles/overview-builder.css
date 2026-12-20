@@ -76,6 +76,7 @@
 .is-builder-layout > [data-builder-card="howto"] > .tvw-section-head,
 .is-builder-layout > [data-builder-card="howto"] > .tvw-sec-head,
 .is-builder-layout > [data-builder-card="tasks"] > .tvw-sec-head,
+.is-builder-layout > [data-builder-card="ai-mcp"] > .tvw-sec-head,
 .is-builder-layout > [data-builder-card="resources"] > .tvw-resources-group-title {
   box-sizing: border-box;
   min-height: 53px;
@@ -89,6 +90,7 @@
 .is-builder-layout > [data-builder-card="notes"] .tvw-section-collapse-title,
 .is-builder-layout > [data-builder-card="howto"] > .tvw-section-head .tvw-section-collapse-title,
 .is-builder-layout > [data-builder-card="tasks"] > .tvw-sec-head .tvw-section-collapse-title,
+.is-builder-layout > [data-builder-card="ai-mcp"] > .tvw-sec-head .tvw-section-collapse-title,
 .is-builder-layout > [data-builder-card="resources"] > .tvw-resources-group-title .tvw-resources-collapse {
   color: #eef4fa;
   font-size: 15px;
