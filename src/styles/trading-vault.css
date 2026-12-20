@@ -3915,8 +3915,10 @@ html[data-orbit-theme='cobalt'] .tvw-sec-pill-bar.is-sections-row .tvw-sec-pill.
 .tvw-resources-header-option.is-violet { border-color: rgba(192, 132, 252, .3); color: #d8b4fe; }
 .tvw-resources-header-option[aria-expanded="true"] { background: rgba(148, 163, 184, .16); }
 .tvw-howto-header-options { min-width: 0; margin-left: 12px; }
-.tvw-howto-header-options .tvw-resources-header-option { max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tvw-howto-header-options .tvw-resources-header-option[aria-pressed="true"] { background: rgba(148, 163, 184, .2); box-shadow: inset 0 0 0 1px currentColor; }
+.tvw-howto-header-options .tvw-howto-folder-option { max-width: 280px; min-height: 40px; padding: 7px 13px; gap: 9px; border-width: 1px; border-radius: 12px; font-size: 15px; font-weight: 750; line-height: 1.2; }
+.tvw-howto-folder-option svg { flex: none; }
+.tvw-howto-folder-option span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tvw-howto-header-options .tvw-howto-folder-option[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }
 @media (max-width: 760px) { .tvw-sec-head:has(.tvw-howto-header-options) { flex-wrap: wrap; }.tvw-howto-header-options { width: 100%; margin-left: 0; } }
 .tvw-resources-group > .tvw-resource-section.is-closed { display: none; }
 .tvw-resources-group > .tvw-resource-section .tvw-section-head > .tvw-section-collapse-title,
