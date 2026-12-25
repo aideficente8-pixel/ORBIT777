@@ -55,7 +55,6 @@ import type {
 } from '../types';
 import { getFolderColorByDepth } from '../data/orbitCatalog';
 import { OrbitWaveDecor } from '../ui/OrbitWaveDecor';
-import { audioNotifier } from '../services/audioNotificationService';
 
 export type DetailTabId =
   | 'overview'
@@ -79,7 +78,6 @@ interface ProjectInfoRedesignProps {
   onOpenStudioEditor?: () => void;
   onOpenVisualsTab?: () => void;
   onOpenHandoffTab?: () => void;
-  onOpenAskSource?: () => void;
   customGalleryByNode?: Record<string, GalleryVisualItem[]>;
   onUpdateCustomGallery?: (nodeKey: string, items: GalleryVisualItem[]) => void;
   onUpdateFormSection?: (taskId: string, key: FormSectionKey, value: string) => void;
@@ -309,10 +307,10 @@ function getNodeWebsitePhoto(task: RealTask | null): NodeWebsitePhotoResult {
     }
     return {
       imageUrl: '/personal-design/screenshots/live_preview/real_orbit777_studio_rami.jpg',
-      imageName: 'BASE FORM (4ª icona Sidebar) & Resource Hub (5ª icona Sidebar)',
+      imageName: 'Resource Hub · Catalogo centrale',
       websiteUrl: 'http://localhost:5777/?section=resource-hub',
       websiteLabel: 'ORBIT 777 · Resource Hub (?section=resource-hub)',
-      websiteDesc: 'Realtà attuale dell’applicazione: 4ª icona sidebar = BASE FORM (?section=orbit-form) · 5ª icona sidebar = Resource Hub (?section=resource-hub).',
+      websiteDesc: 'Catalogo centrale delle risorse disponibili nel Resource Hub.',
     };
   }
 
@@ -378,7 +376,6 @@ export const ProjectInfoRedesign: React.FC<ProjectInfoRedesignProps> = ({
   onOpenStudioEditor,
   onOpenVisualsTab,
   onOpenHandoffTab,
-  onOpenAskSource,
   customGalleryByNode,
   onUpdateCustomGallery,
   onUpdateFormSection,
@@ -422,7 +419,6 @@ export const ProjectInfoRedesign: React.FC<ProjectInfoRedesignProps> = ({
   const [previewImageModal, setPreviewImageModal] = useState<{ url: string; name: string } | null>(null);
   const [toast, setToast] = useState('');
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const [audioToast, setAudioToast] = useState('');
 
   // Form states for the 8 panels
   const [procDraft, setProcDraft] = useState('');
@@ -1113,47 +1109,6 @@ export const ProjectInfoRedesign: React.FC<ProjectInfoRedesignProps> = ({
                       <p style={{ margin: 0, fontSize: 13, color: '#94a3b8' }}>
                         {selectedTask?.formContent?.ideas || 'Nessuna nota per questo nodo.'}
                       </p>
-                      {selectedTask?.formContent?.ideas?.toLowerCase().includes('notifiche audio') && (
-                        <div
-                          style={{
-                            marginTop: 10,
-                            display: 'flex',
-                            gap: 8,
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                          }}
-                        >
-                          <button
-                            type="button"
-                            className="bento-audio-test-btn is-crit"
-                            style={{ fontSize: 11, padding: '4px 10px' }}
-                            onClick={() => {
-                              audioNotifier.playMilestoneSound(true);
-                              setAudioToast('Arpeggio milestone critica riprodotto ✨');
-                              setTimeout(() => setAudioToast(''), 2200);
-                            }}
-                          >
-                            <Sparkles size={11} /> Test Suono Milestone
-                          </button>
-                          <button
-                            type="button"
-                            className="bento-audio-test-btn"
-                            style={{ fontSize: 11, padding: '4px 10px' }}
-                            onClick={() => {
-                              audioNotifier.playMilestoneSound(false);
-                              setAudioToast('Rintocco standard riprodotto 🎵');
-                              setTimeout(() => setAudioToast(''), 2000);
-                            }}
-                          >
-                            <Volume2 size={11} /> Test Standard
-                          </button>
-                          {audioToast && (
-                            <span style={{ fontSize: 11, color: '#39ff14', fontWeight: 600 }}>
-                              {audioToast}
-                            </span>
-                          )}
-                        </div>
-                      )}
                     </div>
                   )}
                 </article>
@@ -1180,7 +1135,7 @@ export const ProjectInfoRedesign: React.FC<ProjectInfoRedesignProps> = ({
                       }}
                       title="Clicca per ingrandire lo screenshot del sito"
                     >
-                      <img src={websitePhoto.imageUrl} alt={websitePhoto.imageName} />
+                      <img src={websitePhoto.imageUrl} alt={websitePhoto.imageName} loading="lazy" decoding="async" />
                       <span className="of-website-thumb-badge"><Maximize2 size={10} /> Ingrandisci</span>
                     </div>
                     <div className="of-website-photo-meta">
@@ -1321,7 +1276,7 @@ export const ProjectInfoRedesign: React.FC<ProjectInfoRedesignProps> = ({
                               onClick={() => setPreviewImageModal({ url: img.url, name: img.name })}
                               title={img.name}
                             >
-                              <img src={img.url} alt={img.name} />
+                              <img src={img.url} alt={img.name} loading="lazy" decoding="async" />
                             </button>
                           ))}
                         </div>
@@ -1563,7 +1518,7 @@ export const ProjectInfoRedesign: React.FC<ProjectInfoRedesignProps> = ({
                           }}
                         >
                           <div style={{ aspectRatio: '16/10', cursor: 'pointer' }} onClick={() => setPreviewImageModal({ url: img.url, name: img.name })}>
-                            <img src={img.url} alt={img.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img src={img.url} alt={img.name} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px' }}>
                             <span style={{ fontSize: 12, color: '#e2e8f0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

@@ -37,7 +37,6 @@ interface OverviewCardsViewProps {
   studioByProject: Record<string, StudioProjectData>;
   catalogCount?: number;
   onOpenProjectPanoramica: (projectId: string) => void;
-  onOpenBuilderForProject: (projectId: string) => void;
   onOpenNewProjectModal: () => void;
   onToggleTaskDoneSandbox: (taskId: string) => void;
   onQuickAddTaskSandbox: (projectId: string, title: string) => void;
@@ -145,8 +144,8 @@ export const OverviewCardsView: React.FC<OverviewCardsViewProps> = ({
 
   const priorityRows = useMemo(() => {
     const openTasks = leafPool.filter((t) => t.status !== 'Completato');
-    return [...openTasks]
-      .sort((a, b) => {
+    return openTasks
+      .toSorted((a, b) => {
         const ongoingDiff = (b.status === 'In corso' ? 1 : 0) - (a.status === 'In corso' ? 1 : 0);
         if (ongoingDiff !== 0) return ongoingDiff;
         const pDiff = (PRIO_WEIGHT[a.priority] ?? 2) - (PRIO_WEIGHT[b.priority] ?? 2);
@@ -804,16 +803,6 @@ export const OverviewCardsView: React.FC<OverviewCardsViewProps> = ({
               title="ORBIT Core — Apri Progetti"
             >
               <strong>ORBIT</strong>
-            </button>
-
-            <button
-              type="button"
-              className="od-eco-node od-eco-node--right"
-              onClick={() => navTo('orbit-form')}
-              title="ORBIT · BASE FORM (Guida e architettura base per avviare nuovi progetti)"
-            >
-              <FileText size={20} />
-              <span>Base Form</span>
             </button>
 
             <button

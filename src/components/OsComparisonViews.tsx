@@ -70,7 +70,7 @@ export const OsComparisonViews: React.FC<OsComparisonViewsProps> = ({
   // Primary projects first
   const orderedProjects = useMemo(() => {
     const order = ['ORBIT', 'FORMA', 'POSB', 'PROVAF'];
-    return [...projects].sort((a, b) => {
+    return projects.toSorted((a, b) => {
       const ia = order.indexOf(a.code);
       const ib = order.indexOf(b.code);
       if (ia !== -1 && ib !== -1) return ia - ib;

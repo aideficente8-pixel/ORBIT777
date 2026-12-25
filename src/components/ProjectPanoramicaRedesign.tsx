@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { NativeModalDialog } from './NativeModalDialog';
 import {
   ArrowUpRight,
   Bell,
@@ -49,7 +50,6 @@ interface ProjectPanoramicaRedesignProps {
   onToggleTaskDone: (taskId: string) => void;
   onToggleChecklistItem: (taskId: string, checkId: string) => void;
   onAddNote: (text: string, tags?: string[]) => void;
-  onOpenAskSource: () => void;
   customGalleryByNode?: Record<string, GalleryVisualItem[]>;
   onCommitWorkbenchChanges?: (payload: WorkbenchCommitPayload) => void;
 }
@@ -302,8 +302,8 @@ export const ProjectPanoramicaRedesign: React.FC<ProjectPanoramicaRedesignProps>
   const reminders = useMemo(() => {
     const pool = allLeaves.filter((t) => t.status !== 'Completato');
     const source = pool.length > 0 ? pool : allLeaves;
-    return [...source]
-      .sort((a, b) => (PRIO_WEIGHT[a.priority] ?? 2) - (PRIO_WEIGHT[b.priority] ?? 2))
+    return source
+      .toSorted((a, b) => (PRIO_WEIGHT[a.priority] ?? 2) - (PRIO_WEIGHT[b.priority] ?? 2))
       .slice(0, 6)
       .map((task) => {
         const urgent = isTaskUrgent(task);
@@ -1152,7 +1152,7 @@ export const ProjectPanoramicaRedesign: React.FC<ProjectPanoramicaRedesignProps>
                   >
                     {activePhotoItem?.url ? (
                       <>
-                        <img src={activePhotoItem.url} alt={activePhotoItem.name} />
+                        <img src={activePhotoItem.url} alt={activePhotoItem.name} loading="lazy" decoding="async" />
                         <span className="op2-wb-zoom-badge">
                           <Maximize2 size={10} /> Zoom
                         </span>
@@ -1464,26 +1464,27 @@ export const ProjectPanoramicaRedesign: React.FC<ProjectPanoramicaRedesignProps>
 
       {/* Lightbox Modal for Foto Website */}
       {lightboxImage && (
-        <div
-          className="op2-wb-lightbox-backdrop"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setLightboxImage(null)}
+        <NativeModalDialog
+          className="orb-native-lightbox-dialog"
+          ariaLabel={lightboxImage.name}
+          onClose={() => setLightboxImage(null)}
         >
-          <div className="op2-wb-lightbox-card" onClick={(e) => e.stopPropagation()}>
+          <div className="op2-wb-lightbox-card">
             <div className="op2-wb-lightbox-head">
               <strong>{lightboxImage.name}</strong>
               <button
                 type="button"
                 className="op2-wb-btn-ghost"
+                aria-label="Chiudi"
+                autoFocus
                 onClick={() => setLightboxImage(null)}
               >
                 <X size={14} />
               </button>
             </div>
-            <img src={lightboxImage.url} alt={lightboxImage.name} className="op2-wb-lightbox-img" />
+            <img src={lightboxImage.url} alt={lightboxImage.name} className="op2-wb-lightbox-img" decoding="async" />
           </div>
-        </div>
+        </NativeModalDialog>
       )}
     </div>
   );

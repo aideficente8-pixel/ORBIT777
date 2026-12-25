@@ -9,8 +9,6 @@ import {
   Folder,
   FolderOpen,
   Globe,
-  LayoutGrid,
-  List,
   Pin,
   Plus,
   RefreshCw,
@@ -22,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CatalogResource, RealProject } from '../types';
-import { RESOURCE_FOLDERS } from '../data/orbitCatalog';
+import { RESOURCE_FOLDERS, type ResourceFolderCategory } from '../data/orbitCatalog';
 
 interface ResourceHubRedesignProps {
   projects: RealProject[];
@@ -34,8 +32,19 @@ interface ResourceHubRedesignProps {
 
 const CUSTOM_RES_STORAGE_KEY = 'orbit777_custom_resources_v1';
 const CUSTOM_SHORTCUTS_STORAGE_KEY = 'orbit777_rh_shortcuts_v1';
+const SHORTCUT_GROUPS_STORAGE_KEY = 'orbit777_rh_shortcut_groups_v1';
+const SHORTCUT_RESOURCE_LINKS_STORAGE_KEY = 'orbit777_rh_shortcut_resource_links_v1';
 const GITHUB_STARS_CACHE_KEY = 'orbit777_github_stars_cache_v1';
 const PINNED_PROJECTS_STORAGE_KEY = 'orbit777_rh_pinned_projects_v1';
+const FOLDERS_STORAGE_KEY = 'orbit777_rh_custom_folders_v1';
+const HIDDEN_FOLDERS_STORAGE_KEY = 'orbit777_rh_hidden_folders_v1';
+const FOLDER_ASSIGNMENTS_STORAGE_KEY = 'orbit777_rh_folder_assignments_v1';
+const AI_TARGETS_STORAGE_KEY = 'orbit777_rh_ai_targets_v1';
+const AI_LINKS_STORAGE_KEY = 'orbit777_rh_ai_links_v1';
+type AiLinkState = 'planned' | 'configured' | 'verified';
+const DEFAULT_AI_TARGETS = ['ChatGPT', 'Codex', 'Antigravity', 'Claude', 'Gemini'];
+
+type HubFolder = ResourceFolderCategory & { parentId?: string; custom?: boolean };
 
 interface ResourceShortcut {
   id: string;
@@ -44,7 +53,15 @@ interface ResourceShortcut {
   domain?: string;
   isBuiltinGithub?: boolean;
   isBuiltinGithubStars?: boolean;
+  isBuiltinWebsite?: boolean;
+  parentId?: string;
 }
+
+interface ShortcutGroup { id: string; label: string; domain?: string; builtin?: boolean }
+const DEFAULT_SHORTCUT_GROUPS: ShortcutGroup[] = [
+  { id: 'ai-stars', label: 'AI Stars', builtin: true },
+  { id: 'github-group', label: 'GitHub', domain: 'github.com', builtin: true },
+];
 
 const DEFAULT_SHORTCUTS: ResourceShortcut[] = [
   {
@@ -53,6 +70,7 @@ const DEFAULT_SHORTCUTS: ResourceShortcut[] = [
     match: 'github-stars',
     domain: 'github.com',
     isBuiltinGithubStars: true,
+    parentId: 'github-group',
   },
   {
     id: 'github',
@@ -60,7 +78,9 @@ const DEFAULT_SHORTCUTS: ResourceShortcut[] = [
     match: 'github.com',
     domain: 'github.com',
     isBuiltinGithub: true,
+    parentId: 'github-group',
   },
+  { id: 'website-shortcut', label: 'Website', match: 'website', isBuiltinWebsite: true, parentId: 'github-group' },
 ];
 
 function formatCompactStars(n?: number): string {
@@ -166,19 +186,66 @@ function accentPairForFolder(folderId?: string): [string, string] {
 export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   projects,
   catalog,
-  totalRawResourcesCount,
   trashedResourceIds,
   onToggleTrashResourceSandbox,
 }) => {
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
+  const [customFolders, setCustomFolders] = useState<HubFolder[]>(() => {
+    try { return JSON.parse(localStorage.getItem(FOLDERS_STORAGE_KEY) || '[]'); } catch { return []; }
+  });
+  const [hiddenFolderIds, setHiddenFolderIds] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(HIDDEN_FOLDERS_STORAGE_KEY) || '[]'); } catch { return []; }
+  });
+  const [folderAssignments, setFolderAssignments] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem(FOLDER_ASSIGNMENTS_STORAGE_KEY) || '{}'); } catch { return {}; }
+  });
+  const [creatingParentId, setCreatingParentId] = useState<string | null | undefined>(undefined);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [projectFilter, setProjectFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [foldersCollapsed, setFoldersCollapsed] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>('');
   const [livePreviewRes, setLivePreviewRes] = useState<CatalogResource | null>(null);
   const [copiedId, setCopiedId] = useState<string>('');
+  const [showAiMatrix, setShowAiMatrix] = useState(false);
+  const [aiTargets, setAiTargets] = useState<string[]>(() => {
+    try { const saved = JSON.parse(localStorage.getItem(AI_TARGETS_STORAGE_KEY) || 'null'); return Array.isArray(saved) ? saved : DEFAULT_AI_TARGETS; } catch { return DEFAULT_AI_TARGETS; }
+  });
+  const [newAiTarget, setNewAiTarget] = useState('');
+  const [aiLinks, setAiLinks] = useState<Record<string, Record<string, AiLinkState>>>(() => {
+    try { return JSON.parse(localStorage.getItem(AI_LINKS_STORAGE_KEY) || '{}'); } catch { return {}; }
+  });
+  useEffect(() => { localStorage.setItem(AI_TARGETS_STORAGE_KEY, JSON.stringify(aiTargets)); }, [aiTargets]);
+  useEffect(() => { localStorage.setItem(AI_LINKS_STORAGE_KEY, JSON.stringify(aiLinks)); }, [aiLinks]);
+  const cycleAiLink = (resourceKey: string, target: string) => {
+    setAiLinks((prev) => {
+      const next = { ...prev, [resourceKey]: { ...prev[resourceKey] } };
+      const current = next[resourceKey][target];
+      if (current === 'verified') delete next[resourceKey][target];
+      else next[resourceKey][target] = current === 'configured' ? 'verified' : current === 'planned' ? 'configured' : 'planned';
+      return next;
+    });
+  };
+
+  useEffect(() => { localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(customFolders)); }, [customFolders]);
+  useEffect(() => { localStorage.setItem(HIDDEN_FOLDERS_STORAGE_KEY, JSON.stringify(hiddenFolderIds)); }, [hiddenFolderIds]);
+  useEffect(() => { localStorage.setItem(FOLDER_ASSIGNMENTS_STORAGE_KEY, JSON.stringify(folderAssignments)); }, [folderAssignments]);
+
+  const allFolders = useMemo<HubFolder[]>(() => [...RESOURCE_FOLDERS, ...customFolders].filter((f) => !hiddenFolderIds.includes(f.id)), [customFolders, hiddenFolderIds]);
+  const getFolderId = (res: CatalogResource) => folderAssignments[res.id] || res.folderId || 'all';
+
+  useEffect(() => {
+    if (!inspectorOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setInspectorOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [inspectorOpen]);
 
   // Quick Shortcuts (GitHub first + custom user shortcuts)
   const [activeShortcutId, setActiveShortcutId] = useState<string | null>(null);
@@ -193,6 +260,21 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   const [showAddShortcut, setShowAddShortcut] = useState(false);
   const [newScLabel, setNewScLabel] = useState('');
   const [newScMatch, setNewScMatch] = useState('');
+  const [shortcutGroups, setShortcutGroups] = useState<ShortcutGroup[]>(() => {
+    try { const value = JSON.parse(localStorage.getItem(SHORTCUT_GROUPS_STORAGE_KEY) || '[]'); return [...DEFAULT_SHORTCUT_GROUPS, ...(Array.isArray(value) ? value : [])]; } catch { return DEFAULT_SHORTCUT_GROUPS; }
+  });
+  const [expandedShortcutGroup, setExpandedShortcutGroup] = useState<string | null>(null);
+  const [shortcutCreateParent, setShortcutCreateParent] = useState<string | null>(null);
+  const [newScUrl, setNewScUrl] = useState('');
+  const [showAddGroup, setShowAddGroup] = useState(false);
+  const [newGroupLabel, setNewGroupLabel] = useState('');
+  const [newGroupUrl, setNewGroupUrl] = useState('');
+  const [shortcutResourceLinks, setShortcutResourceLinks] = useState<Record<string, string[]>>(() => {
+    try { return JSON.parse(localStorage.getItem(SHORTCUT_RESOURCE_LINKS_STORAGE_KEY) || '{}'); } catch { return {}; }
+  });
+  const [addingShortcutToGroup, setAddingShortcutToGroup] = useState<string | null>(null);
+  useEffect(() => { localStorage.setItem(SHORTCUT_RESOURCE_LINKS_STORAGE_KEY, JSON.stringify(shortcutResourceLinks)); }, [shortcutResourceLinks]);
+  useEffect(() => { localStorage.setItem(SHORTCUT_GROUPS_STORAGE_KEY, JSON.stringify(shortcutGroups.filter((group) => !group.builtin))); }, [shortcutGroups]);
 
   useEffect(() => {
     try {
@@ -208,6 +290,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   );
 
   const matchesShortcut = (res: CatalogResource, sc: ResourceShortcut): boolean => {
+    if (sc.isBuiltinWebsite) return Boolean(res.url) && (res.kind || '').toLowerCase().includes('website');
     if (sc.isBuiltinGithubStars) {
       return Boolean(res.isGithubStar) || res.folderId === 'github-stars';
     }
@@ -233,28 +316,29 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     }
     setActiveShortcutId(sc.id);
     setSelectedFolder('all');
-    setViewMode('list');
   };
 
   const handleAddShortcut = (e: React.FormEvent) => {
     e.preventDefault();
     const label = newScLabel.trim();
-    const match = (newScMatch.trim() || label).toLowerCase();
+    const match = (newScMatch.trim() || newScUrl.trim() || label).toLowerCase();
     if (!label) return;
-    const domain = match.includes('.') ? match.replace(/^https?:\/\//, '').split('/')[0] : undefined;
+    const domain = (newScUrl.trim() || match).includes('.') ? (newScUrl.trim() || match).replace(/^https?:\/\//, '').split('/')[0] : undefined;
     const created: ResourceShortcut = {
       id: 'sc-' + Date.now(),
       label,
       match,
       domain,
+      parentId: shortcutCreateParent || undefined,
     };
     setCustomShortcuts((prev) => [...prev, created]);
+    if (selectedId) setShortcutResourceLinks((prev) => ({ ...prev, [selectedId]: [...(prev[selectedId] || []), created.id] }));
     setNewScLabel('');
     setNewScMatch('');
+    setNewScUrl('');
     setShowAddShortcut(false);
     setActiveShortcutId(created.id);
     setSelectedFolder('all');
-    setViewMode('list');
   };
 
   // Quick-add custom resource (persisted in localStorage)
@@ -272,6 +356,9 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   const [newWhen, setNewWhen] = useState('');
   const [newFolder, setNewFolder] = useState<string>(RESOURCE_FOLDERS[0]?.id || 'estetica-ui');
   const [newKind, setNewKind] = useState<string>('website');
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
+  const [folderPickerSearch, setFolderPickerSearch] = useState('');
+  const [folderPickerId, setFolderPickerId] = useState<string | null>(null);
 
   // Live GitHub Starred Repositories sync (with warm localStorage cache + auto-refresh)
   const [githubStars, setGithubStars] = useState<CatalogResource[]>(() => {
@@ -423,6 +510,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
 
   const visibleResources = useMemo(() => {
     const base = selectedFolder === 'trash' ? trashedCatalog : activeCatalog;
+    const visibleFolderIds = new Set([selectedFolder, ...allFolders.filter((folder) => folder.parentId === selectedFolder).map((folder) => folder.id)]);
     const activeSc = activeShortcutId
       ? allShortcuts.find((s) => s.id === activeShortcutId) || null
       : null;
@@ -430,7 +518,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     return base.filter((res) => {
       if (activeSc && !matchesShortcut(res, activeSc)) return false;
       if (!activeSc && selectedFolder !== 'all' && selectedFolder !== 'trash') {
-        if (res.folderId !== selectedFolder) return false;
+        if (!visibleFolderIds.has(getFolderId(res))) return false;
       }
       if (freeOnly && !res.isFreeOrOpenSource) return false;
       if (projectFilter !== 'all') {
@@ -454,6 +542,8 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     projectFilter,
     search,
     pinnedByResource,
+    folderAssignments,
+    allFolders,
   ]);
 
   const selectedResource = useMemo(() => {
@@ -462,10 +552,41 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   }, [visibleResources, selectedId]);
 
   const folderMetaMap = useMemo(() => {
-    const m = new Map<string, (typeof RESOURCE_FOLDERS)[number]>();
-    for (const f of RESOURCE_FOLDERS) m.set(f.id, f);
+    const m = new Map<string, HubFolder>();
+    for (const f of allFolders) m.set(f.id, f);
     return m;
-  }, []);
+  }, [allFolders]);
+
+  const handleCreateFolder = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newFolderName.trim();
+    if (!name) return;
+    const id = `rh-folder-${Date.now()}`;
+    const parent = allFolders.find((folder) => folder.id === creatingParentId);
+    setCustomFolders((prev) => [...prev, {
+      id, name, shortName: name, description: '', color: parent?.color || '#38bdf8',
+      ...(parent ? { parentId: parent.id } : {}), custom: true,
+    }]);
+    if (parent) setExpandedFolders((prev) => ({ ...prev, [parent.id]: true }));
+    setSelectedFolder(id);
+    setActiveShortcutId(null);
+    setNewFolderName('');
+    setCreatingParentId(undefined);
+  };
+
+  const handleDeleteFolder = (folder: HubFolder) => {
+    if (confirmDeleteFolderId !== folder.id) { setConfirmDeleteFolderId(folder.id); return; }
+    const fallbackId = folder.parentId || 'all';
+    setFolderAssignments((prev) => {
+      const next = { ...prev };
+      for (const res of allCatalog) if (getFolderId(res) === folder.id) next[res.id] = fallbackId;
+      return next;
+    });
+    setCustomFolders((prev) => prev.filter((f) => f.id !== folder.id).map((f) => f.parentId === folder.id ? { ...f, parentId: folder.parentId } : f));
+    if (!folder.custom) setHiddenFolderIds((prev) => [...prev, folder.id]);
+    if (selectedFolder === folder.id) setSelectedFolder(fallbackId);
+    setConfirmDeleteFolderId(null);
+  };
 
   const toggleFolderExpand = (fid: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -498,6 +619,24 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     setNewUrl('');
     setNewWhen('');
     setShowAddForm(false);
+  };
+
+  const openFolderPicker = (folderId: string) => {
+    setActiveShortcutId(null);
+    setSelectedFolder(folderId);
+    setFolderPickerId(folderId);
+    setFolderPickerSearch('');
+    setShowFolderPicker(true);
+    setShowAddForm(false);
+  };
+
+  const openFolderUrlForm = (folderId: string) => {
+    setActiveShortcutId(null);
+    setSelectedFolder(folderId);
+    setNewFolder(folderId);
+    setNewKind('website');
+    setShowFolderPicker(false);
+    setShowAddForm(true);
   };
 
   const handleCopyUrl = async (res: CatalogResource) => {
@@ -559,9 +698,14 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   };
 
   return (
-    <div className="rhp-shell" aria-label="Resource Hub Raindrop Pro">
+    <div className={`rhp-shell rhp-vault-layout ${foldersCollapsed ? 'is-folders-collapsed' : ''}`} aria-label="Resource Hub">
       {/* COLUMN 1: LEFT FOLDER TREE (Project Panoramica Folder Schema) */}
       <aside className="rhp-col-folders" aria-label="Cartelle Resource Hub">
+        <button type="button" className="rhp-folders-collapse" onClick={() => setFoldersCollapsed((v) => !v)}
+          aria-label={foldersCollapsed ? 'Espandi cartelle' : 'Chiudi cartelle'}
+          aria-expanded={!foldersCollapsed} title={foldersCollapsed ? 'Espandi cartelle' : 'Chiudi cartelle'}>
+          {foldersCollapsed ? <ChevronRight size={17} /> : <ChevronRight size={17} style={{ transform: 'rotate(180deg)' }} />}
+        </button>
         <div className="rhp-folders-head">
           <div>
             <span className="rhp-eyebrow">RESOURCE HUB · CARTELLE</span>
@@ -570,11 +714,31 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
           <button
             type="button"
             className="rhp-btn-lime-sm"
-            onClick={() => setShowAddForm((v) => !v)}
+            onClick={() => { setNewFolder(allFolders.some((f) => f.id === selectedFolder) ? selectedFolder : allFolders[0]?.id || 'all'); setShowAddForm((v) => !v); }}
           >
             <Plus size={12} /> Risorsa
           </button>
         </div>
+
+          <div className="rhp-search-box">
+            <Search size={14} />
+            <input
+              type="text"
+              placeholder="Cerca risorse, tag, dominio o 'quando usarla'..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="rhp-clear-btn"
+                onClick={() => setSearch('')}
+                aria-label="Pulisci ricerca"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
 
         {/* Project-style Folder Pill Rows */}
         <div className="rhp-folder-list">
@@ -593,87 +757,67 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
             <span className="rhp-folder-count">{activeCatalog.length}</span>
           </button>
 
-          {RESOURCE_FOLDERS.map((folder) => {
-            const itemsInFolder = activeCatalog.filter((r) => r.folderId === folder.id);
+          {allFolders.filter((folder) => !folder.parentId).map((folder) => {
+            const children = allFolders.filter((child) => child.parentId === folder.id);
             const isActive = selectedFolder === folder.id;
             const isExpanded = Boolean(expandedFolders[folder.id]);
-            const displayCount =
-              folder.id === 'archivio-workspace' && totalRawResourcesCount > itemsInFolder.length
-                ? totalRawResourcesCount
-                : itemsInFolder.length;
-
+            const ownCount = activeCatalog.filter((res) => getFolderId(res) === folder.id).length;
+            const childCount = activeCatalog.filter((res) => children.some((child) => child.id === getFolderId(res))).length;
+            const displayCount = ownCount + childCount;
             return (
               <div key={folder.id} className="rhp-folder-group">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  className={`rhp-folder-pill ${isActive ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setActiveShortcutId(null);
-                    setSelectedFolder(folder.id);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setSelectedFolder(folder.id);
-                  }}
-                >
-                  <span
-                    className="rhp-folder-ico"
-                    style={{
-                      color: folder.color,
-                      background: `${folder.color}1C`,
-                      borderColor: `${folder.color}4A`,
-                    }}
-                  >
-                    {folder.id === 'github-stars' ? (
-                      <Star size={14} />
-                    ) : isActive || isExpanded ? (
-                      <FolderOpen size={14} />
-                    ) : (
-                      <Folder size={14} />
-                    )}
-                  </span>
-                  <span className="rhp-folder-name" title={folder.name}>
-                    {folder.name}
-                  </span>
-                  <span className="rhp-folder-right">
+                <div className={`rhp-folder-pill ${isActive ? 'is-active' : ''}`}>
+                  <button type="button" className="rhp-folder-main" onClick={() => {
+                    setActiveShortcutId(null); setSelectedFolder(folder.id);
+                    setExpandedFolders((prev) => ({ ...prev, [folder.id]: true }));
+                  }}>
+                    <span className="rhp-folder-ico" style={{ color: folder.color, background: `${folder.color}1C`, borderColor: `${folder.color}4A` }}>
+                      {folder.id === 'github-stars' ? <Star size={14} /> : isExpanded ? <FolderOpen size={14} /> : <Folder size={14} />}
+                    </span>
+                    <span className="rhp-folder-name" title={folder.name}>{folder.name}</span>
                     <span className="rhp-folder-count">{displayCount}</span>
-                    {itemsInFolder.length > 0 && (
-                      <button
-                        type="button"
-                        className="rhp-folder-chev"
-                        aria-label={isExpanded ? 'Comprimi cartella' : 'Espandi cartella'}
-                        onClick={(e) => toggleFolderExpand(folder.id, e)}
-                      >
-                        {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                      </button>
-                    )}
-                  </span>
+                  </button>
+                  <button type="button" className="rhp-folder-chev" aria-label={isExpanded ? 'Chiudi sotto-cartelle' : 'Apri sotto-cartelle'}
+                    onClick={(e) => toggleFolderExpand(folder.id, e)}>{isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</button>
+                  <button type="button" className="rhp-folder-control" title="Nuova sotto-cartella"
+                    aria-label={`Nuova sotto-cartella in ${folder.name}`} onClick={() => { setCreatingParentId(folder.id); setNewFolderName(''); }}><Plus size={12} /></button>
+                  <button type="button" className={`rhp-folder-control ${confirmDeleteFolderId === folder.id ? 'is-confirm' : ''}`}
+                    title={confirmDeleteFolderId === folder.id ? 'Conferma eliminazione cartella (le risorse restano in Tutte)' : 'Elimina cartella'}
+                    aria-label={confirmDeleteFolderId === folder.id ? `Conferma eliminazione ${folder.name}` : `Elimina ${folder.name}`}
+                    onClick={() => handleDeleteFolder(folder)}>{confirmDeleteFolderId === folder.id ? 'Conferma?' : <Trash2 size={12} />}</button>
                 </div>
-
-                {/* Project-style indented child items when expanded */}
-                {isExpanded && itemsInFolder.length > 0 && (
-                  <div className="rhp-folder-children">
-                    {itemsInFolder.slice(0, 8).map((child) => (
-                      <button
-                        key={child.id}
-                        type="button"
-                        className={`rhp-folder-child ${selectedResource?.id === child.id ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setSelectedFolder(folder.id);
-                          setSelectedId(child.id);
-                        }}
-                      >
-                        <span className="rhp-child-dot" style={{ background: folder.color }} />
-                        <span className="rhp-child-title" title={child.name}>
-                          {child.name}
-                        </span>
+                {isExpanded && <div className="rhp-folder-children">
+                  {children.map((child) => {
+                    const count = activeCatalog.filter((res) => getFolderId(res) === child.id).length;
+                    return <div key={child.id} className={`rhp-folder-pill is-subfolder ${selectedFolder === child.id ? 'is-active' : ''}`}>
+                      <button type="button" className="rhp-folder-main" onClick={() => { setActiveShortcutId(null); setSelectedFolder(child.id); }}>
+                        <span className="rhp-folder-ico" style={{ color: child.color, background: `${child.color}1C` }}><Folder size={13} /></span>
+                        <span className="rhp-folder-name" title={child.name}>{child.name}</span>
+                        <span className="rhp-folder-count">{count}</span>
                       </button>
-                    ))}
-                  </div>
-                )}
+                      <button type="button" className="rhp-folder-control" title="Aggiungi website da lista o URL" aria-label={`Aggiungi website a ${child.name}`} onClick={() => openFolderPicker(child.id)}><Plus size={13} /></button>
+                      <button type="button" className={`rhp-folder-control ${confirmDeleteFolderId === child.id ? 'is-confirm' : ''}`}
+                        title={confirmDeleteFolderId === child.id ? 'Conferma eliminazione sotto-cartella' : 'Elimina sotto-cartella'}
+                        aria-label={confirmDeleteFolderId === child.id ? `Conferma eliminazione ${child.name}` : `Elimina ${child.name}`}
+                        onClick={() => handleDeleteFolder(child)}>{confirmDeleteFolderId === child.id ? 'Conferma?' : <Trash2 size={12} />}</button>
+                    </div>;
+                  })}
+                  <button type="button" className="rhp-new-subfolder" onClick={() => { setCreatingParentId(folder.id); setNewFolderName(''); }}>
+                    <Plus size={12} /> Nuova sotto-cartella
+                  </button>
+                </div>}
               </div>
             );
           })}
+          {creatingParentId !== undefined && <form className="rhp-create-folder-form" onSubmit={handleCreateFolder}>
+            <input required autoFocus value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder={creatingParentId ? 'Nome sotto-cartella...' : 'Nome cartella...'} />
+            <button type="submit" aria-label="Salva cartella"><Check size={14} /></button>
+            <button type="button" aria-label="Annulla" onClick={() => setCreatingParentId(undefined)}><X size={14} /></button>
+          </form>}
+          <button type="button" className="rhp-new-subfolder is-root" onClick={() => { setCreatingParentId(null); setNewFolderName(''); }}>
+            <Plus size={12} /> Nuova cartella
+          </button>
 
           <button
             type="button"
@@ -717,12 +861,37 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
       </aside>
 
       {/* COLUMN 2: CENTER VISUAL GALLERY */}
-      <section className="rhp-col-gallery" aria-label="Galleria Risorse">
+      <section className="rhp-col-gallery" aria-label="Website salvati">
+        {selectedFolder !== 'all' && selectedFolder !== 'trash' && allFolders.some((folder) => folder.id === selectedFolder) && <div className="rhp-folder-add-actions">
+          <span>Aggiungi a questa cartella</span>
+          <button type="button" onClick={() => openFolderPicker(selectedFolder)}><Plus size={13} /> Da lista</button>
+          <button type="button" onClick={() => openFolderUrlForm(selectedFolder)}><Globe size={13} /> Da URL</button>
+        </div>}
+        {showFolderPicker && folderPickerId && <div className="rhp-folder-picker">
+          <div className="rhp-folder-picker-head"><strong>Aggiungi website da lista</strong><button type="button" aria-label="Chiudi lista" onClick={() => setShowFolderPicker(false)}><X size={15} /></button></div>
+          <input type="search" value={folderPickerSearch} onChange={(event) => setFolderPickerSearch(event.target.value)} placeholder="Cerca per nome o URL..." autoFocus />
+          <div className="rhp-folder-picker-results">{activeCatalog.filter((res) => getFolderId(res) !== folderPickerId && `${res.name} ${res.url}`.toLowerCase().includes(folderPickerSearch.trim().toLowerCase())).slice(0, 100).map((res) => <button type="button" key={res.id} onClick={() => { setFolderAssignments((prev) => ({ ...prev, [res.id]: folderPickerId })); setShowFolderPicker(false); setSelectedFolder(folderPickerId); setActiveShortcutId(null); setFreeOnly(false); setSearch(''); setProjectFilter('all'); }}><span>{res.name}</span><small>{extractDomain(res.url)}</small><Plus size={13} /></button>)}</div>
+          <button type="button" className="rhp-folder-picker-url" onClick={() => openFolderUrlForm(folderPickerId)}><Globe size={13} /> Inserisci nuovo URL</button>
+        </div>}
         {/* Shortcuts Bar (GitHub first + custom shortcuts) */}
         <div className="rhp-shortcuts-bar" aria-label="Shortcut rapidi">
-          <span className="rhp-sc-label">SHORTCUT</span>
           <div className="rhp-sc-pills">
-            {allShortcuts.map((sc) => {
+            {shortcutGroups.map((group) => <div className={`rhp-sc-group ${group.id === 'github-group' ? 'is-github' : ''}`} key={group.id}>
+              <button type="button" className={`rhp-sc-btn rhp-sc-group-trigger ${expandedShortcutGroup === group.id ? 'is-active' : ''}`} onClick={() => { setExpandedShortcutGroup(group.id); if (group.id === 'ai-stars') setShowAiMatrix(true); }}>
+                <span className="rhp-sc-group-logo">{group.id === 'github-group' ? <GithubLogoIcon size={92} /> : group.domain ? <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(group.domain)}&sz=256`} alt="" loading="lazy" decoding="async" /> : <Sparkles size={78} strokeWidth={1.4} />}</span>
+                <span className="rhp-sc-group-name">{group.label}</span>
+              </button>
+              <div className="rhp-sc-group-children">
+                {selectedId && allShortcuts.filter((item) => item.parentId === group.id && (shortcutResourceLinks[selectedId] || []).includes(item.id)).map((item) => <div className="rhp-sc-linked" key={item.id}>
+                  <button type="button" className={`rhp-sc-btn ${activeShortcutId === item.id ? 'is-active' : ''}`} onClick={() => handleClickShortcut(item)}>{item.isBuiltinGithubStars ? <Star size={13} /> : item.domain ? <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(item.domain)}&sz=64`} alt="" className="rhp-sc-favicon" loading="lazy" decoding="async" /> : <Globe size={13} />}<span>{item.label}</span></button>
+                  <button type="button" className="rhp-sc-unlink" aria-label={`Rimuovi ${item.label} dal website`} onClick={() => setShortcutResourceLinks((prev) => ({ ...prev, [selectedId]: (prev[selectedId] || []).filter((id) => id !== item.id) }))}><X size={11} /></button>
+                </div>)}
+                {selectedId && <button type="button" className="rhp-sc-add-btn" onClick={() => setAddingShortcutToGroup((current) => current === group.id ? null : group.id)}><Plus size={12} /> Aggiungi</button>}
+                {selectedId && addingShortcutToGroup === group.id && <div className="rhp-sc-link-picker">{allShortcuts.filter((item) => item.parentId === group.id && !(shortcutResourceLinks[selectedId] || []).includes(item.id)).map((item) => <button type="button" key={item.id} onClick={() => { setShortcutResourceLinks((prev) => ({ ...prev, [selectedId]: [...(prev[selectedId] || []), item.id] })); setAddingShortcutToGroup(null); }}>{item.label}</button>)}<button type="button" onClick={() => { setShortcutCreateParent(group.id); setShowAddShortcut(true); setAddingShortcutToGroup(null); }}>+ Nuova sotto-opzione</button></div>}
+                {!group.builtin && <button type="button" className="rhp-sc-add-btn" onClick={() => { setShortcutGroups((prev) => prev.filter((item) => item.id !== group.id)); setCustomShortcuts((prev) => prev.filter((item) => item.parentId !== group.id)); setExpandedShortcutGroup(null); }}>Elimina {group.label}</button>}
+              </div>
+            </div>)}
+            {allShortcuts.filter((sc) => !sc.parentId).map((sc) => {
               const count = activeCatalog.filter((r) => matchesShortcut(r, sc)).length;
               const isActive = activeShortcutId === sc.id;
               return (
@@ -772,11 +941,12 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
             <button
               type="button"
               className={`rhp-sc-add-btn ${showAddShortcut ? 'is-open' : ''}`}
-              onClick={() => setShowAddShortcut((v) => !v)}
-              title="Aggiungi nuovo shortcut"
+              onClick={() => { setShortcutCreateParent(null); setShowAddShortcut((v) => !v); }}
+              title="Aggiungi website"
             >
-              <Plus size={12} /> Shortcut
+              <Plus size={12} /> Website
             </button>
+            <button type="button" className="rhp-sc-add-btn" onClick={() => setShowAddGroup((value) => !value)}><Plus size={12} /> Gruppo</button>
 
             <button
               type="button"
@@ -794,15 +964,40 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
               <RefreshCw size={12} className={isSyncingStars ? 'rhp-spin' : ''} />
               <span>{isSyncingStars ? 'Sync…' : 'Sync Stars'}</span>
             </button>
+            <button type="button" className={`rhp-sync-btn ${showAiMatrix ? 'is-active' : ''}`} onClick={() => setShowAiMatrix((value) => !value)} aria-expanded={showAiMatrix}>
+              <Sparkles size={12} /> <span>AI × Stars</span>
+            </button>
           </div>
         </div>
+
+        {showAddGroup && <form className="rhp-sc-form" onSubmit={(event) => { event.preventDefault(); const label = newGroupLabel.trim(); if (!label) return; const id = `sc-group-${Date.now()}`; setShortcutGroups((prev) => [...prev, { id, label, domain: newGroupUrl.trim() ? extractDomain(newGroupUrl.trim()) : undefined }]); setExpandedShortcutGroup(id); setNewGroupLabel(''); setNewGroupUrl(''); setShowAddGroup(false); }}>
+          <input className="rhp-input" required placeholder="Nome gruppo" value={newGroupLabel} onChange={(event) => setNewGroupLabel(event.target.value)} />
+          <input className="rhp-input" type="url" placeholder="URL del logo (opzionale)" value={newGroupUrl} onChange={(event) => setNewGroupUrl(event.target.value)} />
+          <button type="submit" className="rhp-btn-lime-sm">Crea gruppo</button>
+          <button type="button" className="rhp-clear-btn" onClick={() => setShowAddGroup(false)}><X size={13} /></button>
+        </form>}
+
+        {showAiMatrix && <section className="rhp-ai-matrix" aria-label="Compatibilità GitHub Stars e AI">
+          <div className="rhp-ai-matrix-heading">
+            <div><strong>GitHub Stars × AI</strong><p>Stato per ogni repository e AI. La sincronizzazione aggiorna le stelle, non installa MCP, plugin o skill.</p></div>
+            <button type="button" onClick={() => setShowAiMatrix(false)} aria-label="Chiudi matrice"><X size={16} /></button>
+          </div>
+          <form className="rhp-ai-target-form" onSubmit={(event) => { event.preventDefault(); const name = newAiTarget.trim(); if (name && !aiTargets.some((target) => target.toLowerCase() === name.toLowerCase())) setAiTargets((prev) => [...prev, name]); setNewAiTarget(''); }}>
+            <label htmlFor="rhp-ai-target">AI da mostrare</label>
+            <input id="rhp-ai-target" value={newAiTarget} onChange={(event) => setNewAiTarget(event.target.value)} placeholder="Aggiungi AI..." />
+            <button type="submit" disabled={!newAiTarget.trim()}><Plus size={13} /> Aggiungi</button>
+          </form>
+          <div className="rhp-ai-legend"><span>○ Non assegnato</span><span className="is-planned">● Da valutare</span><span className="is-configured">● Configurato</span><span className="is-verified">● Verificato</span><small>Clicca una cella per cambiare stato</small></div>
+          <div className="rhp-ai-matrix-scroll"><table><thead><tr><th scope="col">GitHub Star</th>{aiTargets.map((target) => <th scope="col" key={target}><div className="rhp-ai-column"><span>{target}</span><button type="button" title={`Rimuovi ${target} dalla matrice`} aria-label={`Rimuovi ${target}`} onClick={() => setAiTargets((prev) => prev.filter((item) => item !== target))}><X size={12} /></button></div></th>)}</tr></thead>
+          <tbody>{githubStars.map((res) => { const key = normalizeUrlKey(res.url) || res.id; return <tr key={res.id}><th scope="row"><span title={res.name}>{res.name}</span><small>{res.githubLanguage || extractDomain(res.url)}</small></th>{aiTargets.map((target) => { const state = aiLinks[key]?.[target]; return <td key={target}><button type="button" className={`rhp-ai-cell ${state ? `is-${state}` : ''}`} onClick={() => cycleAiLink(key, target)} aria-label={`${res.name} con ${target}: ${state === 'planned' ? 'da valutare' : state === 'configured' ? 'configurato' : state === 'verified' ? 'verificato' : 'non assegnato'}. Clicca per cambiare stato`} title={state === 'planned' ? 'Da valutare' : state === 'configured' ? 'Configurato' : state === 'verified' ? 'Verificato' : 'Non assegnato'}>{state === 'verified' ? '✓' : state ? '●' : '○'}</button></td>; })}</tr>; })}</tbody></table></div>
+        </section>}
 
         {showAddShortcut && (
           <form className="rhp-sc-form" onSubmit={handleAddShortcut}>
             <input
               type="text"
               className="rhp-input"
-              placeholder="Nome (es. Figma, YouTube, Vercel...)"
+              placeholder="Nome website o sotto-opzione"
               value={newScLabel}
               onChange={(e) => setNewScLabel(e.target.value)}
               required
@@ -811,10 +1006,11 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
             <input
               type="text"
               className="rhp-input"
-              placeholder="Dominio o filtro (es. figma.com)"
+              placeholder="Filtro (opzionale)"
               value={newScMatch}
               onChange={(e) => setNewScMatch(e.target.value)}
             />
+            <input type="url" className="rhp-input" placeholder="URL per logo e filtro (https://...)" value={newScUrl} onChange={(event) => setNewScUrl(event.target.value)} />
             <button type="submit" className="rhp-btn-lime-sm">
               Aggiungi
             </button>
@@ -830,25 +1026,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
 
         {/* Clean Single Top Bar */}
         <div className="rhp-toolbar">
-          <div className="rhp-search-box">
-            <Search size={14} />
-            <input
-              type="text"
-              placeholder="Cerca risorse, tag, dominio o 'quando usarla'..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                className="rhp-clear-btn"
-                onClick={() => setSearch('')}
-                aria-label="Pulisci ricerca"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
+
 
           <div className="rhp-toolbar-actions">
             <button
@@ -858,24 +1036,6 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
             >
               Gratis / OS
             </button>
-            <div className="rhp-view-toggle" role="group" aria-label="Vista">
-              <button
-                type="button"
-                className={viewMode === 'grid' ? 'is-active' : ''}
-                onClick={() => setViewMode('grid')}
-                title="Vista Griglia"
-              >
-                <LayoutGrid size={13} />
-              </button>
-              <button
-                type="button"
-                className={viewMode === 'list' ? 'is-active' : ''}
-                onClick={() => setViewMode('list')}
-                title="Vista Lista"
-              >
-                <List size={13} />
-              </button>
-            </div>
             <span className="rhp-count-label">{visibleResources.length} risultati</span>
           </div>
         </div>
@@ -909,13 +1069,15 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                 placeholder="URL (https://...)"
                 value={newUrl}
                 onChange={(e) => setNewUrl(e.target.value)}
+                onBlur={() => { if (!newName.trim() && newUrl.trim()) setNewName(extractDomain(newUrl) || newUrl.trim()); }}
+                required
               />
               <select
                 className="rhp-input"
                 value={newFolder}
                 onChange={(e) => setNewFolder(e.target.value)}
               >
-                {RESOURCE_FOLDERS.map((f) => (
+                {allFolders.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
                   </option>
@@ -948,91 +1110,36 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
           </form>
         )}
 
-        {/* Cards Grid or Compact List */}
+        {/* Saved websites in compact cards, matching Trading Vault. */}
         {visibleResources.length > 0 ? (
-          <div className={viewMode === 'grid' ? 'rhp-grid' : 'rhp-list'}>
+          <div className="rhp-website-grid">
             {visibleResources.map((res) => {
               const isSelected = selectedResource?.id === res.id;
-              const linked = getResourceProjects(res);
-              const folderMeta = res.folderId ? folderMetaMap.get(res.folderId) : undefined;
-
-              if (viewMode === 'list') {
-                return (
-                  <button
-                    key={res.id}
-                    type="button"
-                    className={`rhp-list-row ${isSelected ? 'is-selected' : ''}`}
-                    onClick={() => setSelectedId(res.id)}
-                  >
-                    <WebsiteLogoBadge
-                      url={res.url}
-                      avatarUrl={res.githubOwnerAvatar}
-                      name={res.name}
-                      accent={folderMeta?.color || '#a3e635'}
-                      size="sm"
-                    />
-                    <div className="rhp-list-main">
-                      <strong>{res.name}</strong>
-                      <span>{res.whenToUse || res.description}</span>
-                    </div>
-                    {res.isGithubStar ? (
-                      <>
-                        {res.githubLanguage && (
-                          <span className="rhp-lang-pill">{res.githubLanguage}</span>
-                        )}
-                        <span className="rhp-star-pill">
-                          <Star size={11} /> {formatCompactStars(res.githubStars)}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="rhp-kind-pill">{res.kind}</span>
-                        {res.isFreeOrOpenSource && <span className="rhp-free-pill">Gratis</span>}
-                      </>
-                    )}
-                  </button>
-                );
-              }
-
+              const folderMeta = folderMetaMap.get(getFolderId(res));
               return (
                 <article
                   key={res.id}
-                  role="button"
-                  tabIndex={0}
-                  className={`rhp-card ${isSelected ? 'is-selected' : ''}`}
-                  onClick={() => setSelectedId(res.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setSelectedId(res.id);
-                  }}
+                  id={`rhp-res-${res.id}`}
+                  className={`rhp-website-card ${isSelected && inspectorOpen ? 'is-selected' : ''}`}
+                  style={{ '--rhp-card-accent': folderMeta?.color || '#38bdf8' } as React.CSSProperties}
+                  onClick={() => { setSelectedId(res.id); setInspectorOpen(true); }}
                 >
-                  {renderCoverGraphic(res, false)}
-                  <div className="rhp-card-body">
-                    <div className="rhp-card-top">
-                      <h3 className="rhp-card-title" title={res.name}>
-                        {res.name}
-                      </h3>
-                      {res.isGithubStar && res.githubLanguage ? (
-                        <span className="rhp-lang-pill">{res.githubLanguage}</span>
-                      ) : (
-                        res.isFreeOrOpenSource && <span className="rhp-free-pill">Gratis</span>
-                      )}
+                  <div className="rhp-website-card-header">
+                    <WebsiteLogoBadge url={res.url} avatarUrl={res.githubOwnerAvatar} name={res.name} accent={folderMeta?.color || '#38bdf8'} size="md" />
+                    <div className="rhp-website-card-identity">
+                      <strong title={res.name}>{res.name}</strong>
+                      <span title={res.url}>{res.url ? extractDomain(res.url) : 'Nessun indirizzo'}</span>
                     </div>
-                    <p className="rhp-card-desc">
-                      {res.whenToUse || res.description || res.purpose}
-                    </p>
-                    <div className="rhp-card-foot">
-                      {folderMeta && (
-                        <span className="rhp-mini-tag" style={{ color: folderMeta.color }}>
-                          {folderMeta.shortName}
-                        </span>
-                      )}
-                      {linked.slice(0, 2).map((u, idx) => (
-                        <span key={idx} className="rhp-used-chip">
-                          {u}
-                        </span>
-                      ))}
+                    <div className="rhp-website-card-controls">
+                      <div className="rhp-website-card-buttons">
+                        <button type="button" title="Modifica dettagli" aria-label={`Modifica ${res.name}`} onClick={(event) => { event.stopPropagation(); setSelectedId(res.id); setInspectorOpen(true); }}><Eye size={14} /></button>
+                        {res.url && <a href={res.url} target="_blank" rel="noreferrer" title="Apri website" aria-label={`Apri ${res.name}`} onClick={(event) => event.stopPropagation()}><ExternalLink size={14} /></a>}
+                        <button type="button" title={trashedSet.has(res.id) ? 'Ripristina' : 'Sposta nel cestino'} aria-label={`${trashedSet.has(res.id) ? 'Ripristina' : 'Sposta nel cestino'} ${res.name}`} onClick={(event) => { event.stopPropagation(); onToggleTrashResourceSandbox(res.id); }}><Trash2 size={13} /></button>
+                      </div>
+                      <div className="rhp-website-card-badges"><span>{res.kind || 'SITO'}</span>{res.isGithubStar && res.githubStars ? <span>★ {formatCompactStars(res.githubStars)}</span> : null}</div>
                     </div>
                   </div>
+                  <p>{res.whenToUse || res.description || res.purpose || 'Aggiungi una descrizione...'}</p>
                 </article>
               );
             })}
@@ -1047,7 +1154,9 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
       </section>
 
       {/* COLUMN 3: RIGHT RESOURCE INSPECTOR */}
-      <aside className="rhp-col-inspector" aria-label="Inspector Risorsa">
+      {inspectorOpen && <button type="button" className="rhp-inspector-backdrop" aria-label="Chiudi dettagli risorsa" onClick={() => setInspectorOpen(false)} />}
+      {inspectorOpen && <aside className="rhp-col-inspector" aria-label="Dettagli risorsa">
+        <button type="button" className="rhp-inspector-close" aria-label="Chiudi dettagli" onClick={() => setInspectorOpen(false)}><X size={17} /></button>
         {selectedResource ? (
           <>
             <div className="rhp-insp-top">
@@ -1071,7 +1180,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                 </button>
               </div>
 
-              {renderCoverGraphic(selectedResource, true)}
+              <div className="rhp-inspector-logo-hero"><WebsiteLogoBadge url={selectedResource.url} avatarUrl={selectedResource.githubOwnerAvatar} name={selectedResource.name} accent={folderMetaMap.get(getFolderId(selectedResource))?.color || '#a3e635'} size="lg" /></div>
 
               <div className="rhp-insp-title-block">
                 <h3>{selectedResource.name}</h3>
@@ -1128,6 +1237,20 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                     </div>
                   </div>
                 )}
+
+              <div className="rhp-insp-box">
+                <label className="rhp-box-lbl" htmlFor="rhp-move-resource">Cartella</label>
+                <select id="rhp-move-resource" className="rhp-input" value={getFolderId(selectedResource)}
+                  onChange={(e) => {
+                    setFolderAssignments((prev) => ({ ...prev, [selectedResource.id]: e.target.value }));
+                    setInspectorOpen(false);
+                  }}>
+                  <option value="all">Tutte le risorse (senza cartella)</option>
+                  {allFolders.map((folder) => <option key={folder.id} value={folder.id}>
+                    {folder.parentId ? '↳ ' : ''}{folder.name}
+                  </option>)}
+                </select>
+              </div>
 
               <div className="rhp-insp-box">
                 <span className="rhp-box-lbl">
@@ -1210,7 +1333,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
             <span>Seleziona una risorsa per vedere i dettagli.</span>
           </div>
         )}
-      </aside>
+      </aside>}
 
       {/* Live Preview Modal */}
       {livePreviewRes && livePreviewRes.livePreviewUrl && (

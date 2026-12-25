@@ -42,7 +42,6 @@ interface FocusCockpitViewProps {
   onSelectProject: (projectId: string) => void;
   onOpenTaskInStudio: (taskId: string, projectId?: string) => void;
   onOpenSpatialCanvas: () => void;
-  onOpenBuilder: (parentTask: RealTask | null) => void;
   onToggleTaskDoneSandbox: (taskId: string) => void;
   onAddProjectNoteSandbox: (
     projectId: string,
@@ -64,7 +63,6 @@ export const FocusCockpitView: React.FC<FocusCockpitViewProps> = ({
   onSelectProject,
   onOpenTaskInStudio,
   onOpenSpatialCanvas,
-  onOpenBuilder,
   onToggleTaskDoneSandbox,
   onAddProjectNoteSandbox,
   onConfirmNoteToFormSandbox,
@@ -172,7 +170,7 @@ export const FocusCockpitView: React.FC<FocusCockpitViewProps> = ({
   // Primary 4 projects + any others for the 3-column Bacheca Progetti
   const bachecaProjects = useMemo(() => {
     const order = ['ORBIT', 'FORMA', 'POSB', 'PROVAF'];
-    return [...allProjects].sort((a, b) => {
+    return allProjects.toSorted((a, b) => {
       const ia = order.indexOf(a.code);
       const ib = order.indexOf(b.code);
       if (ia !== -1 && ib !== -1) return ia - ib;
@@ -228,13 +226,6 @@ export const FocusCockpitView: React.FC<FocusCockpitViewProps> = ({
             onClick={onOpenSpatialCanvas}
           >
             <Sparkles size={14} style={{ color: accent }} /> Apri Canvas Spaziale
-          </button>
-          <button
-            type="button"
-            className="btn-primary-lime"
-            onClick={() => onOpenBuilder(nextFocusTask)}
-          >
-            <Plus size={15} /> + Crea Task / Rami
           </button>
         </div>
       </div>
@@ -458,13 +449,6 @@ export const FocusCockpitView: React.FC<FocusCockpitViewProps> = ({
                       Distinto da OS / Tasks globale: qui esegui i nodi foglia WBS del progetto e li salvi nel Form
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-mini-outline"
-                    onClick={() => onOpenBuilder(rootBranches[0] || null)}
-                  >
-                    <Plus size={13} /> + Ramo / Task
-                  </button>
                 </div>
 
                 <div className="leaf-tasks-list">
