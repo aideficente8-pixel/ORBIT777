@@ -1,36 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
-  Bell,
-  BookOpen,
   Box,
-  Calendar,
-  CheckSquare,
-  FileText,
+  Eye,
+  EyeOff,
+  MessageCircleQuestion,
   Folder,
-  FolderGit2,
-  Info,
   Layers,
-  LayoutGrid,
-  Menu,
-  Plus,
-  RefreshCw,
+  LayoutTemplate,
+  PanelsTopLeft,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
+  ShieldCheck,
   TrendingUp,
-  Volume2,
-  VolumeX,
-  X,
 } from 'lucide-react';
-import { OrbitPlanetMark } from './ui/OrbitLogo';
 import {
+  ORBIT_LAYOUTS,
   ORBIT_THEMES,
+  applyOrbitLayout,
   applyOrbitTheme,
+  loadOrbitLayout,
   loadOrbitTheme,
+  type OrbitLayoutId,
   type OrbitThemeId,
 } from './ui/visualPrefs';
-import { audioNotifier } from './services/audioNotificationService';
 import type {
   CatalogResource,
   FontSizeMode,
@@ -45,20 +37,21 @@ import type {
 } from './types';
 import { REAL_WORKSPACE_FALLBACK } from './data/realSnapshotFallback';
 import {
-  generateOrbitSystemTasksForProject,
   getAccentForProject,
   mergeResourceCatalog,
 } from './data/orbitCatalog';
-import { OverviewCardsView } from './components/OverviewCardsView';
-import { ProjectsWorkspaceView } from './components/ProjectsWorkspaceView';
 import { GlobalSidebarViews } from './components/GlobalSidebarViews';
 import { StudioRamiFormView } from './components/StudioRamiFormView';
-import { BaseFormView } from './components/BaseFormView';
-import { generateLean4TasksForProject } from './data/baseFormData';
-import { AskSourceDrawer } from './components/AskSourceDrawer';
-import { TaskBranchBuilderModal } from './components/TaskBranchBuilderModal';
 import { TradingVaultView } from './components/TradingVaultView';
+import { OrbitCoversView } from './components/OrbitCoversView';
+import { OverviewBuilder } from './components/OverviewBuilder';
+import { QnaHub } from './components/QnaHub';
 import { LivingCosmos } from './components/LivingCosmos';
+import { OrbitPlanetMark } from './ui/OrbitLogo';
+import { BackupHistory } from './components/BackupHistory';
+import { FolderBlueprintModal } from './components/FolderBlueprintModal';
+import './styles/backup-history.css';
+import './styles/folder-blueprint-modal.css';
 
 export type SidebarSectionId =
   | 'overview'
@@ -66,9 +59,11 @@ export type SidebarSectionId =
   | 'tasks-global'
   | 'resource-hub'
   | 'trading-vault'
+  | 'builder'
   | 'ai-wizard'
   | 'ai-guardian'
   | 'mcp-hub'
+  | 'qna-hub'
   | 'orbit-form';
 
 const SANDBOX_STORAGE_KEY = 'orbit-777-sandbox-overlay-v1';
@@ -169,6 +164,8 @@ function loadSandboxOverlay(): SandboxOverlayState {
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [blueprintOpen, setBlueprintOpen] = useState(false);
 
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshotPayload>(
     REAL_WORKSPACE_FALLBACK as WorkspaceSnapshotPayload
@@ -220,73 +217,50 @@ export function App() {
 
   // Unified Dual-Theme System: Cobalto | Neon scuro (persisted)
   const [orbitTheme, setOrbitTheme] = useState<OrbitThemeId>(() => loadOrbitTheme());
-  const [audioEnabled, setAudioEnabled] = useState<boolean>(() => audioNotifier.isEnabled());
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [prefsOpen, setPrefsOpen] = useState(false);
-  const prefsRef = useRef<HTMLDivElement>(null);
+  // Reversible Layout Mode: Originale | Forma Clean | Forma Cosmos
+  const [orbitLayout, setOrbitLayout] = useState<OrbitLayoutId>(() => loadOrbitLayout());
 
   // Active Sidebar Section
-  const initialSectionParam = params.get('section') as SidebarSectionId | null;
+  const requestedSection = params.get('section');
+  const initialSectionParam = (requestedSection === 'orbit-form' || requestedSection === 'overview' ? 'projects' : requestedSection) as SidebarSectionId | null;
   const [sidebarSection, setSidebarSection] = useState<SidebarSectionId>(
     initialSectionParam || 'projects'
   );
+  useEffect(() => {
+    if (requestedSection === 'overview') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('section', 'projects');
+      window.history.replaceState(null, '', url.toString());
+    }
+  }, []);
 
-  const [isAskSourceOpen, setIsAskSourceOpen] = useState<boolean>(
-    params.get('ask') === '1'
-  );
-
-  // Builder Modal state
-  const [builderParentTask, setBuilderParentTask] = useState<
-    RealTask | null | undefined
-  >(undefined);
-
-  // New Project Modal state
-  const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
   const [isCosmosZenOpen, setIsCosmosZenOpen] = useState(false);
-  const [newProjName, setNewProjName] = useState('');
-  const [newProjCode, setNewProjCode] = useState('');
-  const [newProjDesc, setNewProjDesc] = useState('');
-  const [newProjColor, setNewProjColor] = useState('#3b82f6');
-  const [newProjTemplate, setNewProjTemplate] = useState<
-    'form-full' | 'lean-4' | 'empty'
-  >('form-full');
+  const [cosmosVisible, setCosmosVisible] = useState(() => {
+    try { return localStorage.getItem('orbit777-cosmos-visible') !== 'false'; } catch { return true; }
+  });
+  const toggleCosmosVisible = () => setCosmosVisible((visible) => {
+    try { localStorage.setItem('orbit777-cosmos-visible', String(!visible)); } catch { /* storage unavailable */ }
+    return !visible;
+  });
 
   useEffect(() => {
     applyOrbitTheme(orbitTheme);
   }, [orbitTheme]);
 
   useEffect(() => {
-    if (!prefsOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (prefsRef.current && !prefsRef.current.contains(e.target as Node)) {
-        setPrefsOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPrefsOpen(false);
-    };
-    document.addEventListener('mousedown', onDocClick);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [prefsOpen]);
+    applyOrbitLayout(orbitLayout);
+  }, [orbitLayout]);
 
-  const todayDisplay = useMemo(
-    () =>
-      new Date().toLocaleDateString('it-IT', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-    []
-  );
+  const handleLayoutChange = (nextLayout: OrbitLayoutId) => {
+    setOrbitLayout(nextLayout);
+    applyOrbitLayout(nextLayout, true);
+  };
 
   const handleSectionChange = (nextSec: SidebarSectionId) => {
-    setSidebarSection(nextSec);
+    const destination = nextSec === 'overview' ? 'projects' : nextSec;
+    setSidebarSection(destination);
     const url = new URL(window.location.href);
-    url.searchParams.set('section', nextSec);
+    url.searchParams.set('section', destination);
     window.history.replaceState(null, '', url.toString());
   };
 
@@ -467,16 +441,6 @@ export function App() {
     const target = mergedTasks.find((t) => t.id === taskId);
     if (!target) return;
     const nextDone = target.status !== 'Completato';
-    if (nextDone) {
-      const isCritical =
-        target.priority === 'Critica' ||
-        target.priority === 'Alta' ||
-        !target.parentId ||
-        target.id.includes('root') ||
-        target.wbsCode === '1' ||
-        target.wbsCode === '2';
-      audioNotifier.playMilestoneSound(isCritical);
-    }
     setOverlay((prev) => ({
       ...prev,
       taskPatches: {
@@ -523,26 +487,6 @@ export function App() {
         [taskId]: {
           ...(prev.taskPatches[taskId] || {}),
           formApproved: !target.formApproved,
-        },
-      },
-    }));
-  };
-
-  const handleToggleResourceLinkSandbox = (taskId: string, resourceId: string) => {
-    const target = mergedTasks.find((t) => t.id === taskId);
-    if (!target) return;
-    const current = target.formResourceIds || [];
-    const exists = current.includes(resourceId);
-    const nextIds = exists
-      ? current.filter((id) => id !== resourceId)
-      : [...current, resourceId];
-    setOverlay((prev) => ({
-      ...prev,
-      taskPatches: {
-        ...prev.taskPatches,
-        [taskId]: {
-          ...(prev.taskPatches[taskId] || {}),
-          formResourceIds: nextIds,
         },
       },
     }));
@@ -635,81 +579,6 @@ export function App() {
         [newId]: 'inbox',
       },
     }));
-  };
-
-  const handleCommitBuilderTasksSandbox = (
-    projectId: string,
-    parentTaskId: string | null,
-    draftNodes: {
-      tempId: string;
-      parentTempId: string | null;
-      title: string;
-      priority: Priority;
-      purpose: string;
-      alternatives: string;
-      procedure: string;
-      dontForget: string;
-      resourceIds: string[];
-      checklist: { id: string; text: string; done: boolean }[];
-      owner: string;
-      dueDate: string;
-    }[]
-  ) => {
-    const idMap = new Map<string, string>();
-    draftNodes.forEach((d, idx) => {
-      idMap.set(d.tempId, `sandbox-b-${Date.now()}-${idx}`);
-    });
-
-    const pTasks = mergedTasks.filter((t) => t.projectId === projectId);
-    const parentNode = parentTaskId
-      ? pTasks.find((t) => t.id === parentTaskId)
-      : null;
-    const basePrefix = parentNode
-      ? `${parentNode.wbsCode}.${
-          pTasks.filter((t) => t.parentId === parentNode.id).length + 1
-        }`
-      : `${pTasks.filter((t) => t.parentId === null).length + 1}`;
-
-    const created: RealTask[] = draftNodes.map((d, idx) => {
-      const realId = idMap.get(d.tempId)!;
-      const realParentId = d.parentTempId
-        ? idMap.get(d.parentTempId) || parentTaskId
-        : parentTaskId;
-      const wbsCode = idx === 0 ? basePrefix : `${basePrefix}.${idx}`;
-
-      return {
-        id: realId,
-        projectId,
-        parentId: realParentId,
-        wbsCode,
-        title: d.title || 'Nuovo Ramo Operativo',
-        description: d.purpose,
-        priority: d.priority,
-        status: 'In corso',
-        progressPercentage: 25,
-        owner: d.owner || 'Tu',
-        notes: '',
-        dueDate: d.dueDate || undefined,
-        checklist: d.checklist,
-        formResourceIds: d.resourceIds,
-        formContent: {
-          purpose: d.purpose,
-          alternatives: d.alternatives,
-          procedure: d.procedure,
-          dontForget: d.dontForget,
-        },
-      };
-    });
-
-    setOverlay((prev) => ({
-      ...prev,
-      createdTasks: [...prev.createdTasks, ...created],
-    }));
-
-    if (created[0]) {
-      setActiveProjectId(projectId);
-      setSelectedTaskId(created[0].id);
-    }
   };
 
   const handleAddProjectNoteSandbox = (
@@ -1019,94 +888,6 @@ export function App() {
     });
   };
 
-  const handleCreateNewProject = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedName = newProjName.trim();
-    if (!trimmedName) return;
-    const code =
-      (newProjCode.trim() || trimmedName)
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '')
-        .slice(0, 6) || 'PRJ';
-    const newId = 'proj-777-' + Date.now();
-    const createdProj: RealProject = {
-      id: newId,
-      name: trimmedName,
-      code,
-      description:
-        newProjDesc.trim() ||
-        `Progetto ${trimmedName} strutturato con il metodo ORBIT › FORM`,
-      priority: 'Alta',
-      color: newProjColor,
-      createdAt: new Date().toISOString(),
-      active: true,
-    };
-
-    const generatedTasks: RealTask[] = [];
-    if (newProjTemplate === 'form-full') {
-      const systemTasks = generateOrbitSystemTasksForProject(
-        newId,
-        trimmedName,
-        code,
-        newProjDesc
-      );
-      generatedTasks.push(...systemTasks);
-    } else if (newProjTemplate === 'lean-4') {
-      const leanTasks = generateLean4TasksForProject(
-        newId,
-        trimmedName,
-        code,
-        newProjDesc
-      );
-      generatedTasks.push(...leanTasks);
-    }
-
-    const initialNotes = [
-      {
-        id: `${newId}-note-init`,
-        kind: 'Decisione',
-        text: `Avvio del progetto ${trimmedName} (${code}): architettura strutturata secondo il sistema ORBIT › FORM a 6 macro-pilastri (Core Shell, Dashboard Cockpit, Projects Workbench, Resource Hub, AI Agents/MCP, Test & Collaudo).`,
-        at: new Date().toISOString(),
-        tags: ['Avvio', 'Architettura', 'ORBIT FORM'],
-        confirmedToForm: true,
-      },
-    ];
-
-    const initialHandoffs = [
-      {
-        id: `${newId}-handoff-chatgpt`,
-        title: `ChatGPT Plus · Bridge Connesso a ${trimmedName}`,
-        aiModel: `ChatGPT Plus (${code})`,
-        text: `Bridge ChatGPT Plus sincronizzato con il progetto ${trimmedName} (ID: ${newId}). Albero WBS e schede Form Progetto strutturati secondo il sistema a 6 pilastri ORBIT › FORM. Regola Obsidian 15px attiva.`,
-        createdAt: new Date().toISOString(),
-      },
-    ];
-
-    setOverlay((prev) => ({
-      ...prev,
-      createdProjects: [...(prev.createdProjects || []), createdProj],
-      createdTasks: [...prev.createdTasks, ...generatedTasks],
-      extraNotesByProject: {
-        ...prev.extraNotesByProject,
-        [newId]: initialNotes,
-      },
-      extraHandoffsByProject: {
-        ...prev.extraHandoffsByProject,
-        [newId]: initialHandoffs,
-      },
-    }));
-
-    setActiveProjectId(newId);
-    if (generatedTasks[0]) {
-      setSelectedTaskId(generatedTasks[0].id);
-    }
-    setNewProjName('');
-    setNewProjCode('');
-    setNewProjDesc('');
-    setIsNewProjectModalOpen(false);
-    handleSectionChange('projects');
-  };
-
   const hasSandboxChanges =
     (overlay.createdProjects?.length || 0) > 0 ||
     (overlay.deletedProjectIds?.length || 0) > 0 ||
@@ -1117,256 +898,42 @@ export function App() {
     Object.keys(overlay.extraNotesByProject).length > 0 ||
     Object.keys(overlay.extraHandoffsByProject).length > 0;
 
-  const sectionHeaderMeta: Record<SidebarSectionId, { title: string; sub: string }> = {
-    overview: {
-      title: 'ORBIT GENERAL DASHBOARD',
-      sub: 'Vista generale su tutti i progetti',
-    },
-    projects: {
-      title: 'ORBIT – PROGETTI',
-      sub: activeProject ? `Progetto: ${activeProject.name}` : 'Area progetti operativa',
-    },
-    'tasks-global': {
-      title: 'ORBIT – TASKS',
-      sub: `${allUserProjectTasks.length} attività operative`,
-    },
-    'resource-hub': {
-      title: 'ORBIT – RESOURCE HUB',
-      sub: `${catalog.length} risorse collegate`,
-    },
-    'trading-vault': {
-      title: 'ORBIT – AI TRADING VAULT',
-      sub: 'Playbook, prompt e catena operativa dei tuoi agenti AI',
-    },
-    'ai-wizard': {
-      title: 'ORBIT – AI WIZARD',
-      sub: 'Assistente e orchestrazione progetti',
-    },
-    'ai-guardian': {
-      title: 'ORBIT – AI GUARDIAN',
-      sub: 'Controllo qualità, rischi e coerenza',
-    },
-    'mcp-hub': {
-      title: 'ORBIT – MCP HUB',
-      sub: 'Connettori e integrazioni locali',
-    },
-    'orbit-form': {
-      title: 'ORBIT – BASE FORM',
-      sub: 'Guida e architettura base per avviare nuovi progetti',
-    },
-  };
-
-  const currentHeader = sectionHeaderMeta[sidebarSection];
   const isFixedFitSection =
-    sidebarSection === 'overview' ||
-    sidebarSection === 'projects' ||
-    sidebarSection === 'orbit-form' ||
-    sidebarSection === 'trading-vault';
+    orbitLayout === 'classic' &&
+    (sidebarSection === 'projects' ||
+      sidebarSection === 'orbit-form' ||
+      sidebarSection === 'trading-vault');
 
-  // Temporarily hidden from left rail (kept fully intact for future re-enable)
-  const hiddenSidebarSections = new Set<SidebarSectionId>([
-    'overview',
-    'tasks-global',
-    'ai-wizard',
-    'ai-guardian',
-  ]);
-
-  const allRailNavItems: Array<{
+  const topNavItems: Array<{
     id: SidebarSectionId;
     label: string;
     icon: React.ReactNode;
-    count?: number;
   }> = [
-    { id: 'overview', label: 'Dashboard', icon: <LayoutGrid size={20} /> },
-    { id: 'projects', label: 'Projects', icon: <Folder size={20} />, count: userProjects.length },
-    { id: 'tasks-global', label: 'Tasks', icon: <CheckSquare size={20} />, count: allUserProjectTasks.length },
-    { id: 'orbit-form', label: 'BASE FORM', icon: <FileText size={20} /> },
-    { id: 'resource-hub', label: 'Resource Hub', icon: <Layers size={20} />, count: catalog.length },
-    { id: 'trading-vault', label: 'Trading Vault', icon: <TrendingUp size={20} /> },
-    { id: 'mcp-hub', label: 'MCP Hub', icon: <Box size={20} /> },
-    { id: 'ai-wizard', label: 'AI Wizard', icon: <Sparkles size={20} /> },
-    { id: 'ai-guardian', label: 'AI Guardian', icon: <ShieldCheck size={20} /> },
+    { id: 'projects', label: 'Projects', icon: <Folder size={14} /> },
+    { id: 'trading-vault', label: 'Website', icon: <TrendingUp size={14} /> },
+    { id: 'resource-hub', label: 'Resource Hub', icon: <Layers size={14} /> },
+    { id: 'builder', label: 'Builder', icon: <PanelsTopLeft size={14} /> },
+    { id: 'mcp-hub', label: 'MCP Hub', icon: <Box size={14} /> },
+    { id: 'qna-hub', label: 'Q&A Hub', icon: <MessageCircleQuestion size={14} /> },
   ];
-  const railNavItems = allRailNavItems.filter(
-    (item) => !hiddenSidebarSections.has(item.id)
-  );
 
   return (
     <div
-      className={`orb-shell orb777-shell ${isCosmosZenOpen ? 'is-cosmos-zen' : ''}`}
+      className={`orb-shell orb777-shell ${isCosmosZenOpen ? 'is-cosmos-zen' : ''} ${cosmosVisible ? '' : 'is-cosmos-hidden'}`}
       data-route={sidebarSection}
     >
       <LivingCosmos
         open={isCosmosZenOpen}
         onClose={() => setIsCosmosZenOpen(false)}
+        visible={cosmosVisible}
+        onToggleVisible={toggleCosmosVisible}
         summary={{
           label: 'ORBIT 777 · Stato Globale',
           value: `${allUserProjectTasks.filter((t) => t.status === 'Completato').length}/${allUserProjectTasks.length} task · ${userProjects.length} progetti`,
         }}
       />
-
-      {mobileNavOpen && (
-        <div
-          className="orb-rail-backdrop"
-          aria-hidden="true"
-          onClick={() => setMobileNavOpen(false)}
-        />
-      )}
-
-      {/* ── NARROW VERTICAL FLOATING SIDEBAR (Unified ORBIT Rail) ── */}
-      <aside
-        className={`orb-rail ${mobileNavOpen ? 'is-open' : ''}`}
-        aria-label="Navigazione principale ORBIT 777"
-      >
-        <div className="orb-rail-top">
-          <button
-            type="button"
-            className="orb-rail-logo"
-            onClick={() => {
-              handleSectionChange('projects');
-              setMobileNavOpen(false);
-            }}
-            title="ORBIT — Projects"
-            aria-label="ORBIT — Torna a Projects"
-          >
-            <OrbitPlanetMark size={30} />
-          </button>
-
-          <button
-            type="button"
-            className="orb-rail-mobile-close"
-            onClick={() => setMobileNavOpen(false)}
-            aria-label="Chiudi navigazione"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <nav className="orb-rail-nav" aria-label="Sezioni ORBIT">
-          {railNavItems.map((item) => {
-            const active = sidebarSection === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`orb-rail-item ${active ? 'is-active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-                aria-label={item.label}
-                title={item.count !== undefined ? `${item.label} (${item.count})` : item.label}
-                onClick={() => {
-                  handleSectionChange(item.id);
-                  setMobileNavOpen(false);
-                }}
-              >
-                <span className="orb-rail-icon">{item.icon}</span>
-                <span className="orb-rail-tooltip" aria-hidden="true">
-                  {item.label}
-                  {typeof item.count === 'number' && item.count > 0 ? ` (${item.count})` : ''}
-                </span>
-                <span className="orb-rail-mobile-label">{item.label}</span>
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            className="orb-rail-item"
-            aria-label={`Sincronizza Shared r${snapshot.revision}`}
-            title={`ORBIT › INFO · Shared r${snapshot.revision} (Clicca per sincronizzare)`}
-            onClick={refreshReadOnlySnapshot}
-          >
-            <span className="orb-rail-icon">
-              <Info size={20} />
-            </span>
-            <span className="orb-rail-tooltip" aria-hidden="true">
-              Sync Shared r{snapshot.revision}
-            </span>
-            <span className="orb-rail-mobile-label">ORBIT › INFO</span>
-          </button>
-        </nav>
-
-        <div className="orb-rail-bottom" ref={prefsRef}>
-          <button
-            type="button"
-            className={`orb-rail-avatar ${prefsOpen ? 'is-open' : ''}`}
-            aria-expanded={prefsOpen}
-            aria-label="Preferenze tema e sincronizzazione"
-            title={`ORBIT 777 · Shared r${snapshot.revision}`}
-            onClick={() => setPrefsOpen((v) => !v)}
-          >
-            <span>G</span>
-            <i
-              className={`orb-rail-sync-indicator ${isSyncingLive ? 'is-warn' : 'is-ok'}`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {prefsOpen && (
-            <div className="orb-prefs-popover" role="menu" aria-label="Preferenze ORBIT 777">
-              <div className="orb-pop-head">
-                <strong>ORBIT 777</strong>
-                <span className="orb-pop-sync">Shared · r{snapshot.revision}</span>
-              </div>
-
-              <div className="orb-pop-section">
-                <span className="orb-pop-label">TEMA VISIVO</span>
-                <div className="orb-pop-theme-grid">
-                  {ORBIT_THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={`orb-pop-theme-btn ${orbitTheme === t.id ? 'is-active' : ''}`}
-                      onClick={() => setOrbitTheme(t.id)}
-                    >
-                      <span
-                        className="orb-pop-swatch"
-                        style={{
-                          background: `linear-gradient(135deg, ${t.swatch}, ${t.accentSwatch})`,
-                        }}
-                      />
-                      <span>{t.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="orb-pop-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    refreshReadOnlySnapshot();
-                    setPrefsOpen(false);
-                  }}
-                >
-                  <RefreshCw size={13} /> Sync r{snapshot.revision}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsNewProjectModalOpen(true);
-                    setPrefsOpen(false);
-                  }}
-                >
-                  <Plus size={13} /> Progetto
-                </button>
-              </div>
-
-              {hasSandboxChanges && (
-                <button
-                  type="button"
-                  className="orb-pop-undo"
-                  onClick={() => {
-                    setOverlay(EMPTY_OVERLAY);
-                    setPrefsOpen(false);
-                  }}
-                >
-                  <RotateCcw size={12} /> Reset Sandbox
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </aside>
+      {backupOpen && <BackupHistory onClose={() => setBackupOpen(false)} />}
+      {blueprintOpen && <FolderBlueprintModal onClose={() => setBlueprintOpen(false)} />}
 
       {/* ── MAIN WORKSPACE COLUMN ── */}
       <div className="orb-workspace-col orb777-workspace">
@@ -1374,33 +941,72 @@ export function App() {
           <div className="orb-topbar-left">
             <button
               type="button"
-              className="orb-mobile-menu-btn"
-              aria-label="Apri menu navigazione"
-              onClick={() => setMobileNavOpen(true)}
+              className="orb-topbar-logo-btn"
+              aria-label="ORBIT · Riepilogo progetti e website"
+              title="ORBIT · Riepilogo cose da fare (in arrivo)"
+              onClick={() => handleSectionChange('projects')}
             >
-              <Menu size={18} />
+              <OrbitPlanetMark size={24} />
             </button>
-
-            <button
-              type="button"
-              className="orb-topbar-brand"
-              onClick={() => handleSectionChange('overview')}
-              title="ORBIT 777 — Dashboard Generale"
-            >
-              <OrbitPlanetMark size={20} />
-              <span className="orb-topbar-brand-word">ORBIT</span>
-            </button>
-
-            <span className="orb-topbar-sep" aria-hidden="true" />
-
-            <div className="orb-topbar-context">
-              <strong className="orb-topbar-title">{currentHeader.title}</strong>
-              <span className="orb-topbar-sep orb-topbar-sep--sub" aria-hidden="true" />
-              <span className="orb-topbar-subtitle">{currentHeader.sub}</span>
-            </div>
+            <nav className="orb-topnav-dock" aria-label="Sezioni ORBIT">
+              {topNavItems.map((item) => {
+                const active = sidebarSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`orb-topnav-item ${active ? 'is-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => handleSectionChange(item.id)}
+                  >
+                    <span className="orb-topnav-icon" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    <span className="orb-topnav-label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
+          {/* Portal slot for Projects/Website quick-add buttons between nav dock and Forma/Classico */}
+          <div id="orb-topbar-quickadd-slot" className="orb-topbar-quickadd-slot" />
+
           <div className="orb-topbar-right">
+            {/* Compact Layout Switcher: Forma Cosmos (default) | Classico (original backup) */}
+            <div
+              className="orb-layout-switch"
+              role="group"
+              aria-label="Selettore layout ORBIT"
+              title="Passa tra Forma Cosmos e il layout Classico originale"
+            >
+              {ORBIT_LAYOUTS.map((item) => {
+                const active = orbitLayout === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    title={item.desc}
+                    className={`orb-layout-pill ${active ? 'is-active' : ''}`}
+                    onClick={() => handleLayoutChange(item.id)}
+                  >
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button type="button" className="orb777-topbar-btn" aria-label="Backup automatici" title="Backup automatici" onClick={() => setBackupOpen(true)}><ShieldCheck size={16} /></button>
+            <button
+              type="button"
+              className={`orb777-topbar-btn ${blueprintOpen ? 'is-active' : ''}`}
+              aria-label="Modello di riferimento cartelle"
+              title="Modello di riferimento cartelle e card (guida interattiva)"
+              onClick={() => setBlueprintOpen((v) => !v)}
+            >
+              <LayoutTemplate size={16} />
+            </button>
             {hasSandboxChanges && (
               <button
                 type="button"
@@ -1412,32 +1018,27 @@ export function App() {
               </button>
             )}
 
-            <button
-              type="button"
-              className="orb777-topbar-btn"
-              onClick={() => setBuilderParentTask(effectiveSelectedTask)}
-              title="Crea nuova attività o ramo WBS"
-            >
-              <Plus size={13} /> Rami
-            </button>
-
-            <button
-              type="button"
-              className={`orb777-topbar-btn ${isAskSourceOpen ? 'is-active' : ''}`}
-              onClick={() => setIsAskSourceOpen((v) => !v)}
-              title="Apri pannello Ask Source (Resource Hub)"
-            >
-              <FolderGit2 size={13} /> Ask Source
-            </button>
-
-            <button
-              type="button"
-              className={`orb777-topbar-btn orb777-cosmos-trigger ${isCosmosZenOpen ? 'is-active' : ''}`}
-              onClick={() => setIsCosmosZenOpen((v) => !v)}
-              title="Apri Living Cosmos Zen Mode (controlli animazione, vortice, parallax e audio)"
-            >
-              <Sparkles size={13} /> Cosmos
-            </button>
+            <div className="orb777-cosmos-group" role="group" aria-label="Controlli Cosmos">
+              <button
+                type="button"
+                className={`orb777-cosmos-group-btn orb777-cosmos-trigger ${isCosmosZenOpen ? 'is-active' : ''}`}
+                onClick={() => setIsCosmosZenOpen((v) => !v)}
+                aria-label="Living Cosmos Zen Mode"
+                title="Apri Living Cosmos Zen Mode (controlli animazione, vortice, parallax e audio)"
+              >
+                <Sparkles size={14} />
+              </button>
+              <button
+                type="button"
+                className={`orb777-cosmos-group-btn ${cosmosVisible ? 'is-active' : ''}`}
+                onClick={toggleCosmosVisible}
+                aria-pressed={cosmosVisible}
+                aria-label={cosmosVisible ? 'Nascondi sfondo Cosmos' : 'Mostra sfondo Cosmos'}
+                title={cosmosVisible ? 'Nascondi sfondo Cosmos: nero uniforme' : 'Mostra sfondo Cosmos'}
+              >
+                {cosmosVisible ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
 
             {/* Global Dual-Theme Selector: Cobalto | Neon scuro */}
             <div
@@ -1454,6 +1055,7 @@ export function App() {
                     type="button"
                     aria-pressed={active}
                     aria-label={`Tema: ${t.label}`}
+                    title={t.label}
                     className={`orb-theme-pill ${active ? 'is-active' : ''}`}
                     onClick={() => setOrbitTheme(t.id)}
                   >
@@ -1462,123 +1064,22 @@ export function App() {
                       style={{ backgroundColor: t.swatch }}
                       aria-hidden="true"
                     />
-                    <span>{t.label}</span>
                   </button>
                 );
               })}
             </div>
-
-            <span className="orb-topbar-date" title="Data odierna">
-              <Calendar size={13} />
-              <span>{todayDisplay}</span>
-            </span>
-
-            <span className="orb-topbar-sep orb-topbar-sep--right" aria-hidden="true" />
-
-            {/* Audio Feedback Toggle for Milestone & Task completion */}
-            <button
-              type="button"
-              className={`orb-topbar-icon-btn ${audioEnabled ? 'is-active' : 'is-muted'}`}
-              title={
-                audioEnabled
-                  ? 'Notifiche audio milestone: Attive (clicca per disattivare)'
-                  : 'Notifiche audio milestone: Disattivate (clicca per attivare)'
-              }
-              aria-label="Toggle Audio Notifiche Milestone"
-              onClick={() => {
-                const next = audioNotifier.toggleEnabled();
-                setAudioEnabled(next);
-              }}
-            >
-              {audioEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-            </button>
-
-            <button
-              type="button"
-              className="orb-topbar-icon-btn"
-              title={`AI Guardian & Sync (Shared r${snapshot.revision})`}
-              aria-label="Notifiche e Guardian"
-              onClick={() => handleSectionChange('ai-guardian')}
-            >
-              <Bell size={15} />
-              <span className="orb-topbar-bell-dot" />
-            </button>
-
-            <button
-              type="button"
-              className="orb-topbar-account"
-              onClick={() => setIsNewProjectModalOpen(true)}
-              title="Nuovo Progetto / Account"
-              aria-label="OP - Account e Nuovo Progetto"
-            >
-              OP
-            </button>
           </div>
         </header>
 
         <div className="orb777-stage-split">
           <div className={`orb777-primary-viewport ${isFixedFitSection ? 'is-fixed-fit' : ''}`}>
-            {/* 1 · OVERVIEW (Unified 3-Band ORBIT General Dashboard) */}
-            {sidebarSection === 'overview' && (
-              <OverviewCardsView
-                projects={userProjects}
-                allTasks={allUserProjectTasks}
-                studioByProject={mergedStudioByProject}
-                catalogCount={catalog.length}
-                onOpenProjectPanoramica={(pid) => {
-                  setActiveProjectId(pid);
-                  handleSectionChange('projects');
-                }}
-                onOpenBuilderForProject={(pid) => {
-                  setActiveProjectId(pid);
-                  setBuilderParentTask(null);
-                }}
-                onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
-                onToggleTaskDoneSandbox={handleToggleTaskDoneSandbox}
-                onQuickAddTaskSandbox={handleQuickAddTaskSandbox}
-                onAddProjectNoteSandbox={handleAddProjectNoteSandbox}
-                onNavigateSection={handleSectionChange}
-                onOpenTaskInProject={(tid, pid) => {
-                  setActiveProjectId(pid);
-                  setSelectedTaskId(tid);
-                  handleSectionChange('projects');
-                }}
-              />
-            )}
-
-            {/* 2 · PROJECTS (Immagini 2..11: 2.1 Panoramica, 2.2 Form, 2.3 Tasks, 2.4 Note, 2.5 Canvas, 2.6 Memoria/Dati/Servizi) */}
-            {sidebarSection === 'projects' && activeProject && provaProject && (
-              <ProjectsWorkspaceView
-                activeProject={activeProject}
-                allProjects={userProjects}
-                provaProject={provaProject}
-                allTasks={allUserProjectTasks}
-                studioByProject={mergedStudioByProject}
-                catalog={catalog}
-                selectedTaskId={effectiveSelectedTask?.id || ''}
-                taskLaneOverrides={overlay.taskLanes}
-                onSelectProject={(pid) => setActiveProjectId(pid)}
-                onSelectTask={(tid) => setSelectedTaskId(tid)}
-                onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
-                onOpenBuilder={(parent) => setBuilderParentTask(parent)}
-                onOpenAskSourceDrawer={() => setIsAskSourceOpen(true)}
-                onUpdateFormSectionSandbox={handleUpdateFormSectionSandbox}
-                onToggleApproveFormSandbox={handleToggleApproveFormSandbox}
-                onToggleResourceLinkSandbox={handleToggleResourceLinkSandbox}
-                onToggleChecklistItemSandbox={handleToggleChecklistItemSandbox}
-                onAddChecklistItemSandbox={handleAddChecklistItemSandbox}
-                onToggleTaskDoneSandbox={handleToggleTaskDoneSandbox}
-                onSetTaskLaneSandbox={handleSetTaskLaneSandbox}
-                onQuickAddTaskSandbox={handleQuickAddTaskSandbox}
-                onAddProjectNoteSandbox={handleAddProjectNoteSandbox}
-                onConfirmNoteToFormSandbox={handleConfirmNoteToFormSandbox}
-                onDeleteNoteSandbox={handleDeleteNoteSandbox}
-                onAddAiHandoffSandbox={handleAddAiHandoffSandbox}
-                customGalleryByNode={overlay.customGalleryByNode || snapshot.customGalleryByNode || {}}
-                onUpdateCustomGallery={handleUpdateCustomGallery}
-                onCommitWorkbenchChanges={handleCommitWorkbenchChanges}
-              />
-            )}
+            {/* Projects uses the project entries stored by Trading Vault. */}
+            {sidebarSection === 'projects' &&
+              (orbitLayout === 'covers' ? (
+                <OrbitCoversView entryMode="project" />
+              ) : (
+                <TradingVaultView entryMode="project" orbitLayout={orbitLayout} />
+              ))}
 
             {/* 3 · TASKS, 4 · RESOURCE HUB, 5 · AI WIZARD, 6 · AI GUARDIAN, 7 · MCP HUB */}
             {(sidebarSection === 'tasks-global' ||
@@ -1603,7 +1104,6 @@ export function App() {
                 onToggleChecklistItemSandbox={handleToggleChecklistItemSandbox}
                 onAddChecklistItemSandbox={handleAddChecklistItemSandbox}
                 onQuickAddTaskSandbox={handleQuickAddTaskSandbox}
-                onOpenBuilder={(parent) => setBuilderParentTask(parent)}
                 onOpenTaskInProject={(tid, pid) => {
                   setActiveProjectId(pid);
                   setSelectedTaskId(tid);
@@ -1613,226 +1113,18 @@ export function App() {
               />
             )}
 
-            {/* 8 · BASE FORM (Guida e struttura base per avviare nuovi progetti) */}
-            {sidebarSection === 'orbit-form' && (
-              <BaseFormView
-                catalog={catalog}
-                onOpenNewProjectModal={(template) => {
-                  setNewProjTemplate(template);
-                  setIsNewProjectModalOpen(true);
-                }}
-              />
-            )}
-
             {/* 9 · AI TRADING VAULT (Flip-Card Playbook + Spotlight + Catena AI) */}
-            {sidebarSection === 'trading-vault' && <TradingVaultView />}
+            {sidebarSection === 'trading-vault' &&
+              (orbitLayout === 'covers' ? (
+                <OrbitCoversView entryMode="website" />
+              ) : (
+                <TradingVaultView entryMode="website" orbitLayout={orbitLayout} />
+              ))}
+            {sidebarSection === 'builder' && <OverviewBuilder onUse={(type) => handleSectionChange(type === 'project' ? 'projects' : 'trading-vault')} />}
+            {sidebarSection === 'qna-hub' && <QnaHub />}
           </div>
-
-          <AskSourceDrawer
-            isOpen={isAskSourceOpen}
-            onClose={() => setIsAskSourceOpen(false)}
-            catalog={catalog}
-            totalRawResourcesCount={snapshot.resourceHub?.totalResources || 496}
-            activeTask={effectiveSelectedTask}
-            trashedResourceIds={overlay.trashedResourceIds}
-            onToggleLinkToActiveTask={(rid) => {
-              if (effectiveSelectedTask) {
-                handleToggleResourceLinkSandbox(effectiveSelectedTask.id, rid);
-              }
-            }}
-            onToggleTrashResourceSandbox={handleToggleTrashResourceSandbox}
-          />
         </div>
       </div>
-
-      {/* 4-Step FORM Builder Modal */}
-      <TaskBranchBuilderModal
-        isOpen={builderParentTask !== undefined}
-        onClose={() => setBuilderParentTask(undefined)}
-        projects={userProjects}
-        allTasks={allUserProjectTasks}
-        defaultProjectId={activeProject?.id || ''}
-        defaultParentTask={builderParentTask || null}
-        catalog={catalog}
-        onCommitCreatedTasksSandbox={handleCommitBuilderTasksSandbox}
-      />
-
-      {/* + CREA NUOVO PROJECT MODAL */}
-      {isNewProjectModalOpen && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setIsNewProjectModalOpen(false)}
-        >
-          <div
-            className="bento-card"
-            style={{
-              width: 'min(620px, 94vw)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16,
-              border: '1.5px solid var(--accent-primary)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <div>
-                <span className="builder-badge-lime">+ NUOVO PROJECT</span>
-                <h2 style={{ fontSize: 19, fontWeight: 800, marginTop: 6 }}>
-                  Crea un Nuovo Project in ORBIT 777
-                </h2>
-                <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                  Il nuovo progetto si aprirà direttamente in 2 · PROJECTS › 2.1 Panoramica
-                </p>
-              </div>
-              <button
-                type="button"
-                className="ask-close-btn"
-                onClick={() => setIsNewProjectModalOpen(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleCreateNewProject}
-              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-            >
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 140px',
-                  gap: 12,
-                }}
-              >
-                <label className="builder-field-label">
-                  <span>Nome del Progetto *</span>
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    placeholder="Es. SERRA, FORMA 2, NUOVA APP..."
-                    value={newProjName}
-                    onChange={(e) => setNewProjName(e.target.value)}
-                  />
-                </label>
-
-                <label className="builder-field-label">
-                  <span>Sigla (max 5)</span>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="Es. SERRA"
-                    value={newProjCode}
-                    onChange={(e) => setNewProjCode(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <label className="builder-field-label">
-                <span>Descrizione / Obiettivo del Progetto</span>
-                <input
-                  type="text"
-                  placeholder="Breve descrizione di cosa fa il progetto..."
-                  value={newProjDesc}
-                  onChange={(e) => setNewProjDesc(e.target.value)}
-                />
-              </label>
-
-              <label className="builder-field-label">
-                <span>Colore Identificativo</span>
-                <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                  {[
-                    ['#D4FF33', 'Lime Elettrico'],
-                    ['#38BDF8', 'Blu Cobalto'],
-                    ['#34D399', 'Smeraldo'],
-                    ['#A78BFA', 'Viola Cyber'],
-                    ['#F59E0B', 'Oro Caldo'],
-                    ['#FB7185', 'Corallo'],
-                  ].map(([hex, label]) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() => setNewProjColor(hex)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 8,
-                        border:
-                          newProjColor === hex
-                            ? `2px solid ${hex}`
-                            : '1px solid var(--border-subtle)',
-                        background: 'var(--bg-surface)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
-                        fontWeight: 700,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 10,
-                          height: 10,
-                          borderRadius: '50%',
-                          background: hex,
-                        }}
-                      />
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
-              </label>
-
-              <label className="builder-field-label">
-                <span>Struttura Iniziale dei Rami (Metodo ORBIT › FORM)</span>
-                <select
-                  value={newProjTemplate}
-                  onChange={(e) =>
-                    setNewProjTemplate(
-                      e.target.value as 'form-full' | 'lean-4' | 'empty'
-                    )
-                  }
-                >
-                  <option value="form-full">
-                    🏆 Sistema Ufficiale ORBIT › FORM (6 Pilastri, WBS Reale e Schede Form Complete)
-                  </option>
-                  <option value="lean-4">
-                    ⚡ Struttura Snella a 4 Sezioni (UI, Architettura, AI &amp; MCP, Test)
-                  </option>
-                  <option value="empty">
-                    📄 Progetto Vuoto (aggiungi tu i rami con + Task / Rami)
-                  </option>
-                </select>
-              </label>
-
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  gap: 10,
-                  marginTop: 8,
-                }}
-              >
-                <button
-                  type="button"
-                  className="btn-secondary-calm"
-                  onClick={() => setIsNewProjectModalOpen(false)}
-                >
-                  Annulla
-                </button>
-                <button type="submit" className="btn-primary-lime">
-                  <Plus size={15} /> Crea Nuovo Project
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

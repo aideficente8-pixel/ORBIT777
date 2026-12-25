@@ -2308,26 +2308,6 @@ body[data-theme="ivory"] .sb-rail-btn.active .sb-rail-icon {
   border-bottom: 1px solid #141c2c;
 }
 
-/* Ask Source Drawer & Builder Modal */
-.ask-source-drawer {
-  background: #090c14;
-  border-left: 1px solid #1c263c;
-}
-
-.builder-studio-modal {
-  background: #080c14;
-  border: 1px solid rgba(198, 249, 31, 0.38);
-  border-radius: var(--os-radius);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
-}
-
-.builder-badge-lime {
-  font-family: var(--os-font-mono);
-  background: rgba(198, 249, 31, 0.14);
-  border: 1px solid rgba(198, 249, 31, 0.45);
-  color: #c6f91f;
-}
-
 /* Light Ivory Theme Support for New Personal OS Deck Classes */
 body[data-theme="ivory"] .orbit777-sidebar {
   background: #ece8df;

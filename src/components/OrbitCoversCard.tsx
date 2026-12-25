@@ -663,6 +663,7 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
         const madreStatus = resolveSectionProgressStatus(section, allSections).status;
         const isMadreShowingAll = optionMultiSelectMode && selectedOptionIds.length === 0;
         const isMadreResettable = optionMultiSelectMode && selectedOptionIds.length > 0;
+        const childGroupLabel = depth === 1 ? 'Card' : 'Card/Option';
         return (
         <div
           data-ocv-role="madre"
@@ -676,8 +677,8 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
           title={
             optionMultiSelectMode
               ? isMadreResettable
-                ? 'Clicca per mostrare tutte le Card/Option'
-                : 'Tutte le Card/Option sono visibili'
+                ? `Clicca per mostrare tutte le ${childGroupLabel}`
+                : `Tutte le ${childGroupLabel} sono visibili`
               : undefined
           }
           onClick={optionMultiSelectMode ? () => onSelectMadre?.() : undefined}

@@ -1,0 +1,845 @@
+/* ============================================================================
+   ORBIT 777 — FORMA COSMOS LAYOUT (Default)
+   - Standalone floating Cosmic Glass cards directly over Living Cosmos
+     (no giant parent wrapper card around the workbench)
+   - Full-page natural scroll from top to bottom (topbar, sidebar, hero, cards
+     all move together with zero fixed panes blocking the viewport)
+   - Original ORBIT 777 remains 100% intact under data-orbit-layout="classic"
+   ============================================================================ */
+
+/* ── 1. COMPACT TOPBAR LAYOUT SWITCHER (Forma | Classico) ── */
+.orb-layout-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(10, 14, 28, 0.78);
+  border: 1px solid var(--orb-card-border, rgba(148, 163, 184, 0.34));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  flex-shrink: 0;
+}
+
+.orb-layout-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--orb-ink-3, #94a3b8);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.orb-layout-pill:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.orb-layout-pill.is-active {
+  background: var(--orb-pill-active-bg, #facc15);
+  color: var(--orb-pill-active-ink, #090d16);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+@media (max-width: 1680px) {
+  html[data-orbit-layout='forma-cosmos'] .orb-topbar {
+    gap: 6px !important;
+    padding: 10px 14px 16px !important;
+  }
+  html[data-orbit-layout='forma-cosmos'] .orb777-primary-viewport,
+  html[data-orbit-layout='forma-cosmos'] .orb777-primary-viewport.is-fixed-fit {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+  .orb-topbar-logo-btn {
+    height: 33px;
+  }
+  .orb-topbar-right {
+    gap: 5px;
+  }
+  .orb-topnav-dock {
+    gap: 2px;
+    padding: 2px;
+  }
+  .orb-topnav-item {
+    height: 27px;
+    padding: 0 7px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .tvw-topbar-quickadd-dock {
+    gap: 2px;
+    padding: 2px;
+  }
+  .tvw-topbar-quickadd-dock .tvw-sec-act-btn {
+    height: 25px;
+    padding: 0 7px;
+    gap: 3px;
+    font-size: 10.5px;
+  }
+  .orb777-topbar-btn {
+    height: 25px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .orb-theme-pill {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+  }
+  .orb-layout-pill {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+}
+
+/* ============================================================================
+   2. FORMA COSMOS TOKENS (Dual Theme Aware: Cobalto & Neon Scuro)
+   ============================================================================ */
+
+html[data-orbit-layout='forma-cosmos'] {
+  --forma-card-radius: 18px;
+  --forma-card-bg: rgba(8, 12, 24, 0.84);
+  --forma-card-border: rgba(148, 163, 184, 0.28);
+  --forma-card-border-hover: rgba(148, 163, 184, 0.48);
+  --forma-card-shadow: 0 16px 38px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --forma-card-blur: blur(18px);
+  --forma-divider: rgba(148, 163, 184, 0.18);
+}
+
+html[data-orbit-layout='forma-cosmos'][data-orbit-theme='cobalt'] {
+  --forma-card-bg: rgba(6, 13, 30, 0.86);
+  --forma-card-border: rgba(96, 165, 250, 0.44);
+  --forma-card-border-hover: rgba(147, 197, 253, 0.68);
+  --forma-card-shadow: 0 16px 38px rgba(0, 8, 28, 0.62), inset 0 1px 0 rgba(147, 197, 253, 0.15);
+  --forma-divider: rgba(96, 165, 250, 0.22);
+}
+
+html[data-orbit-layout='forma-cosmos'][data-orbit-theme='neon'] {
+  --forma-card-bg: rgba(7, 10, 20, 0.85);
+  --forma-card-border: rgba(255, 255, 255, 0.19);
+  --forma-card-border-hover: rgba(163, 255, 18, 0.48);
+  --forma-card-shadow: 0 16px 38px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --forma-divider: rgba(255, 255, 255, 0.12);
+}
+
+/* ============================================================================
+   3. FIXED TOPBAR + 90° LEFT SIDEBAR + CLIPPED CONTENT SCROLL BELOW TOP GAP
+   ============================================================================ */
+
+html[data-orbit-layout='forma-cosmos'] {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] body,
+html[data-orbit-layout='forma-cosmos'] #root {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .orb777-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .orb-workspace-col,
+html[data-orbit-layout='forma-cosmos'] .orb777-workspace {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* Topbar stays fixed above the scroll viewport; bottom padding preserves the clean gap */
+html[data-orbit-layout='forma-cosmos'] .orb-topbar {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  z-index: 120 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: 54px !important;
+  padding: 12px 22px 16px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  flex: 0 0 auto !important;
+  row-gap: 8px !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .orb777-stage-split {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  flex: 1 1 auto !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* Scroll happens strictly inside this viewport so content clips cleanly below the topbar gap */
+html[data-orbit-layout='forma-cosmos'] .orb777-primary-viewport,
+html[data-orbit-layout='forma-cosmos'] .orb777-primary-viewport.is-fixed-fit {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+  padding: 0 22px 56px !important;
+  display: block !important;
+}
+
+/* ============================================================================
+   4. PROJECTS & WEBSITE WORKBENCH — STANDALONE FLOATING CARDS OVER COSMOS
+   ============================================================================ */
+
+html[data-orbit-layout='forma-cosmos'] .tvw-root {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-split {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: 0 !important;
+  align-items: start !important;
+  gap: 14px !important;
+  grid-template-columns: clamp(340px, 27vw, 440px) minmax(0, 1fr);
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-split.is-left-collapsed {
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+
+/* Left Projects/Websites sidebar: pinned at top: 0 of the scroll viewport (90° corner under topbar gap) */
+html[data-orbit-layout='forma-cosmos'] .tvw-left-card {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40;
+  height: calc(100dvh - 82px) !important;
+  max-height: calc(100dvh - 82px) !important;
+  overflow: hidden !important;
+  align-self: start;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-left-card .tvw-tree-scroll {
+  overflow-y: auto !important;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* Dissolve the giant outer workbench card so every section stands on its own */
+html[data-orbit-layout='forma-cosmos'] .tvw-right-card,
+html[data-orbit-layout='forma-cosmos'] .tvw-right-card.is-edit-active {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  gap: 14px !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane,
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane.is-overview {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
+  flex: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 14px !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-stack {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: visible !important;
+  margin: 0 !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-stack > .tvw-sec-folder {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+/* Preserve 12-col Builder grid when active; flex stack otherwise */
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-stack > .tvw-sec-folder > .tvw-sec-body {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding: 0 !important;
+  gap: 14px !important;
+  overflow: visible !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-stack > .tvw-sec-folder > .tvw-sec-body:not(.is-builder-layout) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Ensure every card stays cleanly bounded within the viewport */
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-hero-header,
+html[data-orbit-layout='forma-cosmos'] .tvw-overview-page-head,
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-stack > .tvw-sec-folder > .tvw-sec-folder-head,
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media-notes,
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media,
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media-notes > .tvw-sec-substrip,
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-media-plain > .tvw-sec-substrip,
+html[data-orbit-layout='forma-cosmos'] .tvw-ov-notes-block,
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-substrip.tvw-resource-split-stack,
+html[data-orbit-layout='forma-cosmos'] .tvw-resource-sections-stack.tvw-resources-group,
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-tasks-panel,
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-substrip.tvw-folder-howto-panel,
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-card[data-builder-card='funzionamento'],
+html[data-orbit-layout='forma-cosmos'] .tvw-entity-desc-banner,
+html[data-orbit-layout='forma-cosmos'] .tvw-ai-bridge-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* ── Hero Card: Clean non-overlapping 2-row header (Identity + Actions / Full-width Folders) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-hero-header {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 18px 20px !important;
+  margin: 0 !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-hero-right-col {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  grid-template-rows: auto 1fr !important;
+  grid-template-areas:
+    'identity actions'
+    'folders folders' !important;
+  align-content: start !important;
+  column-gap: 12px;
+  row-gap: 7px;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-hero-row-top {
+  padding-right: 0 !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-hero-right-col > .tvw-wb-top-actions {
+  position: static !important;
+  grid-area: actions;
+  align-self: start;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-hero-right-col .tvw-expand-all-action {
+  flex-basis: auto !important;
+  margin-left: 0 !important;
+  padding: 6px 11px !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  border-radius: 10px !important;
+  background: rgba(15, 23, 42, 0.56) !important;
+  color: #cbd5e1 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-hero-right-col .tvw-expand-all-action:hover {
+  border-color: var(--orb-accent-border, rgba(196, 248, 83, 0.55)) !important;
+  color: var(--orb-accent-bright, #e4ff9c) !important;
+}
+
+/* ── Inline Edit / Create / Cover Editor Cards ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-inline-create-box,
+html[data-orbit-layout='forma-cosmos'] .tvw-edit-meta-bar,
+html[data-orbit-layout='forma-cosmos'] .tvw-new-section-box,
+html[data-orbit-layout='forma-cosmos'] .tvw-cover-editor {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+}
+
+/* ── Overview Strip & Active Folder Header Card ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-overview-page-head,
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-stack > .tvw-sec-folder > .tvw-sec-folder-head {
+  border-radius: 16px !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 13px 18px !important;
+  margin: 0 !important;
+}
+
+/* ── Cover + Note Row (2 Independent Cards Side by Side) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media-notes {
+  display: grid !important;
+  grid-template-columns: minmax(300px, 42%) minmax(0, 1fr);
+  gap: 14px !important;
+  align-items: start !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media {
+  width: fit-content !important;
+  max-width: 100% !important;
+  border-radius: var(--forma-card-radius) !important;
+  background: transparent !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media:has(.tvw-project-folder-media-empty) {
+  width: 100% !important;
+  background: var(--forma-card-bg) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 14px !important;
+}
+
+/* ── Note Card (Folder & Overview) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media-notes > .tvw-sec-substrip,
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-media-plain > .tvw-sec-substrip,
+html[data-orbit-layout='forma-cosmos'] .tvw-ov-notes-block {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-ov-note-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-ov-note-row {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* ── Risorse Card (Folder & Overview) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-substrip.tvw-resource-split-stack,
+html[data-orbit-layout='forma-cosmos'] .tvw-resource-sections-stack.tvw-resources-group {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid rgba(244, 114, 182, 0.36) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+}
+
+/* ── Tasks Card (Folder & Overview) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-tasks-panel,
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane.is-overview > .tvw-sec-card[data-builder-card='tasks'] {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid rgba(250, 204, 21, 0.38) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+/* ── Come Usarlo Card (Folder & Overview) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-substrip.tvw-folder-howto-panel,
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane.is-overview > .tvw-sec-card[data-builder-card='howto'] {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+/* ── Funzionamento Card (Folder & Overview) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-card[data-builder-card='funzionamento'],
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane.is-overview > .tvw-sec-card[data-builder-card='funzionamento'] {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid rgba(52, 211, 153, 0.4) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+/* ── Descrizione Banner (Folder & Overview) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-entity-desc-banner {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid rgba(163, 255, 18, 0.34) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 14px 18px !important;
+  margin: 0 !important;
+}
+
+/* ── AI / MCP Card ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-ai-bridge-card {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid rgba(168, 85, 247, 0.42) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+/* Clean unified header/body styling across ALL standalone cards (no mismatched inner header strip!) */
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane [data-builder-card] > :is(.tvw-sec-head, .tvw-sec-folder-head, .tvw-section-head, .tvw-resources-group-title),
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-body [data-builder-card] > :is(.tvw-sec-head, .tvw-sec-folder-head, .tvw-section-head, .tvw-resources-group-title),
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane [data-builder-card='notes'] .tvw-ni-col > .tvw-section-head,
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-body [data-builder-card='notes'] .tvw-ni-col > .tvw-section-head,
+html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media-notes > .tvw-sec-substrip .tvw-ni-col > .tvw-section-head,
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-media-plain > .tvw-sec-substrip .tvw-ni-col > .tvw-section-head,
+html[data-orbit-layout='forma-cosmos'] .tvw-ov-notes-block .tvw-ni-col > .tvw-section-head {
+  background: transparent !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 0 12px !important;
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Remove floating bottom divider when a card is collapsed (only header visible) */
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-tasks-panel:not(.is-open) > :is(.tvw-sec-head, .tvw-sec-folder-head),
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-card[data-builder-card='funzionamento']:not(.is-open) > :is(.tvw-sec-head, .tvw-sec-folder-head),
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane.is-overview > .tvw-sec-card:not(.is-open) > :is(.tvw-sec-head, .tvw-sec-folder-head),
+html[data-orbit-layout='forma-cosmos'] .tvw-ai-bridge-card:not(.is-open) > :is(.tvw-sec-head, .tvw-sec-folder-head),
+html[data-orbit-layout='forma-cosmos'] .tvw-resources-group.is-collapsed > .tvw-resources-group-title,
+html[data-orbit-layout='forma-cosmos'] .tvw-resource-split-stack.is-collapsed > .tvw-resources-group-title,
+html[data-orbit-layout='forma-cosmos'] .tvw-ni-col.is-notes > .tvw-section-head:last-child,
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-howto-panel > .tvw-section-head:last-child {
+  padding-bottom: 0 !important;
+  border-bottom: 0 !important;
+}
+
+/* Keep inner bodies flush with the outer standalone card padding */
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-tasks-panel > .tvw-sec-body,
+html[data-orbit-layout='forma-cosmos'] .tvw-sec-card[data-builder-card='funzionamento'] > .tvw-workings-body,
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane.is-overview > .tvw-sec-card[data-builder-card='tasks'] > .tvw-sec-body,
+html[data-orbit-layout='forma-cosmos'] .tvw-wb-pane.is-overview > .tvw-sec-card[data-builder-card='howto'] > .tvw-sec-body,
+html[data-orbit-layout='forma-cosmos'] .tvw-ai-bridge-card > .tvw-sec-body,
+html[data-orbit-layout='forma-cosmos'] .is-builder-layout > [data-builder-card='notes'] .tvw-ov-notes-list {
+  padding: 12px 0 0 !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .is-builder-layout > [data-builder-card='resources'] > .tvw-resource-subgroup {
+  margin: 12px 0 0 !important;
+}
+
+/* Builder Saved Layouts keep their card styling consistent with Forma Cosmos */
+html[data-orbit-layout='forma-cosmos'] .is-builder-layout > [data-builder-card]:not([data-builder-card='covers']) {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+}
+
+/* Cover cards deck stays completely transparent on pure black background */
+html[data-orbit-layout='forma-cosmos'] .is-builder-layout > [data-builder-card='covers'] {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  overflow: visible !important;
+}
+
+/* ============================================================================
+   5. SECONDARY TABS (Resource Hub, Builder, MCP Hub, Q&A Hub)
+   All adopt full-page scroll and frosted standalone Cosmos cards
+   ============================================================================ */
+
+html[data-orbit-layout='forma-cosmos'] .qna-hub,
+html[data-orbit-layout='forma-cosmos'] .orb-builder,
+html[data-orbit-layout='forma-cosmos'] .rh-shell,
+html[data-orbit-layout='forma-cosmos'] .rhp-shell,
+html[data-orbit-layout='forma-cosmos'] .od-page {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .rhp-shell.rhp-vault-layout {
+  align-items: start !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .rhp-vault-layout .rhp-col-folders {
+  position: sticky !important;
+  top: 0 !important;
+  max-height: calc(100dvh - 82px) !important;
+  overflow-y: auto !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .rhp-vault-layout .rhp-col-gallery,
+html[data-orbit-layout='forma-cosmos'] .rhp-vault-layout .rhp-col-inspector,
+html[data-orbit-layout='forma-cosmos'] .rhp-folder-list {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .orb-builder {
+  padding: 6px 0 24px !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .orb-builder-toolbar,
+html[data-orbit-layout='forma-cosmos'] .orb-builder-controls,
+html[data-orbit-layout='forma-cosmos'] .orb-builder-preview,
+html[data-orbit-layout='forma-cosmos'] .orb-builder-footer {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .orb-builder-toolbar {
+  padding: 16px 18px !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .orb-builder-footer {
+  position: relative !important;
+  bottom: auto !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .qna-hub {
+  padding: 8px 0 32px !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .qna-panel {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+}
+
+/* ============================================================================
+   6. RESPONSIVE BREAKPOINTS
+   ============================================================================ */
+
+@media (max-width: 1280px) {
+  html[data-orbit-layout='forma-cosmos'] .orb-topbar {
+    flex-wrap: wrap !important;
+    row-gap: 8px !important;
+  }
+  html[data-orbit-layout='forma-cosmos'] .orb-topbar-left {
+    flex: 0 1 auto !important;
+  }
+  html[data-orbit-layout='forma-cosmos'] .orb-topbar-quickadd-slot {
+    order: 3;
+    flex: 1 1 100% !important;
+    justify-content: flex-start;
+    margin: 0;
+  }
+  html[data-orbit-layout='forma-cosmos'] .orb-topbar-right {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 1120px) {
+  html[data-orbit-layout='forma-cosmos'] .tvw-split,
+  html[data-orbit-layout='forma-cosmos'] .tvw-split.is-left-collapsed {
+    grid-template-columns: 1fr !important;
+  }
+  html[data-orbit-layout='forma-cosmos'] .tvw-left-card {
+    position: relative !important;
+    top: auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  html[data-orbit-layout='forma-cosmos'] .tvw-left-card.is-collapsed {
+    height: 52px !important;
+    width: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  html[data-orbit-layout='forma-cosmos'] .tvw-project-folder-media-notes {
+    grid-template-columns: 1fr !important;
+  }
+  html[data-orbit-layout='forma-cosmos'] .tvw-hero-right-col {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas:
+      'identity'
+      'actions'
+      'folders'
+      'quickadd' !important;
+  }
+  html[data-orbit-layout='forma-cosmos'] .orb-topbar,
+  html[data-orbit-layout='forma-cosmos'] .orb777-primary-viewport {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+
+
+/* ── Locked/Pinned Cards Dock in Forma Cosmos (Pitch-Black Option-Colored Surface) ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-locked-cards-dock,
+html[data-orbit-layout='forma-cosmos'] .tvw-locked-card-item {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-is-locked-card:not(.tvw-folder-media-plain),
+html[data-orbit-layout='forma-cosmos'] .tvw-folder-media-plain.tvw-is-locked-card > .tvw-sec-substrip {
+  background: #050608 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1.5px solid rgba(var(--locked-accent-rgb, 226, 232, 240), 0.78) !important;
+  box-shadow: 0 0 0 1px rgba(var(--locked-accent-rgb, 226, 232, 240), 0.24), 0 18px 42px rgba(0, 0, 0, 0.86) !important;
+}
+
+/* ── Tag Filter View standalone cards in Forma Cosmos ── */
+html[data-orbit-layout='forma-cosmos'] .tvw-tag-view-card {
+  border-radius: var(--forma-card-radius) !important;
+  background: var(--forma-card-bg) !important;
+  border: 1px solid var(--forma-card-border) !important;
+  box-shadow: var(--forma-card-shadow) !important;
+  backdrop-filter: var(--forma-card-blur) !important;
+  -webkit-backdrop-filter: var(--forma-card-blur) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-tag-view-card.tvw-tag-view-head {
+  border-color: color-mix(in srgb, var(--tag-view-accent, #a3ff12) 55%, var(--forma-card-border)) !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-tag-view-card.is-tasks {
+  border-color: rgba(250, 204, 21, 0.38) !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-tag-view-card.is-howto {
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .tvw-tag-view-card.is-resources {
+  border-color: rgba(244, 114, 182, 0.36) !important;
+}

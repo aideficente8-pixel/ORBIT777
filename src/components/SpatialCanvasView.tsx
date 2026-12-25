@@ -27,7 +27,6 @@ interface SpatialCanvasViewProps {
   selectedTaskId: string;
   onSelectTask: (taskId: string) => void;
   onOpenInStudioRami: (taskId: string) => void;
-  onOpenBuilder: (parentTask: RealTask | null) => void;
   onToggleTaskDoneSandbox: (taskId: string) => void;
 }
 
@@ -123,7 +122,6 @@ export const SpatialCanvasView: React.FC<SpatialCanvasViewProps> = ({
   selectedTaskId,
   onSelectTask,
   onOpenInStudioRami,
-  onOpenBuilder,
   onToggleTaskDoneSandbox,
 }) => {
   const accent = getAccentForProject(project);
@@ -326,13 +324,6 @@ export const SpatialCanvasView: React.FC<SpatialCanvasViewProps> = ({
               <Maximize2 size={13} /> Focus Task Overview
             </button>
           </div>
-
-          <button
-            className="spatial-cta-btn"
-            onClick={() => onOpenBuilder(activeRootBranch)}
-          >
-            <Plus size={14} /> + Crea Task / Rami (FORM)
-          </button>
         </div>
       </div>
 
@@ -867,21 +858,6 @@ export const SpatialCanvasView: React.FC<SpatialCanvasViewProps> = ({
                   </article>
                 );
               })}
-
-              {/* Quick + Add Visual Slot Card (like bottom middle card in reference image) */}
-              <button
-                type="button"
-                className="sp-visual-card sp-visual-card-add"
-                onClick={() => onOpenBuilder(activeRootBranch)}
-              >
-                <div className="sp-add-badge">Metodo FORM · 4 Step</div>
-                <div className="sp-add-circle">
-                  <Plus size={22} />
-                </div>
-                <span className="sp-add-label">
-                  + Nuovo Ramo o Task in {activeRootBranch ? activeRootBranch.wbsCode : project.name}
-                </span>
-              </button>
             </div>
           </section>
         )}

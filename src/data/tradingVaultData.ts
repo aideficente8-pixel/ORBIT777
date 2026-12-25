@@ -1,5 +1,154 @@
 export type TradingSiteStatus = 'IN USO' | 'DA TESTARE' | 'EVOLUTO';
 
+export type ProgressVisualStatus = 'not_started' | 'in_progress' | 'done';
+
+export function normalizeProgressStatus(value: unknown): ProgressVisualStatus | undefined {
+  if (value === 'not_started' || value === 'in_progress' || value === 'done') {
+    return value;
+  }
+  return undefined;
+}
+
+export interface ResolvedProgressStatus {
+  status: ProgressVisualStatus;
+  isManual: boolean;
+}
+
+function resolveOwnWorkItemsStatus(
+  tasks?: TradingChecklistItem[],
+  howTos?: TradingSectionHowToItem[],
+  workings?: TradingWorkingsConfig
+): ProgressVisualStatus {
+  const taskList = Array.isArray(tasks) ? tasks : [];
+  if (taskList.length > 0) {
+    let doneCount = 0;
+    let anyStarted = false;
+    for (const t of taskList) {
+      if (t.done) {
+        doneCount += 1;
+        anyStarted = true;
+      } else if (Array.isArray(t.substeps) && t.substeps.some((sb) => sb.done)) {
+        anyStarted = true;
+      }
+    }
+    if (doneCount === taskList.length) return 'done';
+    if (anyStarted) return 'in_progress';
+    return 'not_started';
+  }
+
+  const howToList = Array.isArray(howTos) ? howTos : [];
+  const workingsList = getWorkingsItems(workings);
+  const trackableDoneFlags: boolean[] = [];
+  let anySecondaryStarted = false;
+
+  for (const h of howToList) {
+    const steps = Array.isArray(h.steps) ? h.steps : [];
+    const isDone = Boolean(h.done) || (steps.length > 0 && steps.every((s) => Boolean(s.done)));
+    trackableDoneFlags.push(isDone);
+    if (isDone || steps.some((s) => Boolean(s.done))) anySecondaryStarted = true;
+  }
+  for (const w of workingsList) {
+    const sources = Array.isArray(w.sources) ? w.sources : [];
+    const isDone = Boolean(w.done) || (sources.length > 0 && sources.every((s) => Boolean(s.done)));
+    trackableDoneFlags.push(isDone);
+    if (isDone || sources.some((s) => Boolean(s.done))) anySecondaryStarted = true;
+  }
+
+  if (trackableDoneFlags.length > 0) {
+    if (trackableDoneFlags.every(Boolean)) return 'done';
+    if (anySecondaryStarted) return 'in_progress';
+  }
+
+  return 'not_started';
+}
+
+export function resolveSectionProgressStatus(
+  section: TradingSectionItem,
+  allSections: TradingSectionItem[] | undefined,
+  visited = new Set<string>()
+): ResolvedProgressStatus {
+  const manual = normalizeProgressStatus(section.progressStatus);
+  if (manual) {
+    return { status: manual, isManual: true };
+  }
+  if (visited.has(section.id)) {
+    return { status: 'not_started', isManual: false };
+  }
+  const nextVisited = new Set(visited);
+  nextVisited.add(section.id);
+
+  const list = Array.isArray(allSections) ? allSections : [];
+  const directChildren = list.filter((s) => s.parentId === section.id);
+
+  if (directChildren.length > 0) {
+    const childStatuses = directChildren.map(
+      (child) => resolveSectionProgressStatus(child, list, nextVisited).status
+    );
+    const ownTasks = Array.isArray(section.tasks) ? section.tasks : [];
+    const ownTasksAllDone = ownTasks.length === 0 || ownTasks.every((t) => Boolean(t.done));
+    const ownTasksAnyStarted = ownTasks.some(
+      (t) => Boolean(t.done) || (Array.isArray(t.substeps) && t.substeps.some((sb) => sb.done))
+    );
+
+    if (childStatuses.every((st) => st === 'done') && ownTasksAllDone) {
+      return { status: 'done', isManual: false };
+    }
+    if (
+      childStatuses.some((st) => st === 'done' || st === 'in_progress') ||
+      ownTasksAnyStarted
+    ) {
+      return { status: 'in_progress', isManual: false };
+    }
+    return { status: 'not_started', isManual: false };
+  }
+
+  return {
+    status: resolveOwnWorkItemsStatus(section.tasks, section.howTos, section.workings),
+    isManual: false,
+  };
+}
+
+export function resolveSiteProgressStatus(site: TradingVaultSite): ResolvedProgressStatus {
+  const manual = normalizeProgressStatus(site.progressStatus);
+  if (manual) {
+    return { status: manual, isManual: true };
+  }
+
+  const allSections = Array.isArray(site.sections) ? site.sections : [];
+  const topFolders = allSections.filter((s) => !s.parentId);
+  const generalTasks = Array.isArray(site.generalTasks) ? site.generalTasks : [];
+
+  if (topFolders.length > 0) {
+    const folderStatuses = topFolders.map(
+      (folder) => resolveSectionProgressStatus(folder, allSections).status
+    );
+    const generalAllDone = generalTasks.length === 0 || generalTasks.every((t) => Boolean(t.done));
+    const generalAnyStarted = generalTasks.some(
+      (t) => Boolean(t.done) || (Array.isArray(t.substeps) && t.substeps.some((sb) => sb.done))
+    );
+
+    if (folderStatuses.every((st) => st === 'done') && generalAllDone) {
+      return { status: 'done', isManual: false };
+    }
+    if (
+      folderStatuses.some((st) => st === 'done' || st === 'in_progress') ||
+      generalAnyStarted
+    ) {
+      return { status: 'in_progress', isManual: false };
+    }
+    return { status: 'not_started', isManual: false };
+  }
+
+  return {
+    status: resolveOwnWorkItemsStatus(
+      [...generalTasks, ...(site.checklist || [])],
+      site.overviewHowTos,
+      site.workings
+    ),
+    isManual: false,
+  };
+}
+
 export type TradingChainPhase =
   | '01 · Smart Money'
   | '02 · Chart & Voce'
@@ -15,8 +164,11 @@ export interface TradingPromptItem {
 export interface TradingChecklistItem {
   id: string;
   text: string;
+  tag?: string;
+  tagColor?: string;
   done: boolean;
   howToId?: string;
+  sourceId?: string;
   description?: string;
   notes?: TradingNoteItem[];
   substeps?: TradingChecklistItem[];
@@ -32,9 +184,16 @@ export interface TradingNoteItem {
   dateLabel: string;
   tone?: TradingNoteTone;
   sectionId?: string;
+  tag?: string;
+  tagColor?: string;
 }
 
 export type TradingCompanionKind = 'sito' | 'repo' | 'mcp' | 'skill';
+
+export interface TradingResourceTag {
+  name: string;
+  color?: string;
+}
 
 export interface TradingCompanionSite {
   id: string;
@@ -46,18 +205,49 @@ export interface TradingCompanionSite {
   status: TradingSiteStatus;
   kind?: TradingCompanionKind;
   description?: string;
+  tag?: string;
+  tagColor?: string;
+  tags?: TradingResourceTag[];
+  done?: boolean;
 }
 
 export interface TradingGalleryImage {
   id: string;
   url: string;
   caption: string;
+  kind?: 'result';
+  tag?: string;
+  tagColor?: string;
+  tags?: TradingResourceTag[];
+}
+
+export function getResourceTags(item: {
+  tag?: string;
+  tagColor?: string;
+  tags?: TradingResourceTag[];
+}): Array<{ name: string; color?: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ name: string; color?: string }> = [];
+  const push = (name?: string, color?: string) => {
+    const clean = (name || '').trim();
+    if (!clean) return;
+    const key = clean.toLocaleLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ name: clean, color });
+  };
+  if (Array.isArray(item.tags)) {
+    for (const t of item.tags) push(t?.name, t?.color);
+  }
+  push(item.tag, item.tagColor);
+  return out;
 }
 
 export interface TradingHowToStep {
   id: string;
   text: string;
   command?: string;
+  done?: boolean;
 }
 
 export interface TradingSectionHowToItem {
@@ -66,18 +256,235 @@ export interface TradingSectionHowToItem {
   command?: string;
   detail?: string;
   steps?: TradingHowToStep[];
+  tag?: string;
+  tagColor?: string;
+  done?: boolean;
+}
+
+export interface TradingWorkingsItem {
+  id: string;
+  title: string;
+  detail?: string;
+  sources: TradingCompanionSite[];
+  tag?: string;
+  tagColor?: string;
+  done?: boolean;
+}
+
+export interface TradingWorkingsConfig {
+  summary: string;
+  sources: TradingCompanionSite[];
+  items?: TradingWorkingsItem[];
+}
+
+export function getWorkingsItems(workings?: TradingWorkingsConfig): TradingWorkingsItem[] {
+  if (!workings) return [];
+  if (Array.isArray(workings.items) && workings.items.length > 0) {
+    return workings.items;
+  }
+  const summary = (workings.summary || '').trim();
+  const sources = Array.isArray(workings.sources) ? workings.sources : [];
+  if (!summary && sources.length === 0) return [];
+  return [
+    {
+      id: 'workings-legacy-1',
+      title: summary || 'Funzionamento principale',
+      sources,
+    },
+  ];
+}
+
+export const FUNZIONAMENTO_TAG_NAME = 'Funzionamento';
+export const FUNZIONAMENTO_TAG_COLOR = '#34d399';
+
+export function isTaskFromWorkings(task: Pick<TradingChecklistItem, 'sourceId'>): boolean {
+  return Boolean(task.sourceId && task.sourceId.trim());
+}
+
+export function resolveTaskWorkingsOrigin(
+  task: Pick<TradingChecklistItem, 'sourceId'>,
+  sectionWorkings?: TradingWorkingsConfig,
+  siteWorkings?: TradingWorkingsConfig,
+  allSections?: TradingSectionItem[]
+): { item?: TradingWorkingsItem; source?: TradingCompanionSite } | null {
+  const sid = task.sourceId?.trim();
+  if (!sid) return null;
+
+  const configs: Array<TradingWorkingsConfig | undefined> = [
+    sectionWorkings,
+    siteWorkings,
+    ...(allSections || []).map((s) => s.workings),
+  ];
+
+  for (const cfg of configs) {
+    if (!cfg) continue;
+    for (const item of getWorkingsItems(cfg)) {
+      if (item.id === sid) return { item };
+      const matchedSource = (item.sources || []).find((src) => src.id === sid);
+      if (matchedSource) return { item, source: matchedSource };
+    }
+    const legacySource = (cfg.sources || []).find((src) => src.id === sid);
+    if (legacySource) return { source: legacySource };
+  }
+
+  return {};
+}
+
+export function collectWorkingsSources(workings?: TradingWorkingsConfig): TradingCompanionSite[] {
+  if (!workings) return [];
+  const items = getWorkingsItems(workings);
+  const out: TradingCompanionSite[] = [];
+  const seen = new Set<string>();
+  const push = (src: TradingCompanionSite) => {
+    const key = src.linkedSiteId || (src.url || src.id || src.name).trim().toLowerCase().replace(/\/+$/, '');
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(src);
+  };
+  for (const item of items) {
+    for (const src of item.sources || []) push(src);
+  }
+  for (const src of workings.sources || []) push(src);
+  return out;
 }
 
 export interface TradingSectionItem {
   id: string;
+  coverImageUrl?: string;
+  coverSourceUrl?: string;
   parentId?: string;
   title: string;
   description?: string;
   color: string;
+  progressStatus?: ProgressVisualStatus;
+  cardCount?: number;
+  cardSlot?: number;
+  workings?: TradingWorkingsConfig;
   tasks: TradingChecklistItem[];
   howTos?: TradingSectionHowToItem[];
   images?: TradingGalleryImage[];
   websites?: TradingCompanionSite[];
+}
+
+export function normalizeCardCount(value: unknown): number | undefined {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return undefined;
+  const rounded = Math.floor(num);
+  if (rounded < 1) return undefined;
+  return Math.min(24, rounded);
+}
+
+export function normalizeCardSlot(value: unknown, maxCount?: number): number | undefined {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return undefined;
+  const rounded = Math.floor(num);
+  if (rounded < 1) return undefined;
+  if (maxCount && rounded > maxCount) return undefined;
+  return Math.min(24, rounded);
+}
+
+export interface CardSlotEntry {
+  slot: number;
+  section?: TradingSectionItem;
+}
+
+export function getCardSlotsForParent(
+  sections: TradingSectionItem[] | undefined,
+  parentId: string | null,
+  cardCount?: number
+): CardSlotEntry[] {
+  const count = normalizeCardCount(cardCount);
+  if (!count) return [];
+  const siblings = (sections || []).filter((sec) =>
+    parentId ? sec.parentId === parentId : !sec.parentId
+  );
+  const bySlot = new Map<number, TradingSectionItem>();
+  for (const sib of siblings) {
+    if (sib.cardSlot && sib.cardSlot >= 1 && sib.cardSlot <= count && !bySlot.has(sib.cardSlot)) {
+      bySlot.set(sib.cardSlot, sib);
+    }
+  }
+  return Array.from({ length: count }, (_, idx) => ({
+    slot: idx + 1,
+    section: bySlot.get(idx + 1),
+  }));
+}
+
+/**
+ * Folder depth inside a Website / Project:
+ * - 0 = Sezione (direct child of Website/Project, !parentId)
+ * - 1 = Card (child of a Sezione)
+ * - 2 = Card/Option (child of a Card)
+ */
+export function getSectionDepth(
+  section: Pick<TradingSectionItem, 'id' | 'parentId'> | undefined | null,
+  sections: TradingSectionItem[] | undefined
+): number {
+  if (!section?.parentId || !sections?.length) return 0;
+  const byId = new Map(sections.map((s) => [s.id, s]));
+  const seen = new Set<string>([section.id]);
+  let depth = 0;
+  let parentId: string | undefined = section.parentId;
+  while (parentId && !seen.has(parentId) && depth < 4) {
+    seen.add(parentId);
+    const parent = byId.get(parentId);
+    if (!parent) break;
+    depth += 1;
+    parentId = parent.parentId;
+  }
+  return depth;
+}
+
+export function getSectionAncestors(
+  section: Pick<TradingSectionItem, 'id' | 'parentId'> | undefined | null,
+  sections: TradingSectionItem[] | undefined
+): TradingSectionItem[] {
+  if (!section?.parentId || !sections?.length) return [];
+  const byId = new Map(sections.map((s) => [s.id, s]));
+  const seen = new Set<string>([section.id]);
+  const chain: TradingSectionItem[] = [];
+  let parentId: string | undefined = section.parentId;
+  while (parentId && !seen.has(parentId)) {
+    seen.add(parentId);
+    const parent = byId.get(parentId);
+    if (!parent) break;
+    chain.unshift(parent);
+    parentId = parent.parentId;
+  }
+  return chain;
+}
+
+export function getDescendantSections(
+  sectionId: string,
+  sections: TradingSectionItem[] | undefined
+): TradingSectionItem[] {
+  if (!sections?.length) return [];
+  const out: TradingSectionItem[] = [];
+  const seen = new Set<string>([sectionId]);
+  const queue: string[] = [sectionId];
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    for (const s of sections) {
+      if (s.parentId === curr && !seen.has(s.id)) {
+        seen.add(s.id);
+        out.push(s);
+        queue.push(s.id);
+      }
+    }
+  }
+  return out;
+}
+
+export function getSectionLevelLabel(depth: number): 'Sezione' | 'Card' | 'Card/Option' {
+  if (depth <= 0) return 'Sezione';
+  if (depth === 1) return 'Card';
+  return 'Card/Option';
+}
+
+export function getChildLevelLabel(parentDepth: number): 'Sezione' | 'Card' | 'Card/Option' {
+  if (parentDepth < 0) return 'Sezione';
+  if (parentDepth === 0) return 'Card';
+  return 'Card/Option';
 }
 
 export type TradingAiRuleStatus = 'manual' | 'allowed' | 'blocked';
@@ -111,6 +518,154 @@ export interface TradingAiBridgeProfile {
 
 export type TradingVaultEntryType = 'website' | 'project';
 
+export type BuilderCardId = 'covers' | 'howto' | 'funzionamento' | 'tasks' | 'resources' | 'notes' | 'ai-mcp';
+export type BuilderCardWidth = 1 | 1.5 | 2 | 2.5 | 3 | 4;
+export type BuilderGridPreset = '1x1' | '2x2' | '3x1' | '3x2' | '4x4';
+export type BuilderListOrientation = 'vertical' | 'horizontal';
+export interface OverviewBuilderLayout {
+  preset: BuilderGridPreset;
+  cards: BuilderCardId[];
+  hidden: BuilderCardId[];
+  wide: BuilderCardId[];
+  widths?: Partial<Record<BuilderCardId, BuilderCardWidth>>;
+  listLayout?: Partial<Record<BuilderCardId, BuilderListOrientation>>;
+  resourceOpen?: Partial<Record<'repo' | 'website' | 'images', boolean>>;
+  coversInnerSize?: BuilderCardWidth;
+  coversParentSize?: BuilderCardWidth;
+  flowVersion?: number;
+}
+export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
+  { id: 'covers', label: 'Copertine & Card' },
+  { id: 'howto', label: 'Come usarlo' },
+  { id: 'funzionamento', label: 'Funzionamento' },
+  { id: 'tasks', label: 'Tasks' },
+  { id: 'resources', label: 'Risorse' },
+  { id: 'notes', label: 'Note e promemoria' },
+  { id: 'ai-mcp', label: 'AI / MCP' },
+];
+export const DEFAULT_BUILDER_LAYOUT: OverviewBuilderLayout = {
+  preset: '1x1',
+  cards: ['covers', 'howto', 'funzionamento', 'tasks', 'resources', 'notes', 'ai-mcp'],
+  hidden: ['ai-mcp'],
+  wide: [],
+  widths: { covers: 4, howto: 2, funzionamento: 2, tasks: 4, resources: 4, notes: 4 },
+  coversInnerSize: 2,
+  coversParentSize: 2,
+  flowVersion: 2,
+};
+export const DEFAULT_PROJECT_FOLDER_BUILDER_LAYOUT: OverviewBuilderLayout = {
+  preset: '1x1',
+  cards: ['covers', 'howto', 'funzionamento', 'tasks', 'resources', 'notes', 'ai-mcp'],
+  hidden: ['ai-mcp'],
+  wide: [],
+  widths: { covers: 4, howto: 2, funzionamento: 2, tasks: 4, resources: 4, notes: 4 },
+  resourceOpen: { repo: false, website: false, images: false },
+  coversInnerSize: 2,
+  coversParentSize: 2,
+  flowVersion: 2,
+};
+export function builderCardWidth(layout: OverviewBuilderLayout, id: BuilderCardId): BuilderCardWidth {
+  const width = layout.widths?.[id];
+  if (width === 1 || width === 1.5 || width === 2 || width === 2.5 || width === 3 || width === 4) return width;
+  if (layout.wide.includes(id)) return 4;
+  return ({ '1x1': 4, '2x2': 2, '3x1': 1, '3x2': 1, '4x4': 1 } as const)[layout.preset];
+}
+export function builderCardSpan(layout: OverviewBuilderLayout, id: BuilderCardId): number {
+  const width = layout.widths?.[id];
+  if (width === 1) return 6;
+  if (width === 1.5) return 9;
+  if (width === 2) return 12;
+  if (width === 2.5) return 15;
+  if (width === 3) return 18;
+  if (width === 4 || layout.wide.includes(id)) return 24;
+  return ({ '1x1': 24, '2x2': 12, '3x1': 8, '3x2': 8, '4x4': 6 } as const)[layout.preset];
+}
+export function builderCardSupportsHorizontal(id: BuilderCardId): boolean {
+  return id === 'howto' || id === 'funzionamento' || id === 'tasks' || id === 'notes';
+}
+export function builderCardMinHorizontalWidth(id: BuilderCardId): BuilderCardWidth {
+  if (id === 'howto' || id === 'funzionamento') return 2;
+  if (id === 'tasks' || id === 'notes') return 3;
+  return 4;
+}
+export function builderCardMaxHorizontalCols(id: BuilderCardId, width: BuilderCardWidth): number {
+  if (id === 'howto' || id === 'funzionamento') {
+    if (width >= 4) return 4;
+    if (width >= 3) return 3;
+    if (width >= 2) return 2;
+    return 1;
+  }
+  if (id === 'tasks' || id === 'notes') {
+    if (width >= 3) return 2;
+    return 1;
+  }
+  return 1;
+}
+export function builderCardHorizontalCols(layout: OverviewBuilderLayout, id: BuilderCardId): number {
+  if (!builderCardSupportsHorizontal(id)) return 1;
+  if (layout.listLayout?.[id] !== 'horizontal') return 1;
+  return builderCardMaxHorizontalCols(id, builderCardWidth(layout, id));
+}
+export function builderResourceOpen(layout: OverviewBuilderLayout, scope: 'overview' | 'folder') {
+  return {
+    repo: layout.resourceOpen?.repo ?? (scope === 'folder'),
+    website: layout.resourceOpen?.website ?? (scope === 'folder'),
+    images: layout.resourceOpen?.images ?? false,
+  };
+}
+export function normalizeBuilderLayout(value?: Partial<OverviewBuilderLayout>): OverviewBuilderLayout {
+  const ids = BUILDER_CARDS.map((card) => card.id);
+  const allowed = (list: unknown): BuilderCardId[] => Array.isArray(list) ? list.filter((id): id is BuilderCardId => ids.includes(id)) : [];
+  const presets: BuilderGridPreset[] = ['1x1', '2x2', '3x1', '3x2', '4x4'];
+  const resourceOpen = Object.fromEntries((['repo', 'website', 'images'] as const)
+    .filter((key) => typeof value?.resourceOpen?.[key] === 'boolean')
+    .map((key) => [key, value!.resourceOpen![key]])) as OverviewBuilderLayout['resourceOpen'];
+  const listLayout = Object.fromEntries(ids
+    .filter((id) => builderCardSupportsHorizontal(id) && (value?.listLayout?.[id] === 'vertical' || value?.listLayout?.[id] === 'horizontal'))
+    .map((id) => [id, value!.listLayout![id]])) as OverviewBuilderLayout['listLayout'];
+  const validWidths: readonly BuilderCardWidth[] = [1, 1.5, 2, 2.5, 3, 4];
+  const coversInnerSize = validWidths.includes(value?.coversInnerSize as BuilderCardWidth)
+    ? value!.coversInnerSize
+    : 2;
+  const coversParentSize = validWidths.includes(value?.coversParentSize as BuilderCardWidth)
+    ? value!.coversParentSize
+    : 2;
+  const isV2 = value?.flowVersion === 2 && allowed(value?.cards).includes('funzionamento');
+  if (!value || !isV2) {
+    const legacyHidden = value
+      ? allowed(value.hidden).filter((id) => id !== 'funzionamento')
+      : [...DEFAULT_BUILDER_LAYOUT.hidden];
+    if (value?.cards && !allowed(value.cards).includes('ai-mcp') && !legacyHidden.includes('ai-mcp')) {
+      legacyHidden.push('ai-mcp');
+    }
+    return {
+      preset: '1x1',
+      cards: [...DEFAULT_BUILDER_LAYOUT.cards],
+      hidden: legacyHidden,
+      wide: [],
+      widths: { ...DEFAULT_BUILDER_LAYOUT.widths },
+      listLayout,
+      resourceOpen,
+      coversInnerSize,
+      coversParentSize,
+      flowVersion: 2,
+    };
+  }
+  return {
+    preset: presets.includes(value.preset as BuilderGridPreset) ? value.preset! : '1x1',
+    cards: [...new Set([...allowed(value.cards), ...DEFAULT_BUILDER_LAYOUT.cards])],
+    hidden: value.cards && !allowed(value.cards).includes('ai-mcp')
+      ? [...allowed(value.hidden), 'ai-mcp'] : allowed(value.hidden),
+    wide: allowed(value.wide),
+    widths: Object.fromEntries(ids.filter((id) => [1, 1.5, 2, 2.5, 3, 4].includes(value.widths?.[id] as number)).map((id) => [id, value.widths![id]])) as OverviewBuilderLayout['widths'],
+    listLayout,
+    resourceOpen,
+    coversInnerSize,
+    coversParentSize,
+    flowVersion: 2,
+  };
+}
+
 export interface TradingVaultSite {
   id: string;
   entryType?: TradingVaultEntryType;
@@ -120,6 +675,7 @@ export interface TradingVaultSite {
   url: string;
   color: string;
   status: TradingSiteStatus;
+  progressStatus?: ProgressVisualStatus;
   phase: TradingChainPhase;
   folder: string;
   subfolder: string;
@@ -131,12 +687,23 @@ export interface TradingVaultSite {
   prompts: TradingPromptItem[];
   checklist: TradingChecklistItem[];
   sections: TradingSectionItem[];
+  cardCount?: number;
+  builderLayouts?: Record<string, OverviewBuilderLayout>;
+  overviewHowTos?: TradingSectionHowToItem[];
+  overviewHowToTasks?: TradingChecklistItem[];
+  generalTasks?: TradingChecklistItem[];
+  taskTags?: { name: string; color: string }[];
   aiBridge?: TradingAiBridgeProfile | null;
   notes: TradingNoteItem[];
   companions: TradingCompanionSite[];
   gallery: TradingGalleryImage[];
+  resourceDisplay?: Record<string, { starred?: boolean; hidden?: boolean }>;
+  resourceItemSizes?: Record<string, Partial<Record<'repo' | 'website' | 'images', number>>>;
   flowIn: string;
   flowOut: string;
+  workings?: TradingWorkingsConfig;
+  coverImageUrl?: string;
+  coverSourceUrl?: string;
   screenshotUrl?: string;
   updatedAt?: string;
 }
@@ -790,20 +1357,68 @@ export const DEFAULT_TRADING_VAULT_SITES: TradingVaultSite[] = [
 
 const DEFAULT_BY_ID = new Map(DEFAULT_TRADING_VAULT_SITES.map((s) => [s.id, s]));
 
+function hydrateWorkings(raw?: Partial<TradingWorkingsConfig>): TradingWorkingsConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const summary = typeof raw.summary === 'string' ? raw.summary : '';
+  const sources = Array.isArray(raw.sources) ? raw.sources : [];
+  const rawItems = Array.isArray(raw.items)
+    ? raw.items
+        .filter((it): it is TradingWorkingsItem => Boolean(it && typeof it === 'object'))
+        .map((it, i) => ({
+          id: it.id || `wrk-${Date.now()}-${i}`,
+          title: typeof it.title === 'string' ? it.title : '',
+          ...(typeof it.detail === 'string' && it.detail.trim() ? { detail: it.detail } : {}),
+          sources: Array.isArray(it.sources) ? it.sources : [],
+          ...(typeof it.tag === 'string' && it.tag.trim() ? { tag: it.tag } : {}),
+          ...(typeof it.tagColor === 'string' && it.tagColor.trim() ? { tagColor: it.tagColor } : {}),
+          ...(it.done ? { done: true } : {}),
+        }))
+        .filter((it) => it.title.trim().length > 0 || it.sources.length > 0)
+    : [];
+
+  if (rawItems.length > 0) {
+    return { summary: '', sources: [], items: rawItems };
+  }
+  if (!summary.trim() && sources.length === 0) return undefined;
+  return {
+    summary: '',
+    sources: [],
+    items: [
+      {
+        id: 'wrk-migrated-1',
+        title: summary.trim() || 'Funzionamento principale',
+        sources,
+      },
+    ],
+  };
+}
+
 function hydrateChecklistTask(raw: TradingChecklistItem): TradingChecklistItem {
+  const substeps = Array.isArray(raw.substeps)
+    ? raw.substeps.map((sb) => ({
+        id: sb.id || `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        text: sb.text || '',
+        done: Boolean(sb.done),
+        ...(typeof sb.tag === 'string' ? { tag: sb.tag } : {}),
+        ...(typeof sb.tagColor === 'string' ? { tagColor: sb.tagColor } : {}),
+        ...(typeof sb.sourceId === 'string' && sb.sourceId.trim() ? { sourceId: sb.sourceId } : {}),
+        ...(typeof sb.description === 'string' ? { description: sb.description } : {}),
+        images: Array.isArray(sb.images) ? sb.images : [],
+        websites: Array.isArray(sb.websites) ? sb.websites : [],
+      }))
+    : [];
+  const allSubstepsDone = substeps.length > 0 && substeps.every((sb) => sb.done);
   return {
     id: raw.id || `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     text: raw.text || '',
-    done: Boolean(raw.done),
+    tag: typeof raw.tag === 'string' ? raw.tag : undefined,
+    tagColor: typeof raw.tagColor === 'string' ? raw.tagColor : undefined,
+    howToId: typeof raw.howToId === 'string' && raw.howToId.trim() ? raw.howToId : undefined,
+    sourceId: typeof raw.sourceId === 'string' && raw.sourceId.trim() ? raw.sourceId : undefined,
+    done: Boolean(raw.done) || allSubstepsDone,
     description: typeof raw.description === 'string' ? raw.description : undefined,
     notes: Array.isArray(raw.notes) ? raw.notes : undefined,
-    substeps: Array.isArray(raw.substeps)
-      ? raw.substeps.map((sb) => ({
-          id: sb.id || `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          text: sb.text || '',
-          done: Boolean(sb.done),
-        }))
-      : [],
+    substeps,
     images: Array.isArray(raw.images) ? raw.images : [],
     websites: Array.isArray(raw.websites) ? raw.websites : [],
   };
@@ -813,12 +1428,22 @@ function hydrateSection(
   raw: Partial<TradingSectionItem>,
   idx: number
 ): TradingSectionItem {
+  const workings = hydrateWorkings(raw.workings);
+  const cardCount = normalizeCardCount(raw.cardCount);
+  const cardSlot = normalizeCardSlot(raw.cardSlot);
+  const progressStatus = normalizeProgressStatus(raw.progressStatus);
   return {
     id: raw.id || `sec-${Date.now()}-${idx}`,
+    ...(raw.coverImageUrl ? { coverImageUrl: raw.coverImageUrl } : {}),
+    ...(raw.coverSourceUrl ? { coverSourceUrl: raw.coverSourceUrl } : {}),
     ...(raw.parentId ? { parentId: raw.parentId } : {}),
     title: raw.title || `SEZIONE ${idx + 1}`,
     description: typeof raw.description === 'string' ? raw.description : '',
     color: raw.color || TRADING_COLOR_SWATCHES[idx % TRADING_COLOR_SWATCHES.length],
+    ...(progressStatus ? { progressStatus } : {}),
+    ...(cardCount ? { cardCount } : {}),
+    ...(cardSlot ? { cardSlot } : {}),
+    ...(workings ? { workings } : {}),
     tasks: Array.isArray(raw.tasks) ? raw.tasks.map(hydrateChecklistTask) : [],
     howTos: Array.isArray(raw.howTos)
       ? raw.howTos.map((h) => ({
@@ -923,6 +1548,9 @@ export function hydrateTradingSite(raw: Partial<TradingVaultSite>, idx = 0): Tra
         : def?.url || (raw.entryType === 'project' ? '' : 'https://'),
     color: raw.color || def?.color || TRADING_COLOR_SWATCHES[idx % TRADING_COLOR_SWATCHES.length],
     status: raw.status || def?.status || 'DA TESTARE',
+    ...(normalizeProgressStatus(raw.progressStatus)
+      ? { progressStatus: normalizeProgressStatus(raw.progressStatus) }
+      : {}),
     phase: raw.phase || def?.phase || '02 · Chart & Voce',
     folder:
       typeof raw.folder === 'string'
@@ -946,12 +1574,25 @@ export function hydrateTradingSite(raw: Partial<TradingVaultSite>, idx = 0): Tra
     prompts: Array.isArray(raw.prompts) ? raw.prompts : def?.prompts || [],
     checklist: resolvedChecklist,
     sections: resolvedSections,
+    ...(normalizeCardCount(raw.cardCount) ? { cardCount: normalizeCardCount(raw.cardCount) } : {}),
+    builderLayouts: raw.builderLayouts && typeof raw.builderLayouts === 'object' ? raw.builderLayouts : {},
+    overviewHowTos: Array.isArray(raw.overviewHowTos)
+      ? raw.overviewHowTos.map((item) => ({ ...item, steps: Array.isArray(item.steps) ? item.steps : [] }))
+      : [],
+    overviewHowToTasks: Array.isArray(raw.overviewHowToTasks) ? raw.overviewHowToTasks.map(hydrateChecklistTask) : [],
+    generalTasks: Array.isArray(raw.generalTasks) ? raw.generalTasks.map(hydrateChecklistTask) : [],
+    taskTags: Array.isArray(raw.taskTags) ? raw.taskTags.filter((tag) => typeof tag?.name === 'string' && /^#[0-9a-f]{6}$/i.test(tag.color)) : [],
     aiBridge: resolvedAiBridge,
     notes: Array.isArray(raw.notes) ? raw.notes : def?.notes || [],
     companions: Array.isArray(raw.companions) ? raw.companions : def?.companions || [],
     gallery: Array.isArray(raw.gallery) ? raw.gallery : def?.gallery || [],
+    resourceDisplay: raw.resourceDisplay && typeof raw.resourceDisplay === 'object' ? raw.resourceDisplay : {},
+    resourceItemSizes: raw.resourceItemSizes && typeof raw.resourceItemSizes === 'object' ? raw.resourceItemSizes : {},
     flowIn: raw.flowIn || def?.flowIn || 'Contesto di mercato',
     flowOut: raw.flowOut || def?.flowOut || 'Output operativo',
+    ...(hydrateWorkings(raw.workings) ? { workings: hydrateWorkings(raw.workings) } : {}),
+    ...(raw.coverImageUrl ? { coverImageUrl: raw.coverImageUrl } : {}),
+    ...(raw.coverSourceUrl ? { coverSourceUrl: raw.coverSourceUrl } : {}),
     screenshotUrl: raw.screenshotUrl || def?.screenshotUrl,
     updatedAt: raw.updatedAt,
   };

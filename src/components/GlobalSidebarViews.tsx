@@ -81,7 +81,6 @@ interface GlobalSidebarViewsProps {
   onToggleChecklistItemSandbox?: (taskId: string, checkId: string) => void;
   onAddChecklistItemSandbox?: (taskId: string, text: string) => void;
   onQuickAddTaskSandbox?: (projectId: string, title: string) => void;
-  onOpenBuilder: (parentTask: RealTask | null) => void;
   onOpenTaskInProject: (taskId: string, projectId: string) => void;
   onToggleTrashResourceSandbox: (resourceId: string) => void;
 }
@@ -101,7 +100,6 @@ export const GlobalSidebarViews: React.FC<GlobalSidebarViewsProps> = ({
   onToggleChecklistItemSandbox,
   onAddChecklistItemSandbox,
   onQuickAddTaskSandbox,
-  onOpenBuilder,
   onOpenTaskInProject,
   onToggleTrashResourceSandbox,
 }) => {
@@ -287,13 +285,6 @@ export const GlobalSidebarViews: React.FC<GlobalSidebarViewsProps> = ({
                   <List size={12} /> Lista
                 </button>
               </div>
-              <button
-                type="button"
-                className="pos-new-task-btn"
-                onClick={() => onOpenBuilder(null)}
-              >
-                <Plus size={13} /> Nuova Attività
-              </button>
             </div>
           </header>
 
@@ -796,20 +787,6 @@ export const GlobalSidebarViews: React.FC<GlobalSidebarViewsProps> = ({
                       >
                         <RotateCcw size={10} />
                       </button>
-                      <button
-                        type="button"
-                        className="pos-coda-tool-btn is-add"
-                        onClick={() => {
-                          if (onQuickAddTaskSandbox && projects[0]) {
-                            onOpenBuilder(null);
-                          } else {
-                            onOpenBuilder(null);
-                          }
-                        }}
-                        title="Nuova attività"
-                      >
-                        <Plus size={10} />
-                      </button>
                     </div>
                   </div>
 
@@ -837,14 +814,6 @@ export const GlobalSidebarViews: React.FC<GlobalSidebarViewsProps> = ({
                   </div>
                 </div>
               </div>
-
-              <button
-                type="button"
-                className="pos-sidebar-add-btn"
-                onClick={() => onOpenBuilder(null)}
-              >
-                <Plus size={15} /> Nuova Attività
-              </button>
             </aside>
           </div>
         </div>

@@ -57,8 +57,6 @@ export interface StudioRamiFormViewProps {
   onToggleChecklistItemSandbox: (taskId: string, checkId: string) => void;
   onAddChecklistItemSandbox: (taskId: string, text: string) => void;
   onToggleTaskDoneSandbox: (taskId: string) => void;
-  onOpenBuilder: (parentTask: RealTask | null) => void;
-  onOpenAskSourceDrawer: () => void;
   onCloseStudioEditor?: () => void;
 }
 
@@ -85,8 +83,6 @@ export const StudioRamiFormView: React.FC<StudioRamiFormViewProps> = ({
   onToggleChecklistItemSandbox,
   onAddChecklistItemSandbox,
   onToggleTaskDoneSandbox,
-  onOpenBuilder,
-  onOpenAskSourceDrawer,
   onCloseStudioEditor,
 }) => {
   const targetProject = activeProject;
@@ -478,17 +474,6 @@ export const StudioRamiFormView: React.FC<StudioRamiFormViewProps> = ({
         <div className="bf-tree-scroll">
           {renderTreeNodes(null, 0)}
         </div>
-
-        {/* Footer Albero: Nuovo Ramo */}
-        <footer className="bf-tree-footer">
-          <button
-            type="button"
-            className="bf-create-btn"
-            onClick={() => onOpenBuilder(selectedTask)}
-          >
-            <Plus size={15} /> + Nuovo Ramo / Task Finale
-          </button>
-        </footer>
       </aside>
 
       {/* ── PANNELLO DESTRO: WORKBENCH SCHEDA & BENTO CARDS ── */}
@@ -560,15 +545,6 @@ export const StudioRamiFormView: React.FC<StudioRamiFormViewProps> = ({
                 >
                   <Check size={12} />
                   {selectedTask.status === 'Completato' ? 'Riapri Nodo' : 'Completa Nodo'}
-                </button>
-
-                <button
-                  type="button"
-                  className="bf-hero-action-btn"
-                  onClick={() => onOpenBuilder(selectedTask)}
-                  title="Aggiungi una sotto-attività o cartella figlia sotto questo nodo"
-                >
-                  <Plus size={13} /> Sotto-Ramo
                 </button>
 
                 {onCloseStudioEditor && (
@@ -740,14 +716,6 @@ export const StudioRamiFormView: React.FC<StudioRamiFormViewProps> = ({
                           <Link2 size={16} color="#facc15" />
                           <h3>Risorse Collegate ({linkedResources.length})</h3>
                         </div>
-                        <button
-                          type="button"
-                          className="bf-quick-btn"
-                          style={{ color: '#39ff14' }}
-                          onClick={onOpenAskSourceDrawer}
-                        >
-                          + Apri Ask Source
-                        </button>
                       </header>
 
                       {linkedResources.length > 0 ? (
@@ -772,7 +740,7 @@ export const StudioRamiFormView: React.FC<StudioRamiFormViewProps> = ({
                         </div>
                       ) : (
                         <p style={{ margin: 0, fontSize: 13, color: '#94a3b8' }}>
-                          Nessuna risorsa ancora collegata. Clicca <strong>+ Apri Ask Source</strong> per collegare framework, documentazione o librerie dal catalogo.
+                          Nessuna risorsa ancora collegata.
                         </p>
                       )}
                     </article>
@@ -831,13 +799,6 @@ export const StudioRamiFormView: React.FC<StudioRamiFormViewProps> = ({
                           <Layers size={16} color="#a78bfa" />
                           <h3>Sotto-Rami &amp; Task Finali di {selectedTask.wbsCode} ({directSubTasks.length})</h3>
                         </div>
-                        <button
-                          type="button"
-                          className="bf-quick-btn"
-                          onClick={() => onOpenBuilder(selectedTask)}
-                        >
-                          + Aggiungi
-                        </button>
                       </header>
 
                       {directSubTasks.length > 0 ? (
@@ -974,9 +935,6 @@ export const StudioRamiFormView: React.FC<StudioRamiFormViewProps> = ({
                       <Link2 size={16} color="#39ff14" />
                       <h3>Risorse Collegate dal Resource Hub ({linkedResources.length})</h3>
                     </div>
-                    <button type="button" className="bf-hero-action-btn is-primary" onClick={onOpenAskSourceDrawer}>
-                      <Plus size={13} /> Apri Ask Source Drawer
-                    </button>
                   </header>
 
                   {linkedResources.length > 0 ? (

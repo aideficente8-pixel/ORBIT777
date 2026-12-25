@@ -77,8 +77,6 @@ interface ProjectsWorkspaceViewProps {
   onSelectProject: (projectId: string) => void;
   onSelectTask: (taskId: string) => void;
   onOpenNewProjectModal: () => void;
-  onOpenBuilder: (parentTask: RealTask | null) => void;
-  onOpenAskSourceDrawer: () => void;
   onUpdateFormSectionSandbox: (
     taskId: string,
     key: FormSectionKey,
@@ -222,8 +220,6 @@ export const ProjectsWorkspaceView: React.FC<ProjectsWorkspaceViewProps> = ({
   onSelectProject,
   onSelectTask,
   onOpenNewProjectModal,
-  onOpenBuilder,
-  onOpenAskSourceDrawer,
   onUpdateFormSectionSandbox,
   onToggleApproveFormSandbox,
   onToggleResourceLinkSandbox,
@@ -705,7 +701,6 @@ export const ProjectsWorkspaceView: React.FC<ProjectsWorkspaceViewProps> = ({
               tags: tags && tags.length ? tags : ['Dashboard', 'Widgets'],
             })
           }
-          onOpenAskSource={onOpenAskSourceDrawer}
           customGalleryByNode={customGalleryByNode}
           onCommitWorkbenchChanges={onCommitWorkbenchChanges}
         />
@@ -728,7 +723,6 @@ export const ProjectsWorkspaceView: React.FC<ProjectsWorkspaceViewProps> = ({
           onOpenStudioEditor={() => setStudioEditorMode(true)}
           onOpenVisualsTab={() => {}}
           onOpenHandoffTab={() => {}}
-          onOpenAskSource={onOpenAskSourceDrawer}
           customGalleryByNode={customGalleryByNode}
           onUpdateCustomGallery={onUpdateCustomGallery}
           onUpdateFormSection={onUpdateFormSectionSandbox}
@@ -765,8 +759,6 @@ export const ProjectsWorkspaceView: React.FC<ProjectsWorkspaceViewProps> = ({
             onToggleChecklistItemSandbox={onToggleChecklistItemSandbox}
             onAddChecklistItemSandbox={onAddChecklistItemSandbox}
             onToggleTaskDoneSandbox={onToggleTaskDoneSandbox}
-            onOpenBuilder={onOpenBuilder}
-            onOpenAskSourceDrawer={onOpenAskSourceDrawer}
             onCloseStudioEditor={() => setStudioEditorMode(false)}
           />
 
@@ -817,29 +809,6 @@ export const ProjectsWorkspaceView: React.FC<ProjectsWorkspaceViewProps> = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn-primary-lime"
-                  style={{
-                    height: 28,
-                    padding: '0 12px',
-                    fontSize: 11.5,
-                    borderRadius: 8,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => onOpenBuilder(tasksSelectedNode || null)}
-                  title={
-                    tasksSelectedNode
-                      ? `Crea nuova task dentro "${tasksSelectedNode.title}"`
-                      : `Crea nuova task nel progetto ${activeProject.name}`
-                  }
-                >
-                  <Plus size={12} /> + Nuova Task
-                </button>
-
                 <div className="segmented-control">
                   <button
                     type="button"
@@ -1173,27 +1142,6 @@ export const ProjectsWorkspaceView: React.FC<ProjectsWorkspaceViewProps> = ({
                         <strong>{grp.parentTitle}</strong>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <button
-                          type="button"
-                          className="of4-add-pill"
-                          style={{
-                            height: 24,
-                            padding: '0 8px',
-                            fontSize: 11,
-                            borderRadius: 6,
-                            background: 'rgba(57, 255, 20, 0.08)',
-                            border: '1px solid rgba(57, 255, 20, 0.25)',
-                            color: 'var(--accent-primary)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => onOpenBuilder(grp.parentTask || null)}
-                          title={`Aggiungi nuova task dentro ${grp.parentTitle}`}
-                        >
-                          <Plus size={11} /> + Task in questa cartella
-                        </button>
                         <span className="rf5-folder-count">
                           {doneInGroup}/{grp.leaves.length} completate
                         </span>
@@ -1816,7 +1764,6 @@ export const ProjectsWorkspaceView: React.FC<ProjectsWorkspaceViewProps> = ({
             setFormSubTab('scheda-form');
             setActiveTab('form-project');
           }}
-          onOpenBuilder={onOpenBuilder}
           onToggleTaskDoneSandbox={onToggleTaskDoneSandbox}
         />
       )}

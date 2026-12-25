@@ -205,7 +205,6 @@ export async function readWorkspace() {
 }
 
 async function createPreWriteBackup(currentRaw, currentRev) {
-  try {
     await fs.mkdir(ORBIT777_BACKUP_DIR, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const name = `workspace.rev${currentRev || 0}.${stamp}.json`;
@@ -213,16 +212,13 @@ async function createPreWriteBackup(currentRaw, currentRev) {
 
     const files = (await fs.readdir(ORBIT777_BACKUP_DIR))
       .filter((f) => f.startsWith('workspace.') && f.endsWith('.json'))
-      .sort();
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     while (files.length > MAX_BACKUPS) {
       const oldest = files.shift();
       if (oldest) {
         await fs.unlink(path.join(ORBIT777_BACKUP_DIR, oldest)).catch(() => {});
       }
     }
-  } catch {
-    // Non-fatal backup failure should not corrupt workspace
-  }
 }
 
 export async function mutateWorkspace(mutator, options = {}) {
@@ -264,6 +260,18 @@ export async function mutateWorkspace(mutator, options = {}) {
       result,
     };
   });
+}
+
+export async function restoreWorkspaceBackup(filename, expectedRevision) {
+  if (!/^workspace\.rev\d+\.[\dT-]+Z\.json$/.test(filename)) throw new Error('Backup non valido');
+  const raw = await fs.readFile(path.join(ORBIT777_BACKUP_DIR, filename), 'utf8');
+  const backup = JSON.parse(raw);
+  if (!Array.isArray(backup.projects) || !Array.isArray(backup.tasks)) throw new Error('Backup incompleto');
+  return mutateWorkspace((ws) => {
+    for (const key of Object.keys(ws)) delete ws[key];
+    Object.assign(ws, backup);
+    return { restored: filename };
+  }, { expectedRevision });
 }
 
 function findProjectInWs(ws, projectIdOrCode) {

@@ -1,5 +1,8 @@
 export declare const ORBIT777_ROOT: string;
 export declare const ORBIT777_DATA_FILE: string;
+export declare const ORBIT777_BACKUP_DIR: string;
+export declare function mutateWorkspace(mutator: (workspace: Record<string, unknown>) => unknown, options?: { expectedRevision?: number }): Promise<{ revision: number; updatedAt: string }>;
+export declare function restoreWorkspaceBackup(filename: string, expectedRevision: number): Promise<{ revision: number; updatedAt: string }>;
 export declare const ORBIT777_BASE_URL: string;
 export declare const ORBIT777_AUDIT_LOG_FILE: string;
 export declare function loadBridgeToken(): string;

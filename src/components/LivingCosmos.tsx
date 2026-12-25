@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Eye,
   EyeOff,
   Flame,
   Maximize2,
@@ -25,6 +26,8 @@ interface StoredCosmosPrefs {
 export interface LivingCosmosProps {
   open: boolean;
   onClose: () => void;
+  visible: boolean;
+  onToggleVisible: () => void;
   summary?: {
     label: string;
     value: string;
@@ -194,7 +197,7 @@ const FS_SRC = `
   }
 `;
 
-export const LivingCosmos: React.FC<LivingCosmosProps> = ({ open, onClose, summary }) => {
+export const LivingCosmos: React.FC<LivingCosmosProps> = ({ open, onClose, visible, onToggleVisible, summary }) => {
   const initial = loadPrefs();
   const [mode, setMode] = useState<CosmosMode>(initial.mode);
   const [paused, setPaused] = useState<boolean>(initial.paused);
@@ -830,6 +833,19 @@ export const LivingCosmos: React.FC<LivingCosmosProps> = ({ open, onClose, summa
             >
               {soundOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
               <span>{soundOn ? 'Audio On' : 'Audio Off'}</span>
+            </button>
+
+            <span className="orb-cosmos-sep" />
+
+            <button
+              type="button"
+              className={`orb-cosmos-btn ${!visible ? 'is-active' : ''}`}
+              onClick={onToggleVisible}
+              aria-pressed={!visible}
+              title={visible ? 'Nascondi Cosmos e mostra uno sfondo nero' : 'Riattiva lo sfondo Cosmos'}
+            >
+              {visible ? <EyeOff size={13} /> : <Eye size={13} />}
+              <span>{visible ? 'Sfondo nero' : 'Mostra Cosmos'}</span>
             </button>
 
             <span className="orb-cosmos-sep" />

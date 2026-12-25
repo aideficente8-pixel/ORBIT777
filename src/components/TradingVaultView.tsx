@@ -109,6 +109,7 @@ import {
   type CreateEntityMode,
   type CreateEntityPayload,
 } from './CreateEntityFormModal';
+import type { OrbitLayoutId } from '../ui/visualPrefs';
 
 const SiteFaviconBadge: React.FC<{
   url: string;
@@ -282,7 +283,11 @@ function ResourceTagComposer({ value, onChange, catalog }: {
   </div>;
 }
 
-export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> = ({ entryMode = 'website' }) => {
+export const TradingVaultView: React.FC<{
+  entryMode?: TradingVaultEntryType;
+  orbitLayout?: OrbitLayoutId;
+}> = ({ entryMode = 'website', orbitLayout = 'forma-cosmos' }) => {
+  const isFormaLayout = orbitLayout === 'forma-cosmos';
   const builderTarget = useRef<{ siteId: string; scope: string } | null>((() => { try { return JSON.parse(sessionStorage.getItem('orbit777-builder-open-target') || 'null'); } catch { return null; } })());
   const [sites, setSites] = useState<TradingVaultSite[]>(() => loadTradingVaultLocal());
   const [selectedSiteId, setSelectedSiteId] = useState<string>(
@@ -1412,9 +1417,12 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
     const innerSize = coversSizePrefs[scopeKey]?.inner ?? activeCoversLayout?.coversInnerSize ?? 4;
     const parentSize = coversSizePrefs[scopeKey]?.parent ?? activeCoversLayout?.coversParentSize ?? 2;
     const coversSpanWidth = activeCoversLayout ? builderCardWidth(activeCoversLayout, 'covers') : 4;
+    const sectionDepth = sectionForCovers
+      ? getSectionDepth(sectionForCovers, activeSite.sections || [])
+      : -1;
     const isCardOptionDeck = Boolean(
       sectionForCovers &&
-      getSectionDepth(sectionForCovers, activeSite.sections || []) === 1 &&
+      (sectionDepth === 1 || (isFormaLayout && sectionDepth === 0)) &&
       (activeSite.sections || []).some((s) => s.parentId === sectionForCovers.id)
     );
     const activeDeckOptionIds = isCardOptionDeck
@@ -6209,8 +6217,31 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                             ? `${FUNZIONAMENTO_TAG_NAME}: ${workingsOrigin.source.name} — clicca per filtrare`
                             : `Mostra tutto quello taggato con "${FUNZIONAMENTO_TAG_NAME}"`;
 
+                        const taskCustomTagColor = hasDistinctTaskTag
+                          ? taskTagColor(
+                              task.tagColor ||
+                                projectTaskTags.find(
+                                  (tag) =>
+                                    tag.name.toLocaleLowerCase() ===
+                                    task.tag?.toLocaleLowerCase()
+                                )?.color
+                            )
+                          : undefined;
+                        const taskFolderTabAccent =
+                          taskCustomTagColor ||
+                          (hasFunzionamentoTag ? FUNZIONAMENTO_TAG_COLOR : undefined) ||
+                          (leadingTags ? sec.color : undefined);
+
                         return (
-                          <div key={task.id} className="tvw-tagged-task-wrap">
+                          <div
+                            key={task.id}
+                            className="tvw-tagged-task-wrap"
+                            style={
+                              taskFolderTabAccent
+                                ? ({ '--folder-tab-accent': taskFolderTabAccent } as React.CSSProperties)
+                                : undefined
+                            }
+                          >
                             {(leadingTags || hasFunzionamentoTag || task.tag || isEditMode) && (
                               <div className="tvw-task-tag-line">
                                 {leadingTags}
@@ -7151,18 +7182,28 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
           const isOptionDeckView =
             !isPinnedRender &&
             sec.id === selectedHeaderSection?.id &&
-            secDepthInView === 1 &&
+            (secDepthInView === 1 || (isFormaLayout && secDepthInView === 0)) &&
             childSections.length > 0;
           const activeOptionIds = isOptionDeckView
-            ? selectedCardOptionIds.filter((id) => childSections.some((c) => c.id === id))
+            ? selectedCardOptionIds.filter((id) =>
+                allSections.some((c) => c.id === id && c.parentId === sec.id)
+              )
             : [];
           const isOptionFilterActive = activeOptionIds.length > 0;
-          const effectiveChildSections = isOptionFilterActive
-            ? childSections.filter((c) => activeOptionIds.includes(c.id))
+          const activeOptionSubtreeIdSet = isOptionFilterActive
+            ? new Set(
+                activeOptionIds.flatMap((id) => [
+                  id,
+                  ...getDescendantSections(id, allSections).map((d) => d.id),
+                ])
+              )
+            : null;
+          const effectiveChildSections = activeOptionSubtreeIdSet
+            ? childSections.filter((c) => activeOptionSubtreeIdSet.has(c.id))
             : childSections;
           const actionTargetSec =
             activeOptionIds.length === 1
-              ? effectiveChildSections[0] || sec
+              ? allSections.find((s) => s.id === activeOptionIds[0]) || sec
               : sec;
           const sectionLayout = folderBuilderLayout(sec);
           const renderChildOriginTag = (child: TradingSectionItem, count: number) => {
@@ -7443,7 +7484,11 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                             {childWorkingsGroups.map(({ section: ch, items: chItems }) => (
                               <div key={ch.id} className="tvw-workings-sources-list">
                                 {chItems.map((wItem, idx) => (
-                                  <div key={`${ch.id}-${wItem.id}`} className="tvw-workings-grid-cell">
+                                  <div
+                                    key={`${ch.id}-${wItem.id}`}
+                                    className="tvw-workings-grid-cell"
+                                    style={{ '--folder-tab-accent': ch.color || '#a3e635' } as React.CSSProperties}
+                                  >
                                     {renderChildOriginTag(ch, chItems.length)}
                                     {renderWorkingsItemCard(ch.id, wItem, idx, true)}
                                   </div>
@@ -8021,8 +8066,29 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                                 isAddingTaskToHowTo;
                               const itemDone = isHowToItemDone(item, howToTasks);
 
+                              const howToTagAccent = item.tag
+                                ? taskTagColor(
+                                    item.tagColor ||
+                                      projectTaskTags.find(
+                                        (t) =>
+                                          t.name.toLocaleLowerCase() ===
+                                          item.tag?.toLocaleLowerCase()
+                                      )?.color
+                                  )
+                                : howToSection.id !== sec.id
+                                  ? howToSection.color || '#a3e635'
+                                  : undefined;
+
                               return (
-                                <div key={`${howToSection.id}::${item.id}`} className="tvw-howto-grid-cell">
+                                <div
+                                  key={`${howToSection.id}::${item.id}`}
+                                  className="tvw-howto-grid-cell"
+                                  style={
+                                    howToTagAccent
+                                      ? ({ '--folder-tab-accent': howToTagAccent } as React.CSSProperties)
+                                      : undefined
+                                  }
+                                >
                                 {(howToSection.id !== sec.id || item.tag) && (
                                   <div className="tvw-task-tag-line">
                                     {howToSection.id !== sec.id && (
@@ -9871,8 +9937,16 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
 
                 {/* Quick Add Bar: portaled into the top horizontal bar between (Projects/Website/...) and (Forma/Classico) */}
                 {(() => {
+                  const selectedHeaderDepth = selectedHeaderSection
+                    ? getSectionDepth(selectedHeaderSection, activeSite.sections || [])
+                    : -1;
+                  const canFilterDirectChildrenInDeck =
+                    selectedHeaderDepth === 1 || (isFormaLayout && selectedHeaderDepth === 0);
                   const activeSingleSelectedOption =
-                    selectedHeaderSection && !isOverviewSelected && selectedCardOptionIds.length === 1
+                    selectedHeaderSection &&
+                    !isOverviewSelected &&
+                    canFilterDirectChildrenInDeck &&
+                    selectedCardOptionIds.length === 1
                       ? (activeSite.sections || []).find(
                           (s) => s.id === selectedCardOptionIds[0] && s.parentId === selectedHeaderSection.id
                         ) || null
@@ -10613,7 +10687,11 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                             {folderWorkingsList.map(({ sec, items }) => (
                               <div key={sec.id} className="tvw-workings-sources-list">
                                 {items.map((wItem, idx) => (
-                                  <div key={`${sec.id}-${wItem.id}`} className="tvw-workings-grid-cell">
+                                  <div
+                                    key={`${sec.id}-${wItem.id}`}
+                                    className="tvw-workings-grid-cell"
+                                    style={{ '--folder-tab-accent': sec.color || '#a3e635' } as React.CSSProperties}
+                                  >
                                     {renderOverviewFolderTags(sec)}
                                     {renderWorkingsItemCard(sec.id, wItem, idx, true)}
                                   </div>
@@ -11095,8 +11173,22 @@ export const TradingVaultView: React.FC<{ entryMode?: TradingVaultEntryType }> =
                               const isAddingOverviewTask = addingTaskForHowToKey === howToKey;
                               const expanded = isHowToExpanded(item, howToTasks.length) || isAddingOverviewStep || isAddingOverviewTask;
                               const itemDone = isHowToItemDone(item, howToTasks);
+                              const overviewHowToTabAccent = item.tag
+                                ? taskTagColor(
+                                    item.tagColor ||
+                                      projectTaskTags.find(
+                                        (t) =>
+                                          t.name.toLocaleLowerCase() ===
+                                          item.tag?.toLocaleLowerCase()
+                                      )?.color
+                                  )
+                                : sec.color || '#a3e635';
                               return (
-                                <div key={item.id} className="tvw-howto-grid-cell">
+                                <div
+                                  key={item.id}
+                                  className="tvw-howto-grid-cell"
+                                  style={{ '--folder-tab-accent': overviewHowToTabAccent } as React.CSSProperties}
+                                >
                                 <div className="tvw-task-tag-line">
                                   {renderOverviewFolderTagChips(sec)}
                                   {item.tag && (
