@@ -41,9 +41,11 @@ Both **ChatGPT / Codex** (`~/.codex/config.toml`) and **Antigravity** (`~/.gemin
 
 ## Resource Diagram & 3-Table Standard (Always Apply)
 Whenever any agent (`Antigravity` or `ChatGPT / Codex`) links, updates, or documents a Website, GitHub Repo, MCP Server, or Skill in ORBIT 777:
-1. Always populate complete, actionable Italian metadata so the unified diagram's 3 connected detail cards (`DOVE & A COSA SERVE`, `COME & QUANDO USARLO`, `COMANDI PRONTI`) render with real value:
+1. Always populate complete, actionable Italian metadata so the unified diagram's 3 connected detail cards (`DOVE & A COSA SERVE`, `USATO PER` nei Project / `COME & QUANDO USARLO` su GitHub & Website, `COMANDI PRONTI`) render with real value:
    - **Dove & a cosa serve**: real status (`IN USO` / `DA VALUTARE`), clear Italian description, direct clickable URL (`url`), and explicit `linkedSectionIds` (the exact folders/cards where it is used).
-   - **Come & quando usarlo (1 · 2 · 3)**: matching `orbit777_add_vault_howto` steps explaining *Quando usarlo*, *Processo*, and *Output*, plus live quick actions (such as `Sync Stars`, `Sync Best Repos`, or direct open links) when applicable.
+   - **Card 02 — `USATO PER` (nei Project) vs `COME & QUANDO USARLO` (su GitHub / Website)**:
+     - Quando la risorsa è collegata dentro un **Project** (`entryType === 'project'`), Card 02 mostra **`USATO PER:`** e deve spiegare concretamente **come è stata usata nel progetto** (file, componenti, flusso reale), **non** istruzioni generiche su come/quando usarla.
+     - La guida `COME & QUANDO USARLO (1 · 2 · 3)` (`Quando usarlo`, `Processo`, `Output`) appartiene alla sezione **GitHub / Website** (Resource Hub).
    - **Comandi pronti**: concrete copy-and-paste chat prompts, CLI commands, or MCP endpoints attached to the resource / guide.
 
 ## Multi-Agent Coordination Protocol (GitHub + MCP)

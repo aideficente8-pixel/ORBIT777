@@ -271,6 +271,7 @@ interface ResourceLeafPillData extends Record<string, unknown> {
 
 interface ResourceDetailCardData extends Record<string, unknown> {
   variant: 'usage' | 'when' | 'commands';
+  indexStamp?: string;
   title: string;
   subtitle: string;
   accent: string;
@@ -523,7 +524,8 @@ const ResourceLogoNode = memo(({ data }: NodeProps<Node<ResourceNodeData>>) => {
 });
 
 const ResourceDetailCardNode = memo(({ data }: NodeProps<Node<ResourceDetailCardData>>) => {
-  const indexStamp = data.variant === 'usage' ? '01' : data.variant === 'when' ? '02' : '03';
+  const indexStamp =
+    data.indexStamp || (data.variant === 'usage' ? '01' : data.variant === 'when' ? '02' : '03');
   return (
     <div
       className={`ods-rdetail-card is-${data.variant}`}
@@ -555,10 +557,23 @@ const ResourceDetailCardNode = memo(({ data }: NodeProps<Node<ResourceDetailCard
       <div className="ods-rdetail-body">
         {data.variant === 'usage' && (
           <>
-            <p className="ods-rdetail-desc">
-              {data.description ||
-                `${data.resourceName} è collegato al progetto per supportare il flusso operativo delle sezioni indicate.`}
-            </p>
+            {data.steps && data.steps.length > 0 ? (
+              <ol className="ods-rdetail-steps">
+                {data.steps.map((st) => (
+                  <li key={st.num}>
+                    <span className="ods-rdetail-step-num">{st.num}.</span>
+                    <div className="ods-rdetail-step-body">
+                      <strong>{st.label}:</strong> {st.text}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="ods-rdetail-desc">
+                {data.description ||
+                  `${data.resourceName} è collegato al progetto per supportare il flusso operativo delle sezioni indicate.`}
+              </p>
+            )}
 
             {data.resourceUrl && (
               <div className="ods-rdetail-url-row">
@@ -1337,7 +1352,9 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
           const detailY = resY + resRows * 84 + 44;
           const cardW = 304;
           const cardGap = 20;
-          const totalDetailW = 3 * cardW + 2 * cardGap;
+          const isProjectSite = (site.entryType || 'website') === 'project';
+          const detailCardCount = isProjectSite ? 2 : 3;
+          const totalDetailW = detailCardCount * cardW + (detailCardCount - 1) * cardGap;
           const detailStartX = (totalRowW - totalDetailW) / 2;
           coversRightEdgeX = Math.max(coversRightEdgeX, detailStartX + totalDetailW);
 
@@ -1348,16 +1365,92 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
           const urlLower = cleanUrl.toLowerCase();
           const ownersList = activeResNode.owners.map((o) => o.title);
 
-          // Find matching HowTos in this site that reference this resource
+          // Find matching HowTos and Workings in this site that reference this resource
+          const resToken = nameLower.split(/[·(/]/)[0].trim();
+          const urlNeedle = urlLower.replace(/^https?:\/\//, '').replace(/\/$/, '');
+          const matchesResource = (hay: string) =>
+            Boolean(
+              (urlNeedle && hay.includes(urlNeedle)) ||
+                (nameLower.length >= 4 && hay.includes(nameLower)) ||
+                (resToken.length >= 4 && hay.includes(resToken))
+            );
+
           const matchingHowTos = optionData.howTos.filter((h) => {
             const hay = `${h.title} ${h.detail || ''} ${h.command || ''}`.toLowerCase();
-            return (
-              (urlLower && hay.includes(urlLower.replace(/^https?:\/\//, '').replace(/\/$/, ''))) ||
-              (nameLower.length >= 4 && hay.includes(nameLower.split(/[·(/]/)[0].trim()))
-            );
+            return matchesResource(hay);
           });
 
-          // Build Table 2 (1·2·3 Come & Quando usarlo)
+          const matchingWorkings = optionData.workings.filter((w) => {
+            const sourcesText = (w.sources || [])
+              .map((s) => `${s.name || ''} ${s.url || ''}`)
+              .join(' ');
+            const hay = `${w.title} ${w.detail || ''} ${sourcesText}`.toLowerCase();
+            return matchesResource(hay);
+          });
+
+          // Build Table 2:
+          // - Inside a Project: "USATO PER" (concrete record of how the resource was used in this project)
+          // - Outside a Project (Website / GitHub): "COME & QUANDO USARLO" (1·2·3 usage guide)
+          const projectUsageSteps: Array<{ num: number; label: string; text: string }> = [];
+          if (isProjectSite) {
+            const seenUsage = new Set<string>();
+            const pushUsage = (label: string, rawText?: string | null) => {
+              const txt = (rawText || '').trim();
+              if (!txt) return;
+              const key = txt.toLowerCase();
+              if (seenUsage.has(key)) return;
+              seenUsage.add(key);
+              projectUsageSteps.push({
+                num: projectUsageSteps.length + 1,
+                label,
+                text: txt,
+              });
+            };
+
+            const resDesc = (res.description || '').trim();
+            if (resDesc) {
+              pushUsage('USATO PER', resDesc);
+            }
+
+            for (const w of matchingWorkings) {
+              if (projectUsageSteps.length >= 3) break;
+              const text = w.detail?.trim()
+                ? `${w.title}: ${w.detail.trim()}`
+                : w.title;
+              pushUsage(
+                projectUsageSteps.length === 0 ? 'USATO PER' : 'COME È STATO USATO',
+                text
+              );
+            }
+
+            for (const h of matchingHowTos) {
+              if (projectUsageSteps.length >= 3) break;
+              if (h.steps && h.steps.length > 0) {
+                for (const st of h.steps) {
+                  if (projectUsageSteps.length >= 3) break;
+                  pushUsage(
+                    projectUsageSteps.length === 0 ? 'USATO PER' : 'DETTAGLIO USO',
+                    st.text
+                  );
+                }
+              } else if (h.detail?.trim() || h.title?.trim()) {
+                pushUsage(
+                  projectUsageSteps.length === 0 ? 'USATO PER' : 'DETTAGLIO USO',
+                  h.detail?.trim() || h.title
+                );
+              }
+            }
+
+            if (projectUsageSteps.length === 0) {
+              pushUsage(
+                'USATO PER',
+                ownersList.length > 0
+                  ? `Utilizzato in ${site.name} nelle sezioni: ${ownersList.join(', ')}.`
+                  : `Utilizzato nel progetto ${site.name}.`
+              );
+            }
+          }
+
           const howToSteps = matchingHowTos
             .flatMap((h) => h.steps || [])
             .slice(0, 3)
@@ -1493,51 +1586,90 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
             id: string;
             data: ResourceDetailCardData;
             x: number;
-          }> = [
-            {
-              id: usageCardId,
-              x: detailStartX,
-              data: {
-                variant: 'usage',
-                title: 'DOVE & A COSA SERVE',
-                subtitle: `${kind} · STATO D'USO`,
-                accent: '#f59e0b',
-                resourceName: res.name,
-                resourceUrl: safeUrl,
-                statusLabel: res.status || 'IN USO',
-                description: res.description,
-                onCopyCommand: handleCopyCommand,
-                copiedCmd,
-              },
-            },
-            {
-              id: `rdetail-when-${activeResNode.key}`,
-              x: detailStartX + cardW + cardGap,
-              data: {
-                variant: 'when',
-                title: 'COME & QUANDO USARLO',
-                subtitle: 'PIPELINE 1 · 2 · 3',
-                accent: '#a3ff12',
-                resourceName: res.name,
-                steps: howToSteps.length > 0 ? howToSteps : fallbackSteps,
-              },
-            },
-            {
-              id: `rdetail-cmds-${activeResNode.key}`,
-              x: detailStartX + (cardW + cardGap) * 2,
-              data: {
-                variant: 'commands',
-                title: 'COMANDI PRONTI',
-                subtitle: 'CLICCA PER COPIARE IN CHAT',
-                accent: '#38bdf8',
-                resourceName: res.name,
-                commands: readyCommands.slice(0, 3),
-                onCopyCommand: handleCopyCommand,
-                copiedCmd,
-                onClose: () => setSelectedResourceKey(null),
-              },
-            },
-          ];
+          }> = isProjectSite
+            ? [
+                {
+                  id: usageCardId,
+                  x: detailStartX,
+                  data: {
+                    variant: 'usage',
+                    indexStamp: '01',
+                    title: 'USATO PER',
+                    subtitle: `${kind} · STATO D'USO`,
+                    accent: '#f59e0b',
+                    resourceName: res.name,
+                    resourceUrl: safeUrl,
+                    statusLabel: res.status || 'IN USO',
+                    steps: projectUsageSteps,
+                    onCopyCommand: handleCopyCommand,
+                    copiedCmd,
+                  },
+                },
+                {
+                  id: `rdetail-cmds-${activeResNode.key}`,
+                  x: detailStartX + cardW + cardGap,
+                  data: {
+                    variant: 'commands',
+                    indexStamp: '02',
+                    title: 'COMANDI PRONTI',
+                    subtitle: 'CLICCA PER COPIARE IN CHAT',
+                    accent: '#38bdf8',
+                    resourceName: res.name,
+                    commands: readyCommands.slice(0, 3),
+                    onCopyCommand: handleCopyCommand,
+                    copiedCmd,
+                    onClose: () => setSelectedResourceKey(null),
+                  },
+                },
+              ]
+            : [
+                {
+                  id: usageCardId,
+                  x: detailStartX,
+                  data: {
+                    variant: 'usage',
+                    indexStamp: '01',
+                    title: 'DOVE & A COSA SERVE',
+                    subtitle: `${kind} · STATO D'USO`,
+                    accent: '#f59e0b',
+                    resourceName: res.name,
+                    resourceUrl: safeUrl,
+                    statusLabel: res.status || 'IN USO',
+                    description: res.description,
+                    onCopyCommand: handleCopyCommand,
+                    copiedCmd,
+                  },
+                },
+                {
+                  id: `rdetail-when-${activeResNode.key}`,
+                  x: detailStartX + cardW + cardGap,
+                  data: {
+                    variant: 'when',
+                    indexStamp: '02',
+                    title: 'COME & QUANDO USARLO',
+                    subtitle: 'PIPELINE 1 · 2 · 3',
+                    accent: '#a3ff12',
+                    resourceName: res.name,
+                    steps: howToSteps.length > 0 ? howToSteps : fallbackSteps,
+                  },
+                },
+                {
+                  id: `rdetail-cmds-${activeResNode.key}`,
+                  x: detailStartX + (cardW + cardGap) * 2,
+                  data: {
+                    variant: 'commands',
+                    indexStamp: '03',
+                    title: 'COMANDI PRONTI',
+                    subtitle: 'CLICCA PER COPIARE IN CHAT',
+                    accent: '#38bdf8',
+                    resourceName: res.name,
+                    commands: readyCommands.slice(0, 3),
+                    onCopyCommand: handleCopyCommand,
+                    copiedCmd,
+                    onClose: () => setSelectedResourceKey(null),
+                  },
+                },
+              ];
 
           const resSourceId = `res::${activeResNode.key}`;
           detailSpecs.forEach((spec) => {
@@ -1577,8 +1709,40 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
           // DEDICATED CONNECTED SECTIONS BELOW:
           // 1) "DOVE È COLLEGATO" (Big Banner) -> Individual connected Section pills
           // 2) "SYNC & AZIONI"    (Big Banner) -> Individual connected Action pills
+          // Compute tallest detail card height dynamically so banners never overlap cards.
           // ------------------------------------------------------------------
-          const subBannerY = detailY + 356;
+          const estimateDetailCardHeight = (specData: ResourceDetailCardData): number => {
+            let h = 92; // header + vertical padding + borders
+            if (specData.variant === 'usage') {
+              if (specData.steps && specData.steps.length > 0) {
+                for (const st of specData.steps) {
+                  const chars = (st.label?.length || 0) + (st.text?.length || 0) + 4;
+                  h += Math.max(2, Math.ceil(chars / 32)) * 20 + 14;
+                }
+              } else {
+                const chars = (specData.description || specData.resourceName || '').length;
+                h += Math.max(2, Math.ceil(chars / 34)) * 20 + 16;
+              }
+              if (specData.resourceUrl) h += 52;
+            } else if (specData.variant === 'when' && specData.steps) {
+              for (const st of specData.steps) {
+                const chars = (st.label?.length || 0) + (st.text?.length || 0) + 4;
+                h += Math.max(2, Math.ceil(chars / 32)) * 20 + 14;
+              }
+            } else if (specData.variant === 'commands' && specData.commands) {
+              for (const c of specData.commands) {
+                const lines = Math.max(1, Math.ceil((c.command?.length || 0) / 30));
+                h += 18 + 26 + lines * 18 + 14;
+              }
+            }
+            return Math.max(260, h);
+          };
+
+          const tallestDetailCardH = detailSpecs.reduce(
+            (maxH, spec) => Math.max(maxH, estimateDetailCardHeight(spec.data)),
+            260
+          );
+          const subBannerY = detailY + tallestDetailCardH + 72;
           const subLeafY = subBannerY + 94;
           const ownerLeafW = 192;
           const ownerLeafGap = 16;
