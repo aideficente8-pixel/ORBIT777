@@ -101,6 +101,11 @@ export interface StudioProjectData {
   }[];
 }
 
+export interface ResourceDiscoveryCommand {
+  label: string;
+  command: string;
+}
+
 export interface ResourceDiscoveryMeta {
   category: string;
   suggestedProjects: string[];
@@ -109,6 +114,7 @@ export interface ResourceDiscoveryMeta {
   installation: string;
   process: string;
   output: string;
+  commands?: ResourceDiscoveryCommand[];
 }
 
 export interface CatalogResource {

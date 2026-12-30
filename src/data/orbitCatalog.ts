@@ -1,4 +1,5 @@
 import type { CatalogResource, FormSectionKey, RealProject, RealTask } from '../types';
+import { withDiscoveryResources } from './discoveryCatalog';
 
 export interface FormSectionMeta {
   key: FormSectionKey;
@@ -154,6 +155,14 @@ export const RESOURCE_FOLDERS: readonly ResourceFolderCategory[] = [
     description: 'Classifica con punteggio 1–100 e motivo d’uso dei migliori repository GitHub per ORBIT 777, FORMA e PERSONAL OS.',
     shortcutPinned: true,
     logoScoped: true,
+  },
+  {
+    id: 'resource-discovery',
+    name: 'Discovery Catalog (Da Valutare)',
+    shortName: 'Discovery',
+    color: '#22D3EE',
+    description: 'Catalogo unificato di risorse candidate classificate per progetto, categoria, tipologia, utilità, compatibilità e stato di installazione (da verificare prima di installare).',
+    shortcutPinned: true,
   },
   {
     id: 'estetica-ui',
@@ -602,7 +611,7 @@ export function mergeResourceCatalog(workspaceResources: CatalogResource[]): Cat
     byId.set(enriched.id, enriched);
   }
 
-  return Array.from(byId.values());
+  return withDiscoveryResources(Array.from(byId.values()));
 }
 
 /**
