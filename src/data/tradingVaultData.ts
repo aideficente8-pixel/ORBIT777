@@ -587,7 +587,7 @@ export interface TradingAiBridgeProfile {
 
 export type TradingVaultEntryType = 'website' | 'project';
 
-export type BuilderCardId = 'covers' | 'howto' | 'funzionamento' | 'tasks' | 'resources' | 'notes' | 'ai-mcp';
+export type BuilderCardId = 'covers' | 'usato-per' | 'howto' | 'funzionamento' | 'tasks' | 'resources' | 'notes' | 'ai-mcp';
 export type BuilderCardWidth = 1 | 1.5 | 2 | 2.5 | 3 | 4;
 export type BuilderGridPreset = '1x1' | '2x2' | '3x1' | '3x2' | '4x4';
 export type BuilderListOrientation = 'vertical' | 'horizontal';
@@ -605,7 +605,8 @@ export interface OverviewBuilderLayout {
 }
 export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
   { id: 'covers', label: 'Copertine & Card' },
-  { id: 'howto', label: 'Come usarlo' },
+  { id: 'usato-per', label: 'Usato Per' },
+  { id: 'howto', label: 'Comandi Pronti' },
   { id: 'funzionamento', label: 'Funzionamento' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'resources', label: 'Risorse' },
@@ -614,20 +615,20 @@ export const BUILDER_CARDS: { id: BuilderCardId; label: string }[] = [
 ];
 export const DEFAULT_BUILDER_LAYOUT: OverviewBuilderLayout = {
   preset: '1x1',
-  cards: ['covers', 'howto', 'funzionamento', 'tasks', 'resources', 'notes', 'ai-mcp'],
+  cards: ['covers', 'usato-per', 'howto', 'funzionamento', 'tasks', 'resources', 'notes', 'ai-mcp'],
   hidden: ['ai-mcp'],
   wide: [],
-  widths: { covers: 4, howto: 2, funzionamento: 2, tasks: 4, resources: 4, notes: 4 },
+  widths: { covers: 4, 'usato-per': 2, howto: 2, funzionamento: 2, tasks: 2, resources: 4, notes: 4 },
   coversInnerSize: 2,
   coversParentSize: 2,
   flowVersion: 2,
 };
 export const DEFAULT_PROJECT_FOLDER_BUILDER_LAYOUT: OverviewBuilderLayout = {
   preset: '1x1',
-  cards: ['covers', 'howto', 'funzionamento', 'tasks', 'resources', 'notes', 'ai-mcp'],
+  cards: ['covers', 'usato-per', 'howto', 'funzionamento', 'tasks', 'resources', 'notes', 'ai-mcp'],
   hidden: ['ai-mcp'],
   wide: [],
-  widths: { covers: 4, howto: 2, funzionamento: 2, tasks: 4, resources: 4, notes: 4 },
+  widths: { covers: 4, 'usato-per': 2, howto: 2, funzionamento: 2, tasks: 2, resources: 4, notes: 4 },
   resourceOpen: { repo: false, website: false, images: false },
   coversInnerSize: 2,
   coversParentSize: 2,
@@ -650,15 +651,15 @@ export function builderCardSpan(layout: OverviewBuilderLayout, id: BuilderCardId
   return ({ '1x1': 24, '2x2': 12, '3x1': 8, '3x2': 8, '4x4': 6 } as const)[layout.preset];
 }
 export function builderCardSupportsHorizontal(id: BuilderCardId): boolean {
-  return id === 'howto' || id === 'funzionamento' || id === 'tasks' || id === 'notes';
+  return id === 'usato-per' || id === 'howto' || id === 'funzionamento' || id === 'tasks' || id === 'notes';
 }
 export function builderCardMinHorizontalWidth(id: BuilderCardId): BuilderCardWidth {
-  if (id === 'howto' || id === 'funzionamento') return 2;
+  if (id === 'usato-per' || id === 'howto' || id === 'funzionamento') return 2;
   if (id === 'tasks' || id === 'notes') return 3;
   return 4;
 }
 export function builderCardMaxHorizontalCols(id: BuilderCardId, width: BuilderCardWidth): number {
-  if (id === 'howto' || id === 'funzionamento') {
+  if (id === 'usato-per' || id === 'howto' || id === 'funzionamento') {
     if (width >= 4) return 4;
     if (width >= 3) return 3;
     if (width >= 2) return 2;

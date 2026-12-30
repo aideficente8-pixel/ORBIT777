@@ -12,6 +12,7 @@
   box-shadow: none !important;
   padding: 0 !important;
   margin-top: 4px;
+  min-width: 0;
 }
 
 .ods-free-root {
@@ -82,11 +83,12 @@
   border-color: rgba(148, 163, 184, 0.45);
 }
 
-/* Hide legacy stacked option cards below the unified diagram (restored automatically in Classico mode),
-   while explicitly allowing whichever card(s) the user chooses in DESTRA to sit beside the diagram! */
+/* Hide legacy stacked Classico option cards when the diagram is in Copertine-only mode,
+   never hiding our native Builder Blueprint Option Cards ([data-blueprint-card="true"]),
+   and still allowing whichever card(s) the user chooses in DESTRA to sit beside the diagram! */
 .ocv-floating-deck.is-xyflow-studio ~ .tvw-entity-desc-banner,
-.ocv-floating-deck.is-xyflow-studio ~ [data-builder-card]:not([data-builder-card="covers"]),
-*:has(> .ocv-floating-deck.is-xyflow-studio) > [data-builder-card]:not([data-builder-card="covers"]),
+.ocv-floating-deck.is-xyflow-studio ~ [data-builder-card]:not([data-builder-card="covers"]):not([data-blueprint-card="true"]),
+*:has(> .ocv-floating-deck.is-xyflow-studio) > [data-builder-card]:not([data-builder-card="covers"]):not([data-blueprint-card="true"]),
 *:has(> .ocv-floating-deck.is-xyflow-studio) > .tvw-entity-desc-banner {
   display: none !important;
 }
@@ -103,11 +105,16 @@
 .ods-free-canvas {
   position: relative;
   width: 100%;
-  height: max(640px, calc(100vh - 235px));
+  min-height: 300px;
+  height: 460px;
   background: transparent;
   border: 0;
   border-radius: 0;
   overflow: visible;
+}
+
+.ods-free-canvas.is-covers-only {
+  min-height: max(460px, calc(100vh - 280px));
 }
 
 .ods-free-canvas .react-flow {
@@ -118,36 +125,238 @@
   background: transparent !important;
 }
 
+/* Edges are purely visual cables: never intercept mouse hover over Cover/Resource cards */
+.ods-free-canvas .react-flow__edges,
+.ods-free-canvas .react-flow__edge,
+.ods-free-canvas .react-flow__edge-interaction {
+  pointer-events: none !important;
+}
+
+.ods-free-canvas .react-flow__nodes {
+  z-index: 4;
+}
+
 /* ==========================================================================
-   AESTHETIC 1 — COVERS (Spatial Obsidian Glass Photography Cards)
+   CLASSICO PCB CIRCUIT TRACE EDGES (Solid Bus + Glowing Animated Pulse)
+   ========================================================================== */
+.ods-circuit-base {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.56;
+  transition: opacity 180ms ease, stroke-width 180ms ease;
+}
+
+.ods-circuit-pulse {
+  fill: none;
+  stroke-width: 2.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24 134;
+  animation: ods-circuit-flow 2.1s linear infinite;
+  opacity: 0.98;
+  transition: opacity 180ms ease, stroke-width 180ms ease;
+}
+
+.ods-circuit-neon {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+  transition: opacity 180ms ease, stroke-width 180ms ease;
+}
+
+.ods-circuit-group.is-resource-trace .ods-circuit-base {
+  stroke-width: 2;
+  opacity: 0.74;
+}
+
+.ods-circuit-group.is-resource-trace .ods-circuit-pulse {
+  stroke-width: 3;
+  animation-duration: 1.85s;
+}
+
+.ods-circuit-group.is-style-dashed .ods-circuit-base {
+  stroke-dasharray: 6 6;
+  opacity: 0.44;
+}
+
+.ods-circuit-group.is-style-dashed .ods-circuit-pulse {
+  stroke-dasharray: 8 7;
+  stroke-width: 2.3;
+  animation: ods-circuit-dash-march 1.15s linear infinite;
+  opacity: 0.95;
+}
+
+/* Style 3: Flusso (Image 1 NetSandbox curved dashed Bezier + glowing traveling packet dot + pill badge) */
+.ods-circuit-group.is-style-packet .ods-circuit-base {
+  stroke-dasharray: 6 6;
+  stroke-width: 2;
+  opacity: 0.86;
+}
+
+.ods-circuit-group.is-style-packet.is-focused .ods-circuit-base {
+  stroke-width: 2.5;
+  opacity: 1;
+}
+
+.ods-circuit-group.is-style-packet.is-dimmed .ods-circuit-base {
+  opacity: 0.14;
+}
+
+.ods-packet-badge {
+  position: absolute;
+  pointer-events: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(11, 15, 25, 0.94);
+  border: 1px solid color-mix(in srgb, var(--pkt-color, #a3e635) 72%, transparent);
+  color: #f1f5f9;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.65),
+    0 0 12px color-mix(in srgb, var(--pkt-color, #a3e635) 26%, transparent);
+  z-index: 6;
+}
+
+.ods-packet-badge.is-focused {
+  border-color: var(--pkt-color, #a3e635);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.72),
+    0 0 16px color-mix(in srgb, var(--pkt-color, #a3e635) 45%, transparent);
+}
+
+.ods-circuit-group.is-focused .ods-circuit-base {
+  opacity: 0.92;
+  stroke-width: 2.3;
+}
+
+.ods-circuit-group.is-focused .ods-circuit-pulse {
+  opacity: 1;
+  stroke-width: 3.4;
+  animation-duration: 1.25s;
+}
+
+.ods-circuit-group.is-focused .ods-circuit-neon {
+  opacity: 1;
+  stroke-width: 4.2;
+}
+
+.ods-circuit-group.is-dimmed .ods-circuit-base {
+  opacity: 0.12;
+}
+
+.ods-circuit-group.is-dimmed .ods-circuit-pulse,
+.ods-circuit-group.is-dimmed .ods-circuit-neon {
+  opacity: 0.1;
+}
+
+.ods-circuit-dot {
+  transition: opacity 180ms ease, r 180ms ease;
+}
+
+@keyframes ods-circuit-flow {
+  from {
+    stroke-dashoffset: 158;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ods-circuit-dash-march {
+  from {
+    stroke-dashoffset: 30;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ==========================================================================
+   AESTHETIC 1 — COVERS (Exact Classico Card Style inside React Flow)
    ========================================================================== */
 
-.ods-cover-node {
-  width: 244px;
-  border-radius: 16px;
-  background: linear-gradient(165deg, rgba(20, 27, 45, 0.9), rgba(10, 14, 24, 0.94));
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
+.ods-cover-node.ocv-float-card {
+  border-radius: 14px;
+  background: rgba(13, 17, 26, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-top: 2.5px solid var(--ocv-card-accent, var(--ods-accent, #38bdf8));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
   overflow: hidden;
   cursor: pointer;
   transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
 }
 
-.ods-cover-node.is-madre {
-  width: 286px;
-  border-color: color-mix(in srgb, var(--ods-accent, #a3ff12) 52%, rgba(255, 255, 255, 0.18));
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--ods-accent, #a3ff12) 25%, transparent);
+.ods-cover-node.ocv-float-card.is-madre {
+  border-color: color-mix(in srgb, var(--ocv-card-accent, #a3ff12) 48%, rgba(255, 255, 255, 0.14));
+  border-top: 2.5px solid var(--ocv-card-accent, #a3ff12);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ocv-card-accent, #a3ff12) 22%, transparent),
+    0 14px 34px rgba(0, 0, 0, 0.54);
 }
 
-.ods-cover-node:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--ods-accent, #38bdf8) 72%, #ffffff 20%);
-  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.62), 0 0 22px color-mix(in srgb, var(--ods-accent, #38bdf8) 26%, transparent);
+.ods-cover-node.ocv-float-card:hover,
+.ods-cover-node.ocv-float-card.is-hover-self {
+  transform: none !important;
+  border-color: rgba(255, 255, 255, 0.28);
+  border-top-color: var(--ocv-card-accent, #38bdf8);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.58),
+    0 0 26px color-mix(in srgb, var(--ocv-card-accent, #38bdf8) 32%, transparent);
 }
 
-.ods-cover-node.is-option-selected {
-  border-color: #a3ff12;
-  box-shadow: 0 0 0 2px rgba(163, 255, 18, 0.45), 0 16px 36px rgba(0, 0, 0, 0.56);
+.ods-cover-node.ocv-float-card.is-option-selected {
+  border-color: var(--ocv-card-accent, #a3ff12);
+  box-shadow:
+    0 0 0 1.5px var(--ocv-card-accent, #a3ff12),
+    0 0 22px color-mix(in srgb, var(--ocv-card-accent, #a3ff12) 32%, transparent),
+    0 14px 32px rgba(0, 0, 0, 0.56);
+}
+
+.ods-classic-cover-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.ods-cover-node.ocv-float-card .ocv-child-title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ods-classic-cover-media {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #0a0e16;
+}
+
+.ods-classic-cover-media img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.ods-classic-cover-fallback {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px;
 }
 
 .ods-cover-node.is-dimmed,
@@ -391,11 +600,11 @@
 
 /* Shared Red Resource Nodes */
 .ods-res-node {
-  width: 224px;
+  width: 216px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 7px 9px;
   border-radius: 12px;
   background: linear-gradient(155deg, rgba(32, 13, 18, 0.92), rgba(14, 10, 18, 0.96));
   border: 1px solid rgba(239, 68, 68, 0.45);
@@ -405,9 +614,23 @@
   transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
 }
 
-.ods-res-node:hover {
-  transform: translateY(-2px);
-  border-color: rgba(248, 113, 113, 0.85);
+.ods-res-node:hover,
+.ods-res-node.is-hover-self,
+.ods-res-node.is-hover-focus {
+  border-color: #ff4d6d;
+  background: linear-gradient(155deg, rgba(54, 14, 24, 0.96), rgba(22, 10, 18, 0.98));
+  box-shadow:
+    0 0 0 1px rgba(255, 77, 109, 0.65),
+    0 0 26px rgba(255, 59, 92, 0.52),
+    0 12px 26px rgba(0, 0, 0, 0.58);
+}
+
+.ods-cover-node.ocv-float-card.is-hover-focus {
+  border-color: color-mix(in srgb, var(--ocv-card-accent, #38bdf8) 78%, #ffffff 15%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ocv-card-accent, #38bdf8) 55%, transparent),
+    0 0 24px color-mix(in srgb, var(--ocv-card-accent, #38bdf8) 34%, transparent),
+    0 14px 34px rgba(0, 0, 0, 0.6);
 }
 
 .ods-res-node.is-res-selected {
@@ -996,6 +1219,12 @@
   border: 2px solid #060911 !important;
 }
 
+.ods-cover-node .ods-handle,
+.ods-res-node .ods-handle {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 .ods-handle.is-red {
   background: #ef4444 !important;
 }
@@ -1139,10 +1368,107 @@
   transform: translateX(-50%);
 }
 
+.ods-bp-peg.is-left {
+  left: -4.5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 .ods-bp-peg.is-right {
   right: -4.5px;
   top: 50%;
   transform: translateY(-50%);
+}
+
+/* Native Builder-connected Blueprint Option Cards (larger, sharper, full grid span) */
+.ods-bp-card.is-builder-native {
+  width: 100% !important;
+  min-width: 0;
+  align-self: stretch;
+  padding: 16px 18px 14px !important;
+  gap: 10px !important;
+  border-radius: 16px !important;
+  background: #141418 !important;
+  border: 2px solid var(--bp-accent, #06b6d4) !important;
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.62),
+    0 0 24px color-mix(in srgb, var(--bp-accent, #06b6d4) 18%, transparent) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.ods-bp-card.is-builder-native:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.7),
+    0 0 30px color-mix(in srgb, var(--bp-accent, #06b6d4) 30%, transparent) !important;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-title {
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-count-pill {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-meta-summary {
+  font-size: 12.5px;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-table {
+  flex: 1;
+  border-radius: 10px;
+}
+
+.ods-bp-card.is-builder-native[data-list-cols] .ods-bp-table {
+  display: grid;
+  grid-template-columns: repeat(var(--card-list-cols, 2), minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+}
+
+.ods-bp-card.is-builder-native[data-list-cols] .ods-bp-row {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ods-bp-card.is-builder-native[data-list-cols] .ods-bp-more-row,
+.ods-bp-card.is-builder-native[data-list-cols] .ods-bp-empty-row {
+  grid-column: 1 / -1;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-row {
+  padding: 9px 12px;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-row-meta {
+  font-size: 11px;
+  padding: 2px 7px;
+  max-width: 130px;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-empty-row,
+.ods-bp-card.is-builder-native .ods-bp-more-row {
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-card-foot {
+  padding-top: 8px;
+  font-size: 11.5px;
+}
+
+.ods-bp-card.is-builder-native .ods-bp-foot-open {
+  gap: 5px;
+  align-items: center;
+  color: var(--bp-accent, #38bdf8);
+  font-weight: 600;
 }
 
 .ods-bp-card-head {
@@ -1525,6 +1851,352 @@
   text-decoration: underline;
 }
 
+/* ==========================================================================
+   PORCELAIN OPTION CARDS (01 · USATO PER & 02 · COMANDI PRONTI — Images 2–5)
+   Exact warm alabaster/bianco scuro card style inside Builder grid + live CRUD
+   ========================================================================== */
+
+.ods-porcelain-opt-card {
+  width: 100% !important;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  border-radius: 6px 18px 6px 18px !important;
+  background: linear-gradient(172deg, #e2ddd1 0%, #d3cdc0 100%) !important;
+  border: 1.5px solid #b5ae9f !important;
+  border-top: 4px solid var(--rd-accent, #38bdf8) !important;
+  box-shadow:
+    0 5px 0 #1e293b,
+    0 18px 38px rgba(0, 0, 0, 0.58) !important;
+  color: #0b1220 !important;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.ods-porcelain-opt-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 0 #1e293b,
+    0 22px 44px rgba(0, 0, 0, 0.68) !important;
+}
+
+.ods-porcelain-opt-card.is-usage {
+  --rd-accent: #f59e0b;
+}
+
+.ods-porcelain-opt-card.is-commands {
+  --rd-accent: #38bdf8;
+}
+
+.ods-porcelain-opt-card.is-resource-filtered {
+  box-shadow:
+    0 0 0 2px #a3ff12,
+    0 5px 0 #1e293b,
+    0 20px 44px rgba(163, 255, 18, 0.22) !important;
+}
+
+.ods-porcelain-opt-card .ods-rdetail-body {
+  flex: 1;
+}
+
+.ods-porcelain-opt-card[data-list-cols] .ods-porcelain-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--card-list-cols, 2), minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ods-porcelain-opt-card[data-list-cols] .ods-rdetail-steps li {
+  border-bottom: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.ods-porcelain-add-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(15, 23, 42, 0.3);
+  background: #ebe7dc;
+  color: #0b1220;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ods-porcelain-add-btn:hover {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #a3ff12;
+}
+
+.ods-porcelain-url-inline {
+  margin-top: 6px;
+}
+
+.ods-porcelain-empty {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.ods-porcelain-more {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e293b;
+  padding-top: 2px;
+}
+
+.ods-porcelain-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: rgba(15, 23, 42, 0.06);
+  border-top: 1px dashed rgba(15, 23, 42, 0.22);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.ods-porcelain-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0b1220;
+  font-weight: 800;
+}
+
+/* Discreet + button & interactive task checkboxes on Dark Neon Tutto cards (Image 1) */
+.ods-bp-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ods-bp-add-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--bp-accent, #06b6d4) 44%, transparent);
+  background: color-mix(in srgb, var(--bp-accent, #06b6d4) 12%, #0c0c10);
+  color: var(--bp-accent, #06b6d4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ods-bp-add-btn:hover {
+  background: var(--bp-accent, #06b6d4);
+  border-color: var(--bp-accent, #06b6d4);
+  color: #090d14;
+}
+
+.ods-bp-check-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 120ms ease, color 120ms ease;
+}
+
+.ods-bp-check-btn:hover {
+  transform: scale(1.15);
+  color: #34d399;
+}
+
+/* Compact Inline Add & Edit forms (both dark neon & porcelain modes) */
+.ods-inline-add-form,
+.ods-inline-edit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #0c0c10;
+  border: 1px solid color-mix(in srgb, var(--bp-accent, #38bdf8) 45%, rgba(255, 255, 255, 0.14));
+}
+
+.ods-inline-add-form.is-porcelain {
+  background: rgba(15, 23, 42, 0.08);
+  border: 1.5px solid rgba(15, 23, 42, 0.28);
+}
+
+.ods-inline-add-form input,
+.ods-inline-edit-stack input,
+.ods-inline-edit-stack textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141418;
+  color: #f8fafc;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+
+.ods-inline-add-form.is-porcelain input,
+.ods-inspector-panel.is-porcelain-modal .ods-inline-edit-stack input,
+.ods-inspector-panel.is-porcelain-modal .ods-inline-edit-stack textarea {
+  background: #f5f2ea;
+  border: 1px solid #9f9786;
+  color: #0b1220;
+}
+
+.ods-inline-add-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.ods-inline-save-btn,
+.ods-inline-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ods-inline-save-btn {
+  border: 0;
+  background: #0f172a;
+  color: #a3ff12;
+}
+
+.ods-inline-cancel-btn {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: transparent;
+  color: inherit;
+}
+
+/* Porcelain & Dark Inspector modal enhancements */
+.ods-inspector-head-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ods-inspector-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--bp-accent, #38bdf8) 55%, transparent);
+  background: color-mix(in srgb, var(--bp-accent, #38bdf8) 18%, transparent);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ods-inspector-row-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ods-row-ico-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ods-row-ico-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  color: #ffffff;
+}
+
+.ods-row-ico-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fecaca;
+}
+
+.ods-row-ico-btn.is-porcelain {
+  border-color: rgba(15, 23, 42, 0.24);
+  background: rgba(15, 23, 42, 0.06);
+  color: #1e293b;
+}
+
+.ods-row-ico-btn.is-porcelain:hover {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.ods-row-ico-btn.is-porcelain.is-danger:hover {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.ods-inspector-panel.is-porcelain-modal {
+  background: linear-gradient(172deg, #e2ddd1 0%, #d3cdc0 100%);
+  border: 1.5px solid #b5ae9f;
+  border-top: 4px solid var(--bp-accent, #38bdf8);
+  color: #0b1220;
+}
+
+.ods-inspector-panel.is-porcelain-modal .ods-inspector-head {
+  background: rgba(15, 23, 42, 0.065);
+  border-bottom: 1px dashed rgba(15, 23, 42, 0.24);
+}
+
+.ods-inspector-panel.is-porcelain-modal .ods-inspector-close,
+.ods-inspector-panel.is-porcelain-modal .ods-inspector-add-btn {
+  background: #ebe7dc;
+  border-color: rgba(15, 23, 42, 0.28);
+  color: #0b1220;
+}
+
+.ods-inspector-panel.is-porcelain-modal .ods-inspector-item.is-porcelain-row {
+  background: rgba(15, 23, 42, 0.045);
+  border: 1px dashed rgba(15, 23, 42, 0.2);
+  color: #0b1220;
+}
+
+.ods-porcelain-modal-desc {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.46;
+  color: #0f172a;
+}
+
+.ods-porcelain-cmd-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* Classic mode quick return pill */
 .ods-classic-return-bar {
   width: 100%;
@@ -1536,6 +2208,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ods-cover-node,
   .ods-bp-card,
+  .ods-porcelain-opt-card,
   .ods-mode-pill {
     transition: none;
   }

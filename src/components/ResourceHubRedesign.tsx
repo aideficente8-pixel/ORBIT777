@@ -33,6 +33,12 @@ import {
   RESOURCE_FOLDERS,
 } from '../data/orbitCatalog';
 import {
+  discoveryMatchesProject,
+  discoveryNameKey,
+  discoveryUrlKey,
+  withDiscoveryResources,
+} from '../data/discoveryCatalog';
+import {
   DEFAULT_AI_TARGETS,
   DEFAULT_SHORTCUTS,
   DEFAULT_SHORTCUT_GROUPS,
@@ -240,6 +246,10 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [kindFilter, setKindFilter] = useState<string>('all');
+  const [compatibilityFilter, setCompatibilityFilter] = useState<string>('all');
+  const [installationFilter, setInstallationFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
   const [foldersCollapsed, setFoldersCollapsed] = useState(false);
@@ -1235,11 +1245,15 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
 
   const allCatalog = useMemo(() => {
     const seenUrls = new Set<string>();
+    const seenNames = new Set<string>();
     const addUnique = (items: CatalogResource[], out: CatalogResource[]) => {
       for (const r of items) {
-        const key = normalizeUrlKey(r.url);
-        if (key && seenUrls.has(key)) continue;
-        if (key) seenUrls.add(key);
+        const urlKey = discoveryUrlKey(r.url) || normalizeUrlKey(r.url);
+        const nameKey = discoveryNameKey(r.name);
+        if (urlKey && seenUrls.has(urlKey)) continue;
+        if (!urlKey && nameKey && seenNames.has(nameKey)) continue;
+        if (urlKey) seenUrls.add(urlKey);
+        if (nameKey) seenNames.add(nameKey);
         out.push(r);
       }
     };
@@ -1248,7 +1262,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     addUnique(githubStars, merged);
     addUnique(bestRepos, merged);
     addUnique(catalog, merged);
-    return merged;
+    return withDiscoveryResources(merged);
   }, [customResources, githubStars, bestRepos, catalog]);
 
   const trashedSet = useMemo(() => new Set(trashedResourceIds), [trashedResourceIds]);
@@ -1411,6 +1425,23 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
       });
     }
 
+    const extraDiscoveryProjects = ['SIGNALS trade', 'AI WIZARD', 'AI GUARDIAN'];
+    for (const projName of extraDiscoveryProjects) {
+      const aliases = getProjectMatchAliases(projName, projName);
+      const alreadyPresent = opts.some((o) =>
+        o.aliases.some((a) => aliases.includes(a))
+      );
+      if (!alreadyPresent) {
+        opts.push({
+          key: projName,
+          label: projName,
+          name: projName,
+          aliases,
+          rankingGroupId: null,
+        });
+      }
+    }
+
     return opts;
   }, [projects, vaultSites]);
 
@@ -1538,7 +1569,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
         pushUnique(r);
       }
 
-      // 3. Active catalog items pinned/linked via usedIn or matching project aliases
+      // 3. Active catalog items pinned/linked via usedIn, project aliases, or proposed discovery associations
       for (const res of activeCatalog) {
         const linked = getResourceProjects(res).join(' ').toLowerCase();
         const tagsHay = (res.tags || []).join(' ').toLowerCase();
@@ -1549,7 +1580,9 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
               (opt.aliases.includes('crashscope') &&
                 (tagsHay.includes('crash') || (res.name || '').toLowerCase().includes('crash'))))
         );
-        if (matchesAlias) pushUnique(res);
+        if (matchesAlias || discoveryMatchesProject(res, opt.aliases)) {
+          pushUnique(res);
+        }
       }
 
       map.set(opt.key, items);
@@ -1557,6 +1590,79 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
 
     return map;
   }, [projectFilterOptions, activeCatalog, rankedGithubResources, pinnedByResource]);
+
+  const discoveryFilterOptions = useMemo(() => {
+    const categories = new Set<string>();
+    const kinds = new Set<string>();
+    const compatibilities = new Set<string>();
+    const installations = new Set<string>();
+    for (const res of activeCatalog) {
+      if (res.discovery?.category) categories.add(res.discovery.category);
+      if (res.kind) kinds.add(res.kind);
+      const compat =
+        res.discovery?.compatibility ||
+        (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
+          ? 'Verificata'
+          : 'Da verificare');
+      compatibilities.add(compat);
+      const inst =
+        res.discovery?.installation ||
+        (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
+          ? 'Verificato / In uso'
+          : 'Da verificare');
+      installations.add(inst);
+    }
+    return {
+      categories: Array.from(categories).sort((a, b) => a.localeCompare(b, 'it')),
+      kinds: Array.from(kinds).sort((a, b) => a.localeCompare(b, 'it')),
+      compatibilities: Array.from(compatibilities).sort((a, b) => a.localeCompare(b, 'it')),
+      installations: Array.from(installations).sort((a, b) => a.localeCompare(b, 'it')),
+    };
+  }, [activeCatalog]);
+
+  const hasActiveDiscoveryFacet =
+    categoryFilter !== 'all' ||
+    kindFilter !== 'all' ||
+    compatibilityFilter !== 'all' ||
+    installationFilter !== 'all';
+
+  const matchesDiscoveryFacets = useCallback(
+    (res: CatalogResource) => {
+      if (categoryFilter !== 'all') {
+        const resCat = res.discovery?.category || '';
+        if (resCat !== categoryFilter) return false;
+      }
+      if (kindFilter !== 'all') {
+        if ((res.kind || '').toLowerCase() !== kindFilter.toLowerCase()) return false;
+      }
+      if (compatibilityFilter !== 'all') {
+        const resCompat =
+          res.discovery?.compatibility ||
+          (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
+            ? 'Verificata'
+            : 'Da verificare');
+        if (resCompat !== compatibilityFilter) return false;
+      }
+      if (installationFilter !== 'all') {
+        const resInst =
+          res.discovery?.installation ||
+          (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
+            ? 'Verificato / In uso'
+            : 'Da verificare');
+        if (resInst !== installationFilter) return false;
+      }
+      return true;
+    },
+    [categoryFilter, kindFilter, compatibilityFilter, installationFilter]
+  );
+
+  const buildSearchHaystack = (res: CatalogResource) => {
+    const disc = res.discovery;
+    const cmdText = Array.isArray(disc?.commands)
+      ? disc.commands.map((c) => `${c.label} ${c.command}`).join(' ')
+      : '';
+    return `${res.name} ${res.description} ${res.purpose} ${res.whenToUse} ${res.url} ${(res.tags || []).join(' ')} ${res.kind} ${disc?.category || ''} ${(disc?.suggestedProjects || []).join(' ')} ${disc?.compatibility || ''} ${disc?.installation || ''} ${disc?.process || ''} ${disc?.output || ''} ${cmdText}`.toLowerCase();
+  };
 
   const visibleResources = useMemo(() => {
     const activeProjectOpt =
@@ -1605,10 +1711,8 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
       const q = search.trim().toLowerCase();
       const projItems = (projectResourcesByKey.get(activeProjectOpt.key) || []).filter((res) => {
         if (freeOnly && !res.isFreeOrOpenSource) return false;
-        if (q) {
-          const hay = `${res.name} ${res.description} ${res.purpose} ${res.whenToUse} ${res.url} ${(res.tags || []).join(' ')} ${res.kind}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (!matchesDiscoveryFacets(res)) return false;
+        if (q && !buildSearchHaystack(res).includes(q)) return false;
         return true;
       });
       if (starredKeySet.size === 0) return projItems;
@@ -1661,6 +1765,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
         if (resDay !== selectedActivityDay) return false;
       }
       if (freeOnly && !res.isFreeOrOpenSource) return false;
+      if (!matchesDiscoveryFacets(res)) return false;
       if (activeProjectOpt) {
         const linked = getResourceProjects(res).join(' ').toLowerCase();
         const urlKey = normalizeUrlKey(res.url);
@@ -1671,12 +1776,13 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
         const aliasMatch = activeProjectOpt.aliases.some(
           (alias) => alias.length >= 4 && linked.includes(alias)
         );
-        if (!inProjList && !aliasMatch) return false;
+        if (!inProjList && !aliasMatch && !discoveryMatchesProject(res, activeProjectOpt.aliases)) {
+          return false;
+        }
       }
       if (search.trim()) {
         const q = search.toLowerCase();
-        const hay = `${res.name} ${res.description} ${res.purpose} ${res.whenToUse} ${res.url} ${(res.tags || []).join(' ')} ${res.kind}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!buildSearchHaystack(res).includes(q)) return false;
       }
       return true;
     });
@@ -1711,6 +1817,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     selectedActivityDay,
     starredKeySet,
     freeOnly,
+    matchesDiscoveryFacets,
     projectFilter,
     projectFilterOptions,
     projectResourcesByKey,
@@ -3172,6 +3279,80 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
 
             <span className="rhp-count-label">{visibleResources.length} risultati</span>
           </div>
+
+          <div className="rhp-discovery-filters" role="group" aria-label="Filtri catalogo risorse">
+            <select
+              aria-label="Filtra per categoria"
+              className={`rhp-discovery-select ${categoryFilter !== 'all' ? 'is-active' : ''}`}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="all">Categoria: Tutte</option>
+              {discoveryFilterOptions.categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filtra per tipologia"
+              className={`rhp-discovery-select ${kindFilter !== 'all' ? 'is-active' : ''}`}
+              value={kindFilter}
+              onChange={(e) => setKindFilter(e.target.value)}
+            >
+              <option value="all">Tipologia: Tutte</option>
+              {discoveryFilterOptions.kinds.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filtra per compatibilità"
+              className={`rhp-discovery-select ${compatibilityFilter !== 'all' ? 'is-active' : ''}`}
+              value={compatibilityFilter}
+              onChange={(e) => setCompatibilityFilter(e.target.value)}
+            >
+              <option value="all">Compatibilità: Tutte</option>
+              {discoveryFilterOptions.compatibilities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filtra per stato installazione"
+              className={`rhp-discovery-select ${installationFilter !== 'all' ? 'is-active' : ''}`}
+              value={installationFilter}
+              onChange={(e) => setInstallationFilter(e.target.value)}
+            >
+              <option value="all">Installazione: Tutte</option>
+              {discoveryFilterOptions.installations.map((inst) => (
+                <option key={inst} value={inst}>
+                  {inst}
+                </option>
+              ))}
+            </select>
+
+            {hasActiveDiscoveryFacet && (
+              <button
+                type="button"
+                className="rhp-body-mode-reset"
+                onClick={() => {
+                  setCategoryFilter('all');
+                  setKindFilter('all');
+                  setCompatibilityFilter('all');
+                  setInstallationFilter('all');
+                }}
+              >
+                <RotateCcw size={11} />
+                <span>Reset filtri</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Inline Quick-Add Resource Form */}
@@ -3430,6 +3611,23 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                     <strong title={res.name}>{res.name}</strong>
                     <span title={res.url}>{res.url ? extractDomain(res.url) : 'Nessun indirizzo'}</span>
                   </div>
+
+                  {res.discovery && (() => {
+                    const isVerified =
+                      res.status === 'active' || (Array.isArray(res.usedIn) && res.usedIn.length > 0);
+                    return (
+                      <div className="rhp-discovery-status-row">
+                        <span className={`rhp-discovery-badge ${isVerified ? 'is-verified' : 'is-candidate'}`}>
+                          {isVerified ? 'Verificato · In uso' : 'Candidato · Da verificare'}
+                        </span>
+                        {res.discovery.utilityScore !== null && (
+                          <span className="rhp-discovery-badge is-score">
+                            Stima {res.discovery.utilityScore}/100
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {isBestReposHub && (
                     <div className="rhp-bestrepos-kpi-strip" onClick={(e) => e.stopPropagation()}>
@@ -3816,6 +4014,56 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                   </a>
                 )}
               </div>
+
+              {selectedResource.discovery && (() => {
+                const isVerified =
+                  selectedResource.status === 'active' ||
+                  (Array.isArray(selectedResource.usedIn) && selectedResource.usedIn.length > 0);
+                const d = selectedResource.discovery;
+                return (
+                  <div className="rhp-insp-box">
+                    <div className="rhp-insp-box-head">
+                      <span className="rhp-box-lbl">Classificazione &amp; Stato Discovery</span>
+                      <span className={`rhp-discovery-badge ${isVerified ? 'is-verified' : 'is-candidate'}`}>
+                        {isVerified ? 'Verificato · In uso' : 'Ipotesi · Da verificare'}
+                      </span>
+                    </div>
+                    <div className="rhp-insp-discovery-grid">
+                      <div className="rhp-insp-discovery-cell">
+                        <span>Categoria</span>
+                        <strong>{d.category}</strong>
+                      </div>
+                      <div className="rhp-insp-discovery-cell">
+                        <span>Tipologia</span>
+                        <strong>{selectedResource.kind || 'website'}</strong>
+                      </div>
+                      <div className="rhp-insp-discovery-cell">
+                        <span>Utilità (stima)</span>
+                        <strong>
+                          {d.utilityScore === null ? 'Da stimare' : `${d.utilityScore}/100 (stima)`}
+                        </strong>
+                      </div>
+                      <div className="rhp-insp-discovery-cell">
+                        <span>Compatibilità</span>
+                        <strong>{d.compatibility}</strong>
+                      </div>
+                      <div className="rhp-insp-discovery-cell">
+                        <span>Installazione</span>
+                        <strong>{d.installation}</strong>
+                      </div>
+                      <div className="rhp-insp-discovery-cell">
+                        <span>Progetti proposti (ipotesi)</span>
+                        <strong>{d.suggestedProjects.join(', ') || 'Nessuno'}</strong>
+                      </div>
+                    </div>
+                    <p className="rhp-insp-discovery-note">
+                      {isVerified
+                        ? `Uso verificato nel workspace: ${(selectedResource.usedIn || []).join(', ') || 'risorsa attiva'}.`
+                        : 'Risorsa candidata: nessun utilizzo effettivo o installazione automatica. Verificare licenza, URL e compatibilità prima di integrare.'}
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div className="rhp-insp-enrich-row">
                 <button

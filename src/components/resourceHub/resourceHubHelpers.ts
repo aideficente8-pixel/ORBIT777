@@ -216,6 +216,18 @@ export function getProjectMatchAliases(code: string, name?: string): string[] {
     out.add('crashscope');
     out.add('crash scope');
   }
+  if (joined.includes('signals')) {
+    out.add('signals trade');
+    out.add('signalstrade');
+  }
+  if (joined.includes('ai wizard') || joined.includes('ai-wizard')) {
+    out.add('ai wizard');
+    out.add('aiwizard');
+  }
+  if (joined.includes('ai guardian') || joined.includes('ai-guardian')) {
+    out.add('ai guardian');
+    out.add('aiguardian');
+  }
   return Array.from(out);
 }
 
@@ -500,6 +512,14 @@ export function buildDefaultChatCommands(res: CatalogResource): CardCommandItem[
 
   const items: CardCommandItem[] = [];
 
+  if (Array.isArray(res.discovery?.commands) && res.discovery.commands.length > 0) {
+    for (const cmd of res.discovery.commands) {
+      if (cmd?.command) {
+        items.push({ label: cmd.label || '', command: cmd.command });
+      }
+    }
+  }
+
   if (hay.includes('archify')) {
     items.push({
       label: 'Genera un diagramma interattivo in chat',
@@ -562,6 +582,13 @@ export function buildDefaultChatCommands(res: CatalogResource): CardCommandItem[
 }
 
 export function buildDefaultPipeline(res: CatalogResource, descText: string): CardPipelineData {
+  if (res.discovery?.process && res.discovery?.output) {
+    return {
+      input: res.description || descText || `Richiesta o contesto verso ${res.name}`,
+      process: res.discovery.process,
+      output: res.discovery.output,
+    };
+  }
   const clean = descText.replace(/\s+/g, ' ').trim();
   const sentences = clean
     .split(/(?<=[.!?])\s+/)
@@ -605,6 +632,8 @@ export function toDayIsoKey(iso?: string): string | null {
 
 export function accentPairForFolder(folderId?: string): [string, string] {
   switch (folderId) {
+    case 'resource-discovery':
+      return ['#22d3ee', '#a3e635'];
     case 'github-stars':
       return ['#facc15', '#34d399'];
     case 'estetica-ui':

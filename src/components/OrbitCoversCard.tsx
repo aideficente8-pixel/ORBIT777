@@ -195,7 +195,7 @@ function madreCardVars(size: BuilderCardWidth): React.CSSProperties {
 }
 
 export type OrbitTracePosition = 'both' | 'bottom' | 'top' | 'off';
-export type OrbitTraceStyle = 'circuit' | 'curve' | 'step' | 'dashed' | 'glow';
+export type OrbitTraceStyle = 'circuit' | 'dashed' | 'packet';
 
 const RESOURCE_TRACE_COLOR = '#ef4444';
 
@@ -468,15 +468,13 @@ export const OrbitCoversCornerControls: React.FC<OrbitCoversControlsProps> = ({
             <select
               className="ocv-size-select"
               aria-label="Stile linea di connessione Archify"
-              title="Stile linee di connessione (Circuito, Curva, Spigolo, Tratteggio, Neon)"
+              title="Stile linee di connessione (Circuito, Tratteggio, Flusso)"
               value={traceStyle}
               onChange={(e) => onChangeTraceStyle(e.target.value as OrbitTraceStyle)}
             >
               <option value="circuit">Circuito</option>
-              <option value="curve">Curva</option>
-              <option value="step">Spigolo</option>
               <option value="dashed">Tratteggio</option>
-              <option value="glow">Neon</option>
+              <option value="packet">Flusso</option>
             </select>
           )}
         </div>
@@ -551,6 +549,8 @@ interface OrbitCoversDeckProps {
   style?: React.CSSProperties;
   optionMultiSelectMode?: boolean;
   selectedOptionIds?: string[];
+  selectedResourceKey?: string | null;
+  onSelectResourceKey?: (key: string | null) => void;
   onSelectMadre?: () => void;
   onToggleOption?: (optionId: string) => void;
   onSelectSection: (sectionId: string) => void;
@@ -639,14 +639,11 @@ function buildConnectorPath(
   busY: number,
   isVerticalFlow = false
 ): string {
-  if (style === 'step') {
-    return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 0);
-  }
-  if (style === 'curve') {
+  if (style === 'packet') {
     if (isVerticalFlow) {
-      const span = Math.max(24, Math.abs(y2 - y1));
-      const c1y = y1 + span * 0.52;
-      const c2y = y2 - span * 0.52;
+      const span = Math.max(28, Math.abs(y2 - y1));
+      const c1y = y1 + span * 0.54;
+      const c2y = y2 - span * 0.54;
       return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`;
     }
     const pullY = busY + (busY - y1) * 0.48;
@@ -655,13 +652,6 @@ function buildConnectorPath(
   }
   if (style === 'dashed') {
     return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 12);
-  }
-  if (style === 'glow') {
-    if (isVerticalFlow) {
-      const span = Math.max(22, Math.abs(y2 - y1));
-      return `M ${x1} ${y1} C ${x1} ${y1 + span * 0.48}, ${x2} ${y2 - span * 0.48}, ${x2} ${y2}`;
-    }
-    return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 14);
   }
   return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 10);
 }
@@ -689,6 +679,8 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
   style,
   optionMultiSelectMode = false,
   selectedOptionIds = [],
+  selectedResourceKey,
+  onSelectResourceKey,
   onSelectMadre,
   onToggleOption,
   onSelectSection,
@@ -1082,6 +1074,10 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
     ? 'has-trace-top'
     : 'has-trace-bottom';
 
+  if (diagramViewMode === 'options') {
+    return null;
+  }
+
   if (diagramViewMode !== 'classic') {
     const sideCardClasses = sideCompanionIds.map((id) => `ods-allow-side-${id}`).join(' ');
     return (
@@ -1104,12 +1100,15 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
           section={section}
           innerSize={innerSize}
           parentSize={parentSize}
+          coversSpanWidth={coversSpanWidth}
           tracePosition={tracePosition}
           traceStyle={traceStyle}
           viewMode={diagramViewMode}
           onChangeViewMode={handleChangeDiagramViewMode}
           optionMultiSelectMode={optionMultiSelectMode}
           selectedOptionIds={selectedOptionIds}
+          selectedResourceKey={selectedResourceKey}
+          onSelectResourceKey={onSelectResourceKey}
           onSelectMadre={onSelectMadre}
           onToggleOption={onToggleOption}
           onSelectSection={onSelectSection}
@@ -1218,16 +1217,23 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
                   stroke={tr.color}
                   markerEnd={isResourceTrace ? 'url(#ocv-res-arrow)' : undefined}
                 />
-                {traceStyle !== 'glow' ? (
-                  <path
-                    className="ocv-trace-pulse"
-                    d={tr.d}
-                    stroke={isResourceTrace ? '#ff5c6c' : tr.color}
+                {traceStyle === 'packet' ? (
+                  <circle
+                    className="ocv-trace-packet"
+                    r={isFocused ? 4.4 : 3.6}
+                    fill={isResourceTrace ? '#ff5c6c' : tr.color}
                     filter="url(#ocv-trace-glow)"
-                  />
+                    opacity={isDimmed ? 0.14 : 0.98}
+                  >
+                    <animateMotion
+                      dur={isFocused ? '1.65s' : '2.5s'}
+                      repeatCount="indefinite"
+                      path={tr.d}
+                    />
+                  </circle>
                 ) : (
                   <path
-                    className="ocv-trace-neon"
+                    className="ocv-trace-pulse"
                     d={tr.d}
                     stroke={isResourceTrace ? '#ff5c6c' : tr.color}
                     filter="url(#ocv-trace-glow)"

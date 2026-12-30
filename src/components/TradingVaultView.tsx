@@ -102,7 +102,10 @@ import {
   type TradingWorkingsItem,
 } from '../data/tradingVaultData';
 import { InlineBuilderCard } from './InlineBuilderCard';
-import type { OrbitDiagramViewMode } from './OrbitDiagramStudio';
+import {
+  OrbitBlueprintOptionCards,
+  type OrbitDiagramViewMode,
+} from './OrbitDiagramStudio';
 import {
   COVERS_SIDE_PRESETS,
   OrbitCoversCornerControls,
@@ -485,10 +488,12 @@ export const TradingVaultView: React.FC<{
   });
   const [coversTraceStyle, setCoversTraceStyle] = useState<OrbitTraceStyle>(() => {
     const saved = localStorage.getItem('orbit777-covers-trace-style');
-    return saved === 'curve' || saved === 'step' || saved === 'dashed' || saved === 'glow'
-      ? saved
-      : 'circuit';
+    return saved === 'dashed' || saved === 'packet' ? saved : 'circuit';
   });
+  const [selectedDiagramResourceKey, setSelectedDiagramResourceKey] = useState<string | null>(null);
+  useEffect(() => {
+    setSelectedDiagramResourceKey(null);
+  }, [selectedSiteId, selectedPillKeys]);
   const [diagramViewMode, setDiagramViewMode] = useState<OrbitDiagramViewMode>(() => {
     try {
       const saved = localStorage.getItem('orbit777-diagram-view-mode-v1');
@@ -502,6 +507,11 @@ export const TradingVaultView: React.FC<{
   });
   const handleChangeDiagramViewMode = (next: OrbitDiagramViewMode) => {
     setDiagramViewMode(next);
+    if (next === 'classic') {
+      setActiveFolderPanels((prev) =>
+        prev.length > 0 ? prev : ['howto', 'funzionamento', 'tasks', 'resources', 'notes']
+      );
+    }
     try {
       localStorage.setItem('orbit777-diagram-view-mode-v1', next);
     } catch {
@@ -1529,6 +1539,23 @@ export const TradingVaultView: React.FC<{
       if (updatedSite) {
         applyResourceDefaults(updatedSite, inlineBuilderScopeOverride === 'overview' ? null : inlineBuilderScopeOverride);
       }
+      const savedScopeKey = `${activeSite.id}:${inlineBuilderScopeOverride}`;
+      setCoversSizePrefs((prev) => {
+        const nextPrefs = {
+          ...prev,
+          [savedScopeKey]: {
+            ...prev[savedScopeKey],
+            ...(inlineBuilderDraft.coversInnerSize ? { inner: inlineBuilderDraft.coversInnerSize } : {}),
+            ...(inlineBuilderDraft.coversParentSize ? { parent: inlineBuilderDraft.coversParentSize } : {}),
+          },
+        };
+        try {
+          localStorage.setItem('orbit777-covers-card-sizes-v1', JSON.stringify(nextPrefs));
+        } catch {
+          // ignore
+        }
+        return nextPrefs;
+      });
       setInlineBuilderOpen(false);
       setInlineBuilderDraft(null);
       setInlineBuilderScopeOverride(null);
@@ -1592,9 +1619,16 @@ export const TradingVaultView: React.FC<{
   ) => {
     if (!activeSite || !coversDeckOpen) return null;
     if (activeCoversLayout?.hidden.includes('covers')) return null;
-    const scopeKey = `${activeSite.id}:${sectionForCovers ? sectionForCovers.id : 'overview'}`;
-    const innerSize = coversSizePrefs[scopeKey]?.inner ?? activeCoversLayout?.coversInnerSize ?? 4;
-    const parentSize = coversSizePrefs[scopeKey]?.parent ?? activeCoversLayout?.coversParentSize ?? 2;
+    const activeScopeId = sectionForCovers ? sectionForCovers.id : 'overview';
+    const scopeKey = `${activeSite.id}:${activeScopeId}`;
+    const isEditingThisBuilderScope =
+      inlineBuilderOpen && inlineBuilderDraft !== null && inlineBuilderScopeOverride === activeScopeId;
+    const innerSize = isEditingThisBuilderScope
+      ? (activeCoversLayout?.coversInnerSize ?? 2)
+      : (coversSizePrefs[scopeKey]?.inner ?? activeCoversLayout?.coversInnerSize ?? 4);
+    const parentSize = isEditingThisBuilderScope
+      ? (activeCoversLayout?.coversParentSize ?? 2)
+      : (coversSizePrefs[scopeKey]?.parent ?? activeCoversLayout?.coversParentSize ?? 2);
     const coversSpanWidth = activeCoversLayout ? builderCardWidth(activeCoversLayout, 'covers') : 4;
     const activeSidePresetId = detectCoversSidePreset(activeCoversLayout);
     const activeSidePresetDef = COVERS_SIDE_PRESETS.find((p) => p.id === activeSidePresetId);
@@ -1630,12 +1664,18 @@ export const TradingVaultView: React.FC<{
         style={builderCardStyle(activeCoversLayout, 'covers')}
         optionMultiSelectMode={isCardOptionDeck}
         selectedOptionIds={activeDeckOptionIds}
+        selectedResourceKey={selectedDiagramResourceKey}
+        onSelectResourceKey={setSelectedDiagramResourceKey}
         onSelectMadre={() => setSelectedCardOptionIds([])}
         onToggleOption={toggleCardOptionFilter}
         onSelectSection={(targetId) => {
           setFolderOverviewMode(false);
           setSelectedCardOptionIds([]);
+          setSelectedDiagramResourceKey(null);
           setSelectedPillKeys([targetId]);
+          setActiveFolderPanels((prev) =>
+            prev.length > 0 ? prev : ['howto', 'funzionamento', 'tasks', 'resources', 'notes']
+          );
         }}
         onCycleSectionStatus={(targetSectionId, nextStatus) => {
           const labelMap: Record<ProgressVisualStatus, string> = {
@@ -8051,8 +8091,13 @@ export const TradingVaultView: React.FC<{
     if (!activeSite) return null;
     const allSections = activeSite.sections || [];
     const isPinnedRender = Boolean(onlyCardId);
-    const shouldRenderCard = (cardId: LockableCardId, normalCondition: boolean) =>
-      isPinnedRender ? onlyCardId === cardId : normalCondition;
+    const isBlueprintSectionMode =
+      !isPinnedRender && (diagramViewMode === 'split' || diagramViewMode === 'options');
+    const shouldRenderCard = (cardId: LockableCardId, normalCondition: boolean) => {
+      if (isPinnedRender) return onlyCardId === cardId;
+      if (isBlueprintSectionMode) return false;
+      return normalCondition;
+    };
           const childSections = getDescendantSections(sec.id, allSections);
           const secDepthInView = getSectionDepth(sec, allSections);
           const isOptionDeckView =
@@ -9752,6 +9797,20 @@ export const TradingVaultView: React.FC<{
               </div>}
               <div className={`tvw-sec-body ${sectionLayout ? 'is-builder-layout' : ''}`}>
                 {cardsBody}
+                {isBlueprintSectionMode && (
+                  <OrbitBlueprintOptionCards
+                    site={activeSite}
+                    section={sec}
+                    layout={sectionLayout}
+                    optionMultiSelectMode={isOptionDeckView}
+                    selectedOptionIds={activeOptionIds}
+                    selectedResourceKey={selectedDiagramResourceKey}
+                    onSelectResourceKey={setSelectedDiagramResourceKey}
+                    getCardStyle={(id) => builderCardStyle(sectionLayout, id)}
+                    getListCols={(id) => builderCardListCols(sectionLayout, id)}
+                    onMutateSite={updateActiveSite}
+                  />
+                )}
               </div>
             </section>
           );
@@ -11228,11 +11287,16 @@ export const TradingVaultView: React.FC<{
                   const activeCoversLayout = activeSectionForCovers
                     ? folderBuilderLayout(activeSectionForCovers)
                     : overviewBuilderLayout;
-                  if (activeCoversLayout?.hidden.includes('covers')) return null;
                   const activeScopeId = activeSectionForCovers ? activeSectionForCovers.id : 'overview';
                   const scopeKey = `${activeSite.id}:${activeScopeId}`;
-                  const innerSize = coversSizePrefs[scopeKey]?.inner ?? activeCoversLayout?.coversInnerSize ?? 4;
-                  const parentSize = coversSizePrefs[scopeKey]?.parent ?? activeCoversLayout?.coversParentSize ?? 2;
+                  const isEditingThisBuilderScope =
+                    inlineBuilderOpen && inlineBuilderDraft !== null && inlineBuilderScopeOverride === activeScopeId;
+                  const innerSize = isEditingThisBuilderScope
+                    ? (activeCoversLayout?.coversInnerSize ?? 2)
+                    : (coversSizePrefs[scopeKey]?.inner ?? activeCoversLayout?.coversInnerSize ?? 4);
+                  const parentSize = isEditingThisBuilderScope
+                    ? (activeCoversLayout?.coversParentSize ?? 2)
+                    : (coversSizePrefs[scopeKey]?.parent ?? activeCoversLayout?.coversParentSize ?? 2);
                   const updatePref = (patch: {
                     inner?: import('../data/tradingVaultData').BuilderCardWidth;
                     parent?: import('../data/tradingVaultData').BuilderCardWidth;
@@ -11246,6 +11310,17 @@ export const TradingVaultView: React.FC<{
                       }
                       return next;
                     });
+                    if (isEditingThisBuilderScope) {
+                      setInlineBuilderDraft((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              ...(patch.inner ? { coversInnerSize: patch.inner } : {}),
+                              ...(patch.parent ? { coversParentSize: patch.parent } : {}),
+                            }
+                          : prev
+                      );
+                    }
                   };
                   return (
                     <OrbitCoversCornerControls
@@ -11728,8 +11803,22 @@ export const TradingVaultView: React.FC<{
                     </div>
                   )}
 
+                  {/* BUILDER-CONNECTED BLUEPRINT OPTION CARDS (Overview: Tutto & Card Opzione) */}
+                  {isOverviewSelected && (diagramViewMode === 'split' || diagramViewMode === 'options') && (
+                    <OrbitBlueprintOptionCards
+                      site={activeSite}
+                      section={null}
+                      layout={overviewBuilderLayout}
+                      selectedResourceKey={selectedDiagramResourceKey}
+                      onSelectResourceKey={setSelectedDiagramResourceKey}
+                      getCardStyle={(id) => builderCardStyle(overviewBuilderLayout, id)}
+                      getListCols={(id) => builderCardListCols(overviewBuilderLayout, id)}
+                      onMutateSite={updateActiveSite}
+                    />
+                  )}
+
                   {/* OVERVIEW FUNZIONAMENTO CARD (Multiple Funzionamenti: Site-level + Aggregated Folders/Subfolders) */}
-                  {(isOverviewSelected || isCardLocked('overview', 'funzionamento')) && (() => {
+                  {((isOverviewSelected && diagramViewMode !== 'split' && diagramViewMode !== 'options') || isCardLocked('overview', 'funzionamento')) && (() => {
                     const isPinnedOverview = !isOverviewSelected;
                     const siteItems = getWorkingsItems(activeSite.workings);
                     const folderWorkingsList = (activeSite.sections || [])
@@ -11829,7 +11918,7 @@ export const TradingVaultView: React.FC<{
                   })()}
 
                   {/* 2 · OVERVIEW DEFAULT: NOTE & PROMEMORIA (+ AI / MCP sotto) */}
-                  {(isOverviewSelected || isCardLocked('overview', 'notes')) && (
+                  {((isOverviewSelected && diagramViewMode !== 'split' && diagramViewMode !== 'options') || isCardLocked('overview', 'notes')) && (
                     <div className={`tvw-ov-notes-block ${isCardLocked('overview', 'notes') ? 'tvw-is-locked-card' : ''} ${!isOverviewSelected ? 'tvw-is-pinned-card' : ''}`} data-builder-card="notes" data-list-cols={builderCardListCols(overviewBuilderLayout, 'notes') > 1 ? String(builderCardListCols(overviewBuilderLayout, 'notes')) : undefined} style={!isOverviewSelected ? undefined : builderCardStyle(overviewBuilderLayout, 'notes')}>
                       <section className="tvw-ni-col is-notes" aria-label="Note e promemoria">
                         <div className="tvw-section-head">
@@ -12130,7 +12219,7 @@ export const TradingVaultView: React.FC<{
                     </div>
                   )}
 
-                  {(isOverviewSelected || isCardLocked('overview', 'tasks')) && (
+                  {((isOverviewSelected && diagramViewMode !== 'split' && diagramViewMode !== 'options') || isCardLocked('overview', 'tasks')) && (
                     <section className={`tvw-sec-card tvw-sec-folder ${overviewTasksOpen ? 'is-open' : ''} ${isCardLocked('overview', 'tasks') ? 'tvw-is-locked-card' : ''} ${!isOverviewSelected ? 'tvw-is-pinned-card' : ''}`} data-builder-card="tasks" data-list-cols={builderCardListCols(overviewBuilderLayout, 'tasks') > 1 ? String(builderCardListCols(overviewBuilderLayout, 'tasks')) : undefined} style={!isOverviewSelected ? undefined : builderCardStyle(overviewBuilderLayout, 'tasks')} aria-label="Tasks del website o project">
                       <div className="tvw-sec-head tvw-sec-folder-head">
                         <div className="tvw-sec-head-left">
@@ -12224,7 +12313,7 @@ export const TradingVaultView: React.FC<{
                     </section>
                   )}
 
-                  {(isOverviewSelected || isCardLocked('overview', 'howto')) && (
+                  {((isOverviewSelected && diagramViewMode !== 'split' && diagramViewMode !== 'options') || isCardLocked('overview', 'howto')) && (
                     <section className={`tvw-sec-card tvw-sec-folder ${overviewHowToOpen ? 'is-open' : ''} ${isCardLocked('overview', 'howto') ? 'tvw-is-locked-card' : ''} ${!isOverviewSelected ? 'tvw-is-pinned-card' : ''}`} data-builder-card="howto" data-list-cols={builderCardListCols(overviewBuilderLayout, 'howto') > 1 ? String(builderCardListCols(overviewBuilderLayout, 'howto')) : undefined} style={!isOverviewSelected ? undefined : builderCardStyle(overviewBuilderLayout, 'howto')} aria-label="Come usarlo di cartelle e sotto-cartelle">
                       <div className="tvw-sec-head tvw-sec-folder-head">
                         <div className="tvw-card-head-title-group">
@@ -12625,7 +12714,7 @@ export const TradingVaultView: React.FC<{
                   )}
 
                   {/* 1 · SEZIONI RISORSE SELEZIONABILI SU OVERVIEW: WEBSITE · REPOSITORY · IMMAGINI */}
-                  {(isOverviewSelected || isCardLocked('overview', 'resources')) && (() => {
+                  {((isOverviewSelected && diagramViewMode !== 'split' && diagramViewMode !== 'options') || isCardLocked('overview', 'resources')) && (() => {
                     const renderTopCompanionAddForm = (target: 'website' | 'repo') => (
                       <form
                         className="tvw-companion-add-box"
@@ -12964,7 +13053,7 @@ export const TradingVaultView: React.FC<{
                   })()}
 
                   {/* ── AI / MCP CAPABILITIES & RULES BLOCK (Visibile solo quando clicchi AI / MCP) ── */}
-                  {isOverviewSelected && activeSite.aiBridge && (
+                  {isOverviewSelected && diagramViewMode !== 'split' && diagramViewMode !== 'options' && activeSite.aiBridge && (
                     <section
                       className={`tvw-sec-card tvw-sec-folder tvw-ai-bridge-card ${
                         aiBridgeOpen ? 'is-open' : ''

@@ -644,7 +644,7 @@ html[data-orbit-layout='forma-cosmos'] .is-builder-layout > [data-builder-card='
 }
 
 /* Builder Saved Layouts keep their card styling consistent with Forma Cosmos */
-html[data-orbit-layout='forma-cosmos'] .is-builder-layout > [data-builder-card]:not([data-builder-card='covers']) {
+html[data-orbit-layout='forma-cosmos'] .is-builder-layout > [data-builder-card]:not([data-builder-card='covers']):not([data-blueprint-card='true']) {
   border-radius: var(--forma-card-radius) !important;
   background: var(--forma-card-bg) !important;
   box-shadow: var(--forma-card-shadow) !important;
