@@ -5364,9 +5364,10 @@ html[data-orbit-theme='cobalt'] .tvw-ai-copy-btn.is-copied {
 
 .tvw-howto-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   padding: 8px 11px;
   border-radius: 10px;
   background: rgba(15, 24, 45, 0.92);
@@ -5390,7 +5391,7 @@ html[data-orbit-theme='cobalt'] .tvw-ai-copy-btn.is-copied {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
 }
 
@@ -5403,11 +5404,13 @@ html[data-orbit-theme='cobalt'] .tvw-ai-copy-btn.is-copied {
 .tvw-howto-cmd {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   padding: 2px 8px;
   border-radius: 7px;
   border: 1px solid rgba(56, 189, 248, 0.46);
   background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
+  text-align: left;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
@@ -5416,6 +5419,8 @@ html[data-orbit-theme='cobalt'] .tvw-ai-copy-btn.is-copied {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   font-weight: 800;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .tvw-howto-cmd:hover {
@@ -5430,9 +5435,11 @@ html[data-orbit-theme='cobalt'] .tvw-ai-copy-btn.is-copied {
 
 .tvw-howto-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .tvw-howto-edit-row {
@@ -8311,44 +8318,44 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
 }
 
-/* 2. GIALLO / AMBRA — In corso (#f59e0b) */
+/* 2. GIALLO — In corso (#facc15) */
 .tvw-status-dot-btn.is-status-in_progress,
 .tvw-status-pill-btn.is-status-in_progress {
-  border-color: rgba(245, 158, 11, 0.64);
-  background: rgba(245, 158, 11, 0.15);
-  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.84);
+  background: rgba(250, 204, 21, 0.18);
+  color: #fef08a;
 }
 
 .tvw-status-dot-btn.is-status-in_progress:hover,
 .tvw-status-pill-btn.is-status-in_progress:hover {
   border-color: #facc15;
-  background: rgba(245, 158, 11, 0.26);
-  color: #fef08a;
+  background: rgba(250, 204, 21, 0.28);
+  color: #fef9c3;
 }
 
 .is-status-in_progress > .tvw-status-dot-circle {
-  background: #f59e0b;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.9);
+  background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.9);
 }
 
-/* 3. VERDE SMERALDO — Finito (#10b981 — nettamente distinto dal giallo!) */
+/* 3. BLU — Completato (#346de8 / #5499ff) */
 .tvw-status-dot-btn.is-status-done,
 .tvw-status-pill-btn.is-status-done {
-  border-color: rgba(16, 185, 129, 0.74);
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
+  border-color: rgba(72, 139, 255, 0.82);
+  background: rgba(19, 55, 125, 0.65);
+  color: #b7d7ff;
 }
 
 .tvw-status-dot-btn.is-status-done:hover,
 .tvw-status-pill-btn.is-status-done:hover {
-  border-color: #10b981;
-  background: rgba(16, 185, 129, 0.3);
-  color: #a7f3d0;
+  border-color: #5499ff;
+  background: rgba(30, 78, 168, 0.72);
+  color: #dbeafe;
 }
 
 .is-status-done > .tvw-status-dot-circle {
-  background: #10b981;
-  box-shadow: 0 0 9px rgba(16, 185, 129, 0.95);
+  background: #5499ff;
+  box-shadow: 0 0 9px rgba(64, 139, 255, 0.9);
 }
 
 @media (max-width: 1520px) {
@@ -8479,15 +8486,15 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
 }
 
 /* Remove vertical gap between tag bar and card when tags are rendered (non-edit mode) */
-.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty):not(:has(.tvw-task-tag-editor))),
+.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty)):not(:has(.tvw-task-tag-editor)),
 .tvw-howto-grid-cell:has(> .tvw-task-tag-line:not(:empty)),
 .tvw-workings-grid-cell:has(> .tvw-child-origin-tags:not(:empty)),
 .tvw-workings-grid-cell:has(> .tvw-overview-folder-tags:not(:empty)) {
-  gap: 0;
+  gap: 0 !important;
 }
 
-/* Align tab row flush on top-left of card */
-.tvw-tagged-task-wrap > .tvw-task-tag-line:not(:empty):not(:has(.tvw-task-tag-editor)),
+/* Align tab row flush on top-left of card and overlap card top border by 1px */
+.tvw-tagged-task-wrap:not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line:not(:empty),
 .tvw-howto-grid-cell > .tvw-task-tag-line:not(:empty),
 .tvw-workings-grid-cell > .tvw-child-origin-tags:not(:empty),
 .tvw-workings-grid-cell > .tvw-overview-folder-tags:not(:empty) {
@@ -8495,16 +8502,16 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
   align-items: flex-end;
   gap: 4px;
   padding: 0;
-  margin: 0;
+  margin: 0 0 -1px 0;
   overflow: visible;
   position: relative;
   z-index: 2;
 }
 
 /* Physical Folder Tab styling for every tag chip attached to a card */
-.tvw-tagged-task-wrap > .tvw-task-tag-line:not(:has(.tvw-task-tag-editor)) > .tvw-child-origin-tag,
-.tvw-tagged-task-wrap > .tvw-task-tag-line:not(:has(.tvw-task-tag-editor)) > .tvw-overview-task-folder,
-.tvw-tagged-task-wrap > .tvw-task-tag-line:not(:has(.tvw-task-tag-editor)) > .tvw-note-sec-tag,
+.tvw-tagged-task-wrap:not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line > .tvw-child-origin-tag,
+.tvw-tagged-task-wrap:not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line > .tvw-overview-task-folder,
+.tvw-tagged-task-wrap:not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line > .tvw-note-sec-tag,
 .tvw-howto-grid-cell > .tvw-task-tag-line > .tvw-child-origin-tag,
 .tvw-howto-grid-cell > .tvw-task-tag-line > .tvw-overview-task-folder,
 .tvw-howto-grid-cell > .tvw-task-tag-line > .tvw-note-sec-tag,
@@ -8512,12 +8519,12 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
 .tvw-workings-grid-cell > .tvw-overview-folder-tags > .tvw-overview-task-folder {
   position: relative;
   z-index: 2;
-  margin: 0 0 -1px 0;
-  padding: 4px 12px 4px 10px;
+  margin: 0;
+  padding: 5px 12px 4px 10px;
   border-radius: 9px 9px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--folder-tag-accent, var(--child-accent, var(--tag-accent, var(--folder-tab-accent, #a3ff12)))) 68%, transparent);
-  border-left: 1px solid color-mix(in srgb, var(--folder-tag-accent, var(--child-accent, var(--tag-accent, var(--folder-tab-accent, #a3ff12)))) 68%, transparent);
-  border-right: 1px solid color-mix(in srgb, var(--folder-tag-accent, var(--child-accent, var(--tag-accent, var(--folder-tab-accent, #a3ff12)))) 68%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--folder-tag-accent, var(--child-accent, var(--tag-accent, var(--folder-tab-accent, #a3ff12)))) 65%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--folder-tag-accent, var(--child-accent, var(--tag-accent, var(--folder-tab-accent, #a3ff12)))) 65%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--folder-tag-accent, var(--child-accent, var(--tag-accent, var(--folder-tab-accent, #a3ff12)))) 65%, transparent);
   border-bottom: 1px solid var(--folder-tab-surface);
   background: var(--folder-tab-surface);
   color: color-mix(in srgb, var(--folder-tag-accent, var(--child-accent, var(--tag-accent, var(--folder-tab-accent, #f5f8f5)))) 35%, #f5f8f5);
@@ -8529,7 +8536,7 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
   transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
 }
 
-.tvw-tagged-task-wrap > .tvw-task-tag-line:not(:has(.tvw-task-tag-editor)) > .tvw-child-origin-tag:hover,
+.tvw-tagged-task-wrap:not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line > .tvw-child-origin-tag:hover,
 .tvw-howto-grid-cell > .tvw-task-tag-line > .tvw-child-origin-tag:hover,
 .tvw-workings-grid-cell > .tvw-child-origin-tags > .tvw-child-origin-tag:hover {
   border-top-color: var(--folder-tag-accent, var(--child-accent, var(--folder-tab-accent, #a3ff12)));
@@ -8538,7 +8545,7 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
   color: #ffffff;
 }
 
-.tvw-tagged-task-wrap > .tvw-task-tag-line:not(:has(.tvw-task-tag-editor)) > .tvw-child-origin-tag.is-active-filter,
+.tvw-tagged-task-wrap:not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line > .tvw-child-origin-tag.is-active-filter,
 .tvw-howto-grid-cell > .tvw-task-tag-line > .tvw-child-origin-tag.is-active-filter {
   background: color-mix(in srgb, var(--child-accent, #a3ff12) 18%, var(--folder-tab-surface));
   border-top-color: var(--child-accent, #a3ff12);
@@ -8548,34 +8555,34 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
 }
 
 /* Weld the card body cleanly underneath the folder tab */
-.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty):not(:has(.tvw-task-tag-editor))) > .tvw-sec-task-card,
+.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty)):not(:has(.tvw-task-tag-editor)) > .tvw-sec-task-card,
 .tvw-howto-grid-cell:has(> .tvw-task-tag-line:not(:empty)) > .tvw-howto-card,
 .tvw-workings-grid-cell:has(> .tvw-child-origin-tags:not(:empty)) > .tvw-workings-item-card,
 .tvw-workings-grid-cell:has(> .tvw-overview-folder-tags:not(:empty)) > .tvw-workings-item-card {
   position: relative;
   z-index: 1;
-  border-top-left-radius: 0;
+  border-top-left-radius: 0 !important;
 }
 
 /* Match solid card surface & coordinated subtle accent border when not done */
-.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty):not(:has(.tvw-task-tag-editor))) > .tvw-sec-task-card:not(.is-done),
+.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty)):not(:has(.tvw-task-tag-editor)) > .tvw-sec-task-card:not(.is-done),
 .tvw-howto-grid-cell:has(> .tvw-task-tag-line:not(:empty)) > .tvw-howto-card:not(.is-done),
 .tvw-workings-grid-cell:has(> .tvw-child-origin-tags:not(:empty)) > .tvw-workings-item-card:not(.is-done),
 .tvw-workings-grid-cell:has(> .tvw-overview-folder-tags:not(:empty)) > .tvw-workings-item-card:not(.is-done) {
   background: var(--folder-tab-surface);
-  border-color: color-mix(in srgb, var(--folder-tab-accent, rgba(203, 213, 225, 0.25)) 42%, rgba(203, 213, 225, 0.16));
+  border-color: color-mix(in srgb, var(--folder-tab-accent, rgba(203, 213, 225, 0.25)) 52%, rgba(203, 213, 225, 0.16));
 }
 
-.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty):not(:has(.tvw-task-tag-editor))) > .tvw-sec-task-card:not(.is-done):hover,
+.tvw-tagged-task-wrap:has(> .tvw-task-tag-line:not(:empty)):not(:has(.tvw-task-tag-editor)) > .tvw-sec-task-card:not(.is-done):hover,
 .tvw-howto-grid-cell:has(> .tvw-task-tag-line:not(:empty)) > .tvw-howto-card:not(.is-done):hover,
 .tvw-workings-grid-cell:has(> .tvw-child-origin-tags:not(:empty)) > .tvw-workings-item-card:not(.is-done):hover,
 .tvw-workings-grid-cell:has(> .tvw-overview-folder-tags:not(:empty)) > .tvw-workings-item-card:not(.is-done):hover {
-  border-color: color-mix(in srgb, var(--folder-tab-accent, rgba(248, 250, 252, 0.4)) 65%, rgba(248, 250, 252, 0.22));
+  border-color: color-mix(in srgb, var(--folder-tab-accent, rgba(248, 250, 252, 0.4)) 72%, rgba(248, 250, 252, 0.22));
 }
 
 /* Keep done cards visually harmonious with their folder tab */
-.tvw-tagged-task-wrap:has(> .tvw-sec-task-card.is-done) > .tvw-task-tag-line:not(:has(.tvw-task-tag-editor)) > .tvw-child-origin-tag,
-.tvw-tagged-task-wrap:has(> .tvw-sec-task-card.is-done) > .tvw-task-tag-line:not(:has(.tvw-task-tag-editor)) > .tvw-overview-task-folder {
+.tvw-tagged-task-wrap:has(> .tvw-sec-task-card.is-done):not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line > .tvw-child-origin-tag,
+.tvw-tagged-task-wrap:has(> .tvw-sec-task-card.is-done):not(:has(.tvw-task-tag-editor)) > .tvw-task-tag-line > .tvw-overview-task-folder {
   background: color-mix(in srgb, #a3ff12 10%, var(--folder-tab-surface));
   border-bottom-color: color-mix(in srgb, #a3ff12 10%, var(--folder-tab-surface));
 }
@@ -8588,4 +8595,261 @@ html[data-orbit-theme='neon'] .tvw-card-lock-btn.is-locked:hover {
 .tvw-workings-grid-cell:has(> .tvw-workings-item-card.is-done) > .tvw-overview-folder-tags > .tvw-overview-task-folder {
   background: color-mix(in srgb, #22c55e 16%, var(--folder-tab-surface));
   border-bottom-color: color-mix(in srgb, #22c55e 16%, var(--folder-tab-surface));
+}
+
+/* ── DASHBOARD PIN BUTTONS (Projects & Website main pages, Level 1 & Level 2) ── */
+.tvw-row-pin-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.55);
+  color: rgba(203, 213, 225, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.tvw-row-pin-btn:hover {
+  color: #ffffff;
+  border-color: var(--orb-accent-border, rgba(96, 165, 250, 0.75));
+  background: rgba(37, 99, 235, 0.22);
+}
+
+.tvw-row-pin-btn.is-pinned {
+  color: #090d16;
+  background: var(--orb-pill-active-bg, #facc15);
+  border-color: var(--orb-pill-active-bg, #facc15);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+}
+
+.tvw-tree-pin-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(203, 213, 225, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  opacity: 0.55;
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.tvw-tree-node:hover .tvw-tree-pin-btn,
+.tvw-tree-pin-btn.is-pinned {
+  opacity: 1;
+}
+
+.tvw-tree-pin-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tvw-tree-pin-btn.is-pinned {
+  color: #090d16;
+  background: var(--orb-pill-active-bg, #facc15);
+  border-color: var(--orb-pill-active-bg, #facc15);
+}
+
+.tvw-hero-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(15, 23, 42, 0.7);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tvw-hero-pin-btn:hover {
+  border-color: var(--orb-accent-border, rgba(96, 165, 250, 0.78));
+  color: #ffffff;
+}
+
+.tvw-hero-pin-btn.is-pinned {
+  background: var(--orb-pill-active-bg, #facc15);
+  border-color: var(--orb-pill-active-bg, #facc15);
+  color: var(--orb-pill-active-ink, #090d16);
+  box-shadow: var(--orb-pill-active-shadow, 0 0 14px rgba(250, 204, 21, 0.35));
+}
+
+/* ── Shared N:1 Multi-Section Linker, Scoped Step Badges & Merge Duplicates Button ── */
+.tvw-merge-dups-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  background: rgba(14, 116, 144, 0.3);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.tvw-merge-dups-btn:hover {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.5);
+  color: #f0f9ff;
+  transform: translateY(-1px);
+}
+
+.tvw-multi-linker-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-top: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: rgba(8, 14, 28, 0.9);
+}
+
+.tvw-multi-linker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tvw-multi-linker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+.tvw-multi-linker-label small {
+  color: #e2e8f0;
+  opacity: 0.8;
+}
+
+.tvw-multi-linker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tvw-multi-linker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+
+.tvw-multi-linker-chip:hover {
+  border-color: var(--chip-accent, #38bdf8);
+  color: #ffffff;
+}
+
+.tvw-multi-linker-chip.is-selected {
+  border-color: var(--chip-accent, #38bdf8);
+  background: color-mix(in srgb, var(--chip-accent, #38bdf8) 22%, rgba(10, 16, 32, 0.92));
+  color: #ffffff;
+}
+
+.tvw-multi-linker-chip.is-nested {
+  font-size: 10.5px;
+  opacity: 0.92;
+}
+
+.tvw-multi-linker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--chip-accent, #38bdf8);
+  flex: none;
+}
+
+.tvw-step-scope-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--scope-accent, #38bdf8) 65%, transparent);
+  background: color-mix(in srgb, var(--scope-accent, #38bdf8) 18%, rgba(8, 14, 28, 0.9));
+  color: #f1f5f9;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex: none;
+  cursor: pointer;
+}
+
+.tvw-step-scope-pill:hover {
+  filter: brightness(1.15);
+}
+
+.tvw-step-scope-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--scope-accent, #38bdf8);
+  flex: none;
+}
+
+.tvw-step-scope-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(8, 14, 28, 0.9);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 600;
+  flex: none;
+}
+
+.tvw-step-other-toggle {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px dashed rgba(148, 163, 184, 0.42);
+  background: rgba(15, 23, 42, 0.52);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tvw-step-other-toggle:hover {
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.tvw-row-edit-btn.is-active {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
 }

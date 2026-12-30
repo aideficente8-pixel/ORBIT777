@@ -1,14 +1,25 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NativeModalDialog } from './NativeModalDialog';
 import {
+  OrbitDiagramStudio,
+  type OrbitDiagramViewMode,
+} from './OrbitDiagramStudio';
+import {
   ChevronDown,
   ChevronRight,
+  ExternalLink,
+  GitBranch,
   ImagePlus,
+  Layers,
+  LayoutGrid,
   Maximize2,
+  Sparkles,
+  Workflow,
   X,
   Zap,
 } from 'lucide-react';
 import {
+  collectWorkingsSources,
   getChildLevelLabel,
   getSectionAncestors,
   getSectionDepth,
@@ -18,6 +29,7 @@ import {
   type BuilderCardWidth,
   type OverviewBuilderLayout,
   type ProgressVisualStatus,
+  type TradingCompanionSite,
   type TradingSectionItem,
   type TradingVaultSite,
   builderCardWidth,
@@ -183,6 +195,137 @@ function madreCardVars(size: BuilderCardWidth): React.CSSProperties {
 }
 
 export type OrbitTracePosition = 'both' | 'bottom' | 'top' | 'off';
+export type OrbitTraceStyle = 'circuit' | 'curve' | 'step' | 'dashed' | 'glow';
+
+const RESOURCE_TRACE_COLOR = '#ef4444';
+
+function normalizeDiagramResourceKey(item?: TradingCompanionSite | null): string {
+  if (!item) return '';
+  if (item.linkedSiteId) return `site:${item.linkedSiteId.trim().toLowerCase()}`;
+  const rawUrl = (item.url || '').trim().toLowerCase();
+  if (rawUrl) {
+    const stripped = rawUrl
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .replace(/[#?].*$/, '')
+      .replace(/\/+$/, '');
+    if (stripped) return `url:${stripped}`;
+  }
+  const cleanName = (item.name || item.id || '').trim().toLowerCase();
+  return cleanName ? `name:${cleanName}` : '';
+}
+
+function collectSectionDirectResources(sec?: TradingSectionItem | null): TradingCompanionSite[] {
+  if (!sec) return [];
+  const out: TradingCompanionSite[] = [];
+  const seen = new Set<string>();
+  const push = (item?: TradingCompanionSite | null) => {
+    if (!item) return;
+    const key = normalizeDiagramResourceKey(item);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(item);
+  };
+  for (const w of sec.websites || []) push(w);
+  for (const t of sec.tasks || []) {
+    for (const w of t.websites || []) push(w);
+    for (const sub of t.substeps || []) {
+      for (const w of sub.websites || []) push(w);
+    }
+  }
+  for (const w of collectWorkingsSources(sec.workings)) push(w);
+  return out;
+}
+
+function collectDescendantSections(
+  rootId: string,
+  allSections: TradingSectionItem[]
+): TradingSectionItem[] {
+  const out: TradingSectionItem[] = [];
+  const queue = [rootId];
+  const visited = new Set<string>([rootId]);
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const sec of allSections) {
+      if (sec.parentId === current && !visited.has(sec.id)) {
+        visited.add(sec.id);
+        out.push(sec);
+        queue.push(sec.id);
+      }
+    }
+  }
+  return out;
+}
+
+function getResourceLogoSrc(res: TradingCompanionSite): string | null {
+  const raw = (res.url || '').trim();
+  if (!raw) return null;
+  try {
+    const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const u = new URL(normalized);
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
+    if (!host || host === 'localhost' || host === '127.0.0.1') return null;
+    if (host === 'github.com') {
+      const owner = u.pathname.split('/').filter(Boolean)[0];
+      if (owner && !['topics', 'explore', 'search', 'features'].includes(owner.toLowerCase())) {
+        return `https://github.com/${encodeURIComponent(owner)}.png?size=96`;
+      }
+    }
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`;
+  } catch {
+    return null;
+  }
+}
+
+function getResourceDomainLabel(url?: string): string {
+  const raw = (url || '').trim();
+  if (!raw) return '';
+  try {
+    const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    return new URL(normalized).hostname.replace(/^www\./, '');
+  } catch {
+    return raw.slice(0, 24);
+  }
+}
+
+function getResourceKindLabel(res: TradingCompanionSite): string {
+  if (res.kind === 'repo') return 'REPO';
+  if (res.kind === 'mcp') return 'MCP';
+  if (res.kind === 'skill') return 'SKILL';
+  if ((res.url || '').toLowerCase().includes('github.com')) return 'REPO';
+  return 'SITO';
+}
+
+const ResourceNodeLogo: React.FC<{ resource: TradingCompanionSite }> = ({ resource }) => {
+  const [failed, setFailed] = useState(false);
+  const src = getResourceLogoSrc(resource);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  const initial = (resource.name || getResourceDomainLabel(resource.url) || 'R')
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+
+  return (
+    <span className="ocv-res-logo-box">
+      {src && !failed ? (
+        <img
+          src={src}
+          alt={resource.name}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className="ocv-res-logo-fallback">{initial}</span>
+      )}
+    </span>
+  );
+};
 
 export interface OrbitCoversControlsProps {
   site: TradingVaultSite;
@@ -193,9 +336,13 @@ export interface OrbitCoversControlsProps {
   innerSize: BuilderCardWidth;
   parentSize: BuilderCardWidth;
   tracePosition: OrbitTracePosition;
+  traceStyle?: OrbitTraceStyle;
+  diagramViewMode?: OrbitDiagramViewMode;
+  onChangeDiagramViewMode?: (mode: OrbitDiagramViewMode) => void;
   onChangeInnerSize: (sz: BuilderCardWidth) => void;
   onChangeParentSize: (sz: BuilderCardWidth) => void;
   onChangeTracePosition: (pos: OrbitTracePosition) => void;
+  onChangeTraceStyle?: (style: OrbitTraceStyle) => void;
   onApplySidePreset?: (presetId: CoversSidePresetId) => void;
   onSelectSection: (sectionId: string) => void;
   onSelectOverview: () => void;
@@ -210,24 +357,82 @@ export const OrbitCoversCornerControls: React.FC<OrbitCoversControlsProps> = ({
   innerSize,
   parentSize,
   tracePosition,
+  traceStyle = 'circuit',
+  diagramViewMode = 'split',
+  onChangeDiagramViewMode,
   onChangeInnerSize,
   onChangeParentSize,
   onChangeTracePosition,
+  onChangeTraceStyle,
   onApplySidePreset,
   onSelectSection,
   onSelectOverview,
 }) => {
   const allSections = site.sections || [];
   const depth = section ? getSectionDepth(section, allSections) + 1 : 0;
-  const directChildrenCount = section
-    ? allSections.filter((s) => s.parentId === section.id).length
-    : allSections.filter((s) => !s.parentId).length;
+  const directChildrenList = section
+    ? allSections.filter((s) => s.parentId === section.id)
+    : allSections.filter((s) => !s.parentId);
+  const directChildrenCount = directChildrenList.length;
+  const hasVisibleResources = useMemo(() => {
+    const visibleScopeIds = new Set<string>([
+      ...(section ? [section.id] : []),
+      ...directChildrenList.flatMap((c) => [c.id, ...collectDescendantSections(c.id, allSections).map((d) => d.id)]),
+    ]);
+    if (section && collectSectionDirectResources(section).length > 0) return true;
+    if (
+      directChildrenList.some((c) =>
+        [c, ...collectDescendantSections(c.id, allSections)].some(
+          (node) => collectSectionDirectResources(node).length > 0
+        )
+      )
+    ) {
+      return true;
+    }
+    return (site.companions || []).some((comp) =>
+      comp.linkedSectionIds?.some((sid) => visibleScopeIds.has(sid))
+    );
+  }, [section, directChildrenList, allSections, site.companions]);
   const childLevelLabel = getChildLevelLabel(depth - 1);
   const toggleCount = section ? directChildrenCount || 1 : directChildrenCount;
   const activeSidePreset = detectCoversSidePreset(layout);
+  const showTraceControls = isOpen && ((section && directChildrenCount > 0) || hasVisibleResources);
 
   return (
     <div className="ocv-hero-corner-controls">
+      {isOpen && onChangeDiagramViewMode && (
+        <div className="ods-corner-mode-pills" role="group" aria-label="Modalità diagramma">
+          <button
+            type="button"
+            className={`ods-mode-pill ${diagramViewMode === 'split' ? 'is-active' : ''}`}
+            onClick={() => onChangeDiagramViewMode('split')}
+          >
+            <Sparkles size={11} /> Tutto
+          </button>
+          <button
+            type="button"
+            className={`ods-mode-pill ${diagramViewMode === 'covers' ? 'is-active' : ''}`}
+            onClick={() => onChangeDiagramViewMode('covers')}
+          >
+            <Layers size={11} /> Copertine
+          </button>
+          <button
+            type="button"
+            className={`ods-mode-pill is-bp ${diagramViewMode === 'options' ? 'is-active' : ''}`}
+            onClick={() => onChangeDiagramViewMode('options')}
+          >
+            <Workflow size={11} /> Card Opzione
+          </button>
+          <button
+            type="button"
+            className={`ods-mode-pill is-classic ${diagramViewMode === 'classic' ? 'is-active' : ''}`}
+            onClick={() => onChangeDiagramViewMode('classic')}
+            title="Torna alla griglia Archify classica"
+          >
+            <LayoutGrid size={11} /> Classico
+          </button>
+        </div>
+      )}
       {isOpen && section && (
         <div className="ocv-size-group">
           <span className="ocv-kicker">Madre</span>
@@ -245,8 +450,8 @@ export const OrbitCoversCornerControls: React.FC<OrbitCoversControlsProps> = ({
           </select>
         </div>
       )}
-      {isOpen && section && directChildrenCount > 0 && (
-        <div className="ocv-size-group" title="Collegamenti animati Archify tra Madre e Card">
+      {showTraceControls && (
+        <div className="ocv-size-group" title="Collegamenti Archify tra Copertine e Risorse">
           <Zap size={12} style={{ color: tracePosition === 'off' ? '#64748b' : 'var(--orb-accent-bright, #a3ff12)' }} />
           <select
             className="ocv-size-select"
@@ -259,6 +464,21 @@ export const OrbitCoversCornerControls: React.FC<OrbitCoversControlsProps> = ({
             <option value="top">Sopra</option>
             <option value="off">Off</option>
           </select>
+          {tracePosition !== 'off' && onChangeTraceStyle && (
+            <select
+              className="ocv-size-select"
+              aria-label="Stile linea di connessione Archify"
+              title="Stile linee di connessione (Circuito, Curva, Spigolo, Tratteggio, Neon)"
+              value={traceStyle}
+              onChange={(e) => onChangeTraceStyle(e.target.value as OrbitTraceStyle)}
+            >
+              <option value="circuit">Circuito</option>
+              <option value="curve">Curva</option>
+              <option value="step">Spigolo</option>
+              <option value="dashed">Tratteggio</option>
+              <option value="glow">Neon</option>
+            </select>
+          )}
         </div>
       )}
       {isOpen && directChildrenCount > 0 && (
@@ -327,12 +547,16 @@ interface OrbitCoversDeckProps {
   parentSize: BuilderCardWidth;
   coversSpanWidth?: BuilderCardWidth;
   tracePosition: OrbitTracePosition;
+  traceStyle?: OrbitTraceStyle;
   style?: React.CSSProperties;
   optionMultiSelectMode?: boolean;
   selectedOptionIds?: string[];
   onSelectMadre?: () => void;
   onToggleOption?: (optionId: string) => void;
   onSelectSection: (sectionId: string) => void;
+  diagramViewMode?: OrbitDiagramViewMode;
+  onChangeDiagramViewMode?: (mode: OrbitDiagramViewMode) => void;
+  sideCompanionIds?: BuilderCardId[];
   onCycleSectionStatus: (sectionId: string, nextStatus: ProgressVisualStatus) => void;
   onUpdateCoverImage: (
     target: { kind: 'site' } | { kind: 'section'; sectionId: string },
@@ -342,12 +566,26 @@ interface OrbitCoversDeckProps {
 
 interface TracePathItem {
   id: string;
+  ownerId: string;
+  resourceKey?: string;
+  kind: 'cover' | 'resource';
   d: string;
   x1: number;
   y1: number;
   x2: number;
   y2: number;
   color: string;
+}
+
+interface DiagramResourceOwner {
+  id: string; // '__madre__' or child section ID
+  title: string;
+}
+
+interface DiagramResourceNode {
+  key: string; // canonical normalized resource key
+  owners: DiagramResourceOwner[];
+  resource: TradingCompanionSite;
 }
 
 // Distinct high-contrast color per trace line (every connection has its own color)
@@ -369,14 +607,15 @@ function buildOrthogonalBusPath(
   y1: number,
   x2: number,
   y2: number,
-  busY: number
+  busY: number,
+  radius = 10
 ): string {
-  const r = 10;
+  const r = radius;
   const dir = x2 >= x1 ? 1 : -1;
   const dy1 = busY >= y1 ? 1 : -1;
   const dy2 = y2 >= busY ? 1 : -1;
   const dx = Math.abs(x2 - x1);
-  if (dx < r * 2.2) {
+  if (r <= 0 || dx < r * 2.2) {
     return `M ${x1} ${y1} L ${x1} ${busY} L ${x2} ${busY} L ${x2} ${y2}`;
   }
   const r1 = Math.min(r, Math.abs(busY - y1) * 0.5);
@@ -389,6 +628,42 @@ function buildOrthogonalBusPath(
     `Q ${x2} ${busY} ${x2} ${busY + dy2 * r2}`,
     `L ${x2} ${y2}`,
   ].join(' ');
+}
+
+function buildConnectorPath(
+  style: OrbitTraceStyle,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  busY: number,
+  isVerticalFlow = false
+): string {
+  if (style === 'step') {
+    return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 0);
+  }
+  if (style === 'curve') {
+    if (isVerticalFlow) {
+      const span = Math.max(24, Math.abs(y2 - y1));
+      const c1y = y1 + span * 0.52;
+      const c2y = y2 - span * 0.52;
+      return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`;
+    }
+    const pullY = busY + (busY - y1) * 0.48;
+    const pullY2 = busY + (busY - y2) * 0.48;
+    return `M ${x1} ${y1} C ${x1} ${pullY}, ${x2} ${pullY2}, ${x2} ${y2}`;
+  }
+  if (style === 'dashed') {
+    return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 12);
+  }
+  if (style === 'glow') {
+    if (isVerticalFlow) {
+      const span = Math.max(22, Math.abs(y2 - y1));
+      return `M ${x1} ${y1} C ${x1} ${y1 + span * 0.48}, ${x2} ${y2 - span * 0.48}, ${x2} ${y2}`;
+    }
+    return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 14);
+  }
+  return buildOrthogonalBusPath(x1, y1, x2, y2, busY, 10);
 }
 
 const NEXT_STATUS: Record<ProgressVisualStatus, ProgressVisualStatus> = {
@@ -410,17 +685,46 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
   parentSize,
   coversSpanWidth = 4,
   tracePosition,
+  traceStyle = 'circuit',
   style,
   optionMultiSelectMode = false,
   selectedOptionIds = [],
   onSelectMadre,
   onToggleOption,
   onSelectSection,
+  diagramViewMode: controlledDiagramViewMode,
+  onChangeDiagramViewMode: controlledOnChangeDiagramViewMode,
+  sideCompanionIds = [],
   onCycleSectionStatus,
   onUpdateCoverImage,
 }) => {
   const [lightbox, setLightbox] = useState<{ url: string; title: string } | null>(null);
+  const [internalDiagramViewMode, setInternalDiagramViewMode] = useState<OrbitDiagramViewMode>(() => {
+    try {
+      const saved = localStorage.getItem('orbit777-diagram-view-mode-v1');
+      if (saved === 'split' || saved === 'covers' || saved === 'options' || saved === 'classic') {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'split';
+  });
+  const diagramViewMode = controlledDiagramViewMode ?? internalDiagramViewMode;
+  const handleChangeDiagramViewMode = (next: OrbitDiagramViewMode) => {
+    if (controlledOnChangeDiagramViewMode) {
+      controlledOnChangeDiagramViewMode(next);
+    } else {
+      setInternalDiagramViewMode(next);
+      try {
+        localStorage.setItem('orbit777-diagram-view-mode-v1', next);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
   const [hoveredChildId, setHoveredChildId] = useState<string | null>(null);
+  const [hoveredResourceKey, setHoveredResourceKey] = useState<string | null>(null);
   const [traces, setTraces] = useState<TracePathItem[]>([]);
   const deckRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -439,6 +743,77 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
         : allSections.filter((s) => !s.parentId),
     [allSections, section]
   );
+
+  // Collect & deduplicate all websites/repos across Madre and every visible Child cover (N:1 shared logo nodes)
+  const diagramResources = useMemo<DiagramResourceNode[]>(() => {
+    const byKey = new Map<string, DiagramResourceNode>();
+    const ordered: DiagramResourceNode[] = [];
+
+    // Pool of all resources that declare explicit linkedSectionIds
+    const linkedPool: TradingCompanionSite[] = [
+      ...(site.companions || []),
+      ...allSections.flatMap((s) => s.websites || []),
+    ].filter((r) => Array.isArray(r.linkedSectionIds) && r.linkedSectionIds.length > 0);
+
+    const attachToOwner = (res: TradingCompanionSite, owner: DiagramResourceOwner) => {
+      const key = normalizeDiagramResourceKey(res);
+      if (!key) return;
+      const existing = byKey.get(key);
+      if (existing) {
+        if (!existing.owners.some((o) => o.id === owner.id)) {
+          existing.owners.push(owner);
+        }
+        if ((!existing.resource.url && res.url) || (!existing.resource.description && res.description)) {
+          existing.resource = {
+            ...existing.resource,
+            url: existing.resource.url || res.url,
+            description: existing.resource.description || res.description,
+          };
+        }
+        return;
+      }
+      const created: DiagramResourceNode = {
+        key,
+        owners: [owner],
+        resource: res,
+      };
+      byKey.set(key, created);
+      ordered.push(created);
+    };
+
+    if (section) {
+      const madreOwner: DiagramResourceOwner = { id: '__madre__', title: section.title };
+      for (const res of collectSectionDirectResources(section)) {
+        attachToOwner(res, madreOwner);
+      }
+      for (const res of linkedPool) {
+        if (res.linkedSectionIds?.includes(section.id)) {
+          attachToOwner(res, madreOwner);
+        }
+      }
+    }
+
+    for (const child of directChildren) {
+      const childOwner: DiagramResourceOwner = { id: child.id, title: child.title };
+      const subtree = [child, ...collectDescendantSections(child.id, allSections)];
+      const subtreeIds = new Set(subtree.map((s) => s.id));
+      for (const secNode of subtree) {
+        for (const res of collectSectionDirectResources(secNode)) {
+          attachToOwner(res, childOwner);
+        }
+      }
+      for (const res of linkedPool) {
+        if (res.linkedSectionIds?.some((sid) => subtreeIds.has(sid))) {
+          attachToOwner(res, childOwner);
+        }
+      }
+    }
+
+    return ordered;
+  }, [site.companions, allSections, section, directChildren]);
+  const resourceSignature = diagramResources
+    .map((n) => `${n.key}:${n.owners.map((o) => o.id).join(',')}`)
+    .join('|');
 
   const currentLevelLabel =
     depth === 0
@@ -483,78 +858,178 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const showTraces = Boolean(section && directChildren.length > 0 && tracePosition !== 'off');
+  const hasCoverToCoverTraces = Boolean(section && directChildren.length > 0);
+  const hasResourceTraces = diagramResources.length > 0;
+  const showTraces = Boolean((hasCoverToCoverTraces || hasResourceTraces) && tracePosition !== 'off');
 
-  // Dynamically measure real card rects for pixel-perfect Archify orthogonal trace routing
+  // Dynamically measure real card rects & resource nodes for pixel-perfect Archify SVG routing
   const recomputeTraces = () => {
     const deck = deckRef.current;
     if (!deck || !showTraces) {
       setTraces([]);
       return;
     }
+    const deckRect = deck.getBoundingClientRect();
     const madreEl = deck.querySelector<HTMLElement>('[data-ocv-role="madre"]');
     const childEls = Array.from(deck.querySelectorAll<HTMLElement>('[data-ocv-child-id]'));
-    if (!madreEl || childEls.length === 0) {
-      setTraces([]);
-      return;
-    }
-    const deckRect = deck.getBoundingClientRect();
-    const madreRect = madreEl.getBoundingClientRect();
-    const madreTopY = madreRect.top - deckRect.top;
-    const madreBottomY = madreRect.bottom - deckRect.top;
+    const resEls = Array.from(deck.querySelectorAll<HTMLElement>('[data-ocv-res-id]'));
 
-    // Compute clean top and bottom bus baselines across all cards
-    let minTopY = madreTopY;
-    let maxBottomY = madreBottomY;
+    const nextTraces: TracePathItem[] = [];
+    let maxCoverBottomY = 0;
+
+    if (madreEl) {
+      maxCoverBottomY = Math.max(maxCoverBottomY, madreEl.getBoundingClientRect().bottom - deckRect.top);
+    }
     for (const el of childEls) {
-      const r = el.getBoundingClientRect();
-      minTopY = Math.min(minTopY, r.top - deckRect.top);
-      maxBottomY = Math.max(maxBottomY, r.bottom - deckRect.top);
+      maxCoverBottomY = Math.max(maxCoverBottomY, el.getBoundingClientRect().bottom - deckRect.top);
     }
-    const topBusBase = Math.max(10, minTopY - 18);
-    const bottomBusBase = maxBottomY + 18;
 
-    // Distribute exit ports cleanly along Madre's top/bottom edge so lines don't overlap
-    const topChildrenIndices: number[] = [];
-    const bottomChildrenIndices: number[] = [];
-    childEls.forEach((_, idx) => {
-      const goesTop =
-        tracePosition === 'top' || (tracePosition === 'both' && idx % 2 === 0);
-      if (goesTop) topChildrenIndices.push(idx);
-      else bottomChildrenIndices.push(idx);
-    });
+    let bottomBusDeepestY = maxCoverBottomY + 14;
 
-    const nextTraces: TracePathItem[] = childEls.map((el, index) => {
-      const cid = el.dataset.ocvChildId || `c-${index}`;
-      const r = el.getBoundingClientRect();
-      const goesTop =
-        tracePosition === 'top' || (tracePosition === 'both' && index % 2 === 0);
+    // 1. Cover-to-cover traces (Madre -> Children)
+    if (madreEl && childEls.length > 0) {
+      const madreRect = madreEl.getBoundingClientRect();
+      const madreTopY = madreRect.top - deckRect.top;
+      const madreBottomY = madreRect.bottom - deckRect.top;
 
-      const groupList = goesTop ? topChildrenIndices : bottomChildrenIndices;
-      const posInGroup = groupList.indexOf(index);
-      const spreadFrac =
-        groupList.length <= 1 ? 0.5 : 0.25 + (0.5 * posInGroup) / (groupList.length - 1);
-      const x1 = madreRect.left - deckRect.left + madreRect.width * spreadFrac;
-      const y1 = goesTop ? madreTopY : madreBottomY;
+      let minTopY = madreTopY;
+      for (const el of childEls) {
+        minTopY = Math.min(minTopY, el.getBoundingClientRect().top - deckRect.top);
+      }
+      const topBusBase = Math.max(10, minTopY - 18);
+      const bottomBusBase = maxCoverBottomY + 18;
 
-      const x2 = r.left - deckRect.left + r.width / 2;
-      const y2 = goesTop ? r.top - deckRect.top : r.bottom - deckRect.top;
+      const topChildrenIndices: number[] = [];
+      const bottomChildrenIndices: number[] = [];
+      childEls.forEach((_, idx) => {
+        const goesTop =
+          tracePosition === 'top' || (tracePosition === 'both' && idx % 2 === 0);
+        if (goesTop) topChildrenIndices.push(idx);
+        else bottomChildrenIndices.push(idx);
+      });
 
-      // Distinct vertical lane offset per line in its corridor
-      const laneOffset = posInGroup * (goesTop ? -4 : 4);
-      const busY = (goesTop ? topBusBase : bottomBusBase) + laneOffset;
-      const color = DISTINCT_TRACE_COLORS[index % DISTINCT_TRACE_COLORS.length];
+      childEls.forEach((el, index) => {
+        const cid = el.dataset.ocvChildId || `c-${index}`;
+        const r = el.getBoundingClientRect();
+        const goesTop =
+          tracePosition === 'top' || (tracePosition === 'both' && index % 2 === 0);
 
-      return {
-        id: cid,
-        d: buildOrthogonalBusPath(x1, y1, x2, y2, busY),
-        x1,
-        y1,
-        x2,
-        y2,
-        color,
-      };
-    });
+        const groupList = goesTop ? topChildrenIndices : bottomChildrenIndices;
+        const posInGroup = groupList.indexOf(index);
+        const spreadFrac =
+          groupList.length <= 1 ? 0.5 : 0.25 + (0.5 * posInGroup) / (groupList.length - 1);
+        const x1 = madreRect.left - deckRect.left + madreRect.width * spreadFrac;
+        const y1 = goesTop ? madreTopY : madreBottomY;
+
+        const x2 = r.left - deckRect.left + r.width / 2;
+        const y2 = goesTop ? r.top - deckRect.top : r.bottom - deckRect.top;
+
+        const laneOffset = posInGroup * (goesTop ? -4 : 4);
+        const busY = (goesTop ? topBusBase : bottomBusBase) + laneOffset;
+        if (!goesTop) {
+          bottomBusDeepestY = Math.max(bottomBusDeepestY, busY);
+        }
+        const color = DISTINCT_TRACE_COLORS[index % DISTINCT_TRACE_COLORS.length];
+
+        nextTraces.push({
+          id: cid,
+          ownerId: cid,
+          kind: 'cover',
+          d: buildConnectorPath(traceStyle, x1, y1, x2, y2, busY, false),
+          x1,
+          y1,
+          x2,
+          y2,
+          color,
+        });
+      });
+    }
+
+    // 2. Red Resource traces (N Owner Covers -> 1 Shared Website/Repo Logo Node)
+    if (resEls.length > 0) {
+      const ownerMap = new Map<string, HTMLElement>();
+      if (madreEl) ownerMap.set('__madre__', madreEl);
+      for (const el of childEls) {
+        if (el.dataset.ocvChildId) ownerMap.set(el.dataset.ocvChildId, el);
+      }
+
+      const resElByKey = new Map<string, HTMLElement>();
+      for (const rel of resEls) {
+        if (rel.dataset.ocvResId) resElByKey.set(rel.dataset.ocvResId, rel);
+      }
+
+      // Count outgoing resource links per owner so multiple distinct resources from one cover spread neatly
+      const resKeysByOwner = new Map<string, string[]>();
+      for (const node of diagramResources) {
+        if (!resElByKey.has(node.key)) continue;
+        for (const owner of node.owners) {
+          if (!ownerMap.has(owner.id)) continue;
+          const arr = resKeysByOwner.get(owner.id) || [];
+          arr.push(node.key);
+          resKeysByOwner.set(owner.id, arr);
+        }
+      }
+
+      const totalResourceEdges = diagramResources.reduce(
+        (sum, n) => sum + (resElByKey.has(n.key) ? n.owners.filter((o) => ownerMap.has(o.id)).length : 0),
+        0
+      );
+      let edgeIdx = 0;
+
+      diagramResources.forEach((node) => {
+        const resEl = resElByKey.get(node.key);
+        if (!resEl) return;
+        const resRect = resEl.getBoundingClientRect();
+
+        // Sort connected owners left-to-right so incoming ports on the shared logo never cross awkwardly
+        const validOwners = node.owners
+          .map((owner) => {
+            const ownerEl = ownerMap.get(owner.id);
+            return ownerEl ? { owner, ownerEl, ownerRect: ownerEl.getBoundingClientRect() } : null;
+          })
+          .filter((item): item is { owner: DiagramResourceOwner; ownerEl: HTMLElement; ownerRect: DOMRect } => Boolean(item))
+          .sort((a, b) => a.ownerRect.left - b.ownerRect.left);
+
+        validOwners.forEach(({ owner, ownerRect }, ownerIdx) => {
+          const siblings = resKeysByOwner.get(owner.id) || [node.key];
+          const sibIdx = Math.max(0, siblings.indexOf(node.key));
+          const exitFrac =
+            siblings.length <= 1 ? 0.54 : 0.32 + (0.4 * sibIdx) / (siblings.length - 1);
+          const x1 = ownerRect.left - deckRect.left + ownerRect.width * exitFrac;
+          const y1 = ownerRect.bottom - deckRect.top;
+
+          const entryFrac =
+            validOwners.length <= 1
+              ? 0.5
+              : 0.26 + (0.48 * ownerIdx) / (validOwners.length - 1);
+          const x2 = resRect.left - deckRect.left + resRect.width * entryFrac;
+          const y2 = resRect.top - deckRect.top;
+
+          const corridorTop = Math.max(y1 + 14, bottomBusDeepestY + 10);
+          const corridorBottom = Math.max(corridorTop + 6, y2 - 12);
+          const laneSpan = Math.max(0, corridorBottom - corridorTop);
+          const laneBuckets = Math.max(1, Math.min(totalResourceEdges, 6));
+          const laneFrac =
+            laneBuckets <= 1 ? 0.5 : (edgeIdx % laneBuckets) / (laneBuckets - 1);
+          const busY = corridorTop + laneSpan * laneFrac;
+
+          nextTraces.push({
+            id: `${node.key}::${owner.id}`,
+            resourceKey: node.key,
+            ownerId: owner.id,
+            kind: 'resource',
+            d: buildConnectorPath(traceStyle, x1, y1, x2, y2, busY, true),
+            x1,
+            y1,
+            x2,
+            y2,
+            color: RESOURCE_TRACE_COLOR,
+          });
+          edgeIdx += 1;
+        });
+      });
+    }
+
     setTraces(nextTraces);
   };
 
@@ -562,7 +1037,17 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
     recomputeTraces();
     const raf = requestAnimationFrame(recomputeTraces);
     return () => cancelAnimationFrame(raf);
-  }, [showTraces, tracePosition, innerSize, parentSize, coversSpanWidth, section?.id, directChildren.length]);
+  }, [
+    showTraces,
+    tracePosition,
+    traceStyle,
+    innerSize,
+    parentSize,
+    coversSpanWidth,
+    section?.id,
+    directChildren.length,
+    resourceSignature,
+  ]);
 
   useEffect(() => {
     const deck = deckRef.current;
@@ -577,7 +1062,17 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
       ro.disconnect();
       window.removeEventListener('resize', recomputeTraces);
     };
-  }, [showTraces, tracePosition, innerSize, parentSize, coversSpanWidth, section?.id, directChildren.length]);
+  }, [
+    showTraces,
+    tracePosition,
+    traceStyle,
+    innerSize,
+    parentSize,
+    coversSpanWidth,
+    section?.id,
+    directChildren.length,
+    resourceSignature,
+  ]);
 
   const deckTraceClass = !showTraces
     ? ''
@@ -587,14 +1082,81 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
     ? 'has-trace-top'
     : 'has-trace-bottom';
 
+  if (diagramViewMode !== 'classic') {
+    const sideCardClasses = sideCompanionIds.map((id) => `ods-allow-side-${id}`).join(' ');
+    return (
+      <div
+        data-builder-card="covers"
+        style={style}
+        className={`ocv-floating-deck is-xyflow-studio ${sideCardClasses}`}
+        aria-label={`Diagramma di ${section ? section.title : site.name}`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handleFile}
+        />
+
+        <OrbitDiagramStudio
+          site={site}
+          section={section}
+          innerSize={innerSize}
+          parentSize={parentSize}
+          tracePosition={tracePosition}
+          traceStyle={traceStyle}
+          viewMode={diagramViewMode}
+          onChangeViewMode={handleChangeDiagramViewMode}
+          optionMultiSelectMode={optionMultiSelectMode}
+          selectedOptionIds={selectedOptionIds}
+          onSelectMadre={onSelectMadre}
+          onToggleOption={onToggleOption}
+          onSelectSection={onSelectSection}
+          onCycleSectionStatus={onCycleSectionStatus}
+          onTriggerUpload={triggerUpload}
+          onOpenLightbox={setLightbox}
+        />
+
+        {lightbox && (
+          <NativeModalDialog
+            className="orb-native-lightbox-dialog"
+            ariaLabel={lightbox.title}
+            onClose={() => setLightbox(null)}
+          >
+            <div className="ocv-lightbox-inner">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 14 }}>{lightbox.title}</strong>
+                <button type="button" className="ocv-btn" autoFocus onClick={() => setLightbox(null)}>
+                  <X size={14} /> Chiudi
+                </button>
+              </div>
+              <img src={lightbox.url} alt={lightbox.title} decoding="async" />
+            </div>
+          </NativeModalDialog>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={deckRef}
       data-builder-card="covers"
       style={style}
-      className={`ocv-floating-deck ${deckTraceClass}`}
+      className={`ocv-floating-deck ${deckTraceClass} ${hasResourceTraces ? 'has-resource-nodes' : ''} ${optionMultiSelectMode ? 'is-option-map' : 'is-cover-map'}`}
       aria-label={`Copertine di ${section ? section.title : site.name}`}
     >
+      <div className="ods-classic-return-bar">
+        <button
+          type="button"
+          className="ods-mode-pill is-active"
+          onClick={() => handleChangeDiagramViewMode('split')}
+          title="Torna al nuovo Diagramma Studio (Copertine + Card Opzione)"
+        >
+          <GitBranch size={12} /> Apri Nuovo Diagramma
+        </button>
+      </div>
       <input
         ref={fileInputRef}
         type="file"
@@ -603,55 +1165,92 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
         onChange={handleFile}
       />
 
-      {/* Archify Live Animated SVG Trace Overlay */}
+      {/* Archify Live Animated SVG Trace Overlay (Cover connectors + Red Resource connectors) */}
       {showTraces && traces.length > 0 && (
-        <svg className="ocv-trace-svg" aria-hidden="true">
+        <svg className={`ocv-trace-svg is-style-${traceStyle}`} aria-hidden="true">
           <defs>
-            <filter id="ocv-trace-glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="2.2" result="blur" />
+            <filter id="ocv-trace-glow" x="-25%" y="-25%" width="150%" height="150%">
+              <feGaussianBlur stdDeviation="2.4" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
+            <marker
+              id="ocv-res-arrow"
+              viewBox="0 0 10 10"
+              refX="7"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto"
+            >
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill={RESOURCE_TRACE_COLOR} />
+            </marker>
           </defs>
           {traces.map((tr) => {
             const hasOptionSelection = optionMultiSelectMode && selectedOptionIds.length > 0;
-            const isSelectedTrace = hasOptionSelection && selectedOptionIds.includes(tr.id);
-            const isFocused = hoveredChildId === tr.id || isSelectedTrace;
-            const isDimmed = hasOptionSelection
-              ? !isSelectedTrace && hoveredChildId !== tr.id
-              : Boolean(hoveredChildId && hoveredChildId !== tr.id);
+            const isResourceTrace = tr.kind === 'resource';
+            const isSelectedOwner =
+              hasOptionSelection &&
+              (tr.ownerId === '__madre__' || selectedOptionIds.includes(tr.ownerId));
+            const isHovered =
+              (isResourceTrace && hoveredResourceKey === tr.resourceKey) ||
+              (!isResourceTrace && hoveredChildId === tr.id) ||
+              (isResourceTrace && hoveredChildId === tr.ownerId);
+            const isFocused = isHovered || isSelectedOwner;
+            const isDimmed = hoveredResourceKey
+              ? !(isResourceTrace && hoveredResourceKey === tr.resourceKey)
+              : hasOptionSelection
+              ? !isSelectedOwner && !isHovered
+              : Boolean(hoveredChildId && tr.ownerId !== hoveredChildId && tr.id !== hoveredChildId);
+
             return (
               <g
                 key={tr.id}
-                className={`ocv-trace-group ${isFocused ? 'is-focused' : ''} ${
-                  isDimmed ? 'is-dimmed' : ''
-                }`}
+                className={`ocv-trace-group ${isResourceTrace ? 'is-resource-trace' : ''} ${
+                  isFocused ? 'is-focused' : ''
+                } ${isDimmed ? 'is-dimmed' : ''}`}
               >
-                <path className="ocv-trace-base" d={tr.d} stroke={tr.color} />
                 <path
-                  className="ocv-trace-pulse"
+                  className="ocv-trace-base"
                   d={tr.d}
                   stroke={tr.color}
-                  filter="url(#ocv-trace-glow)"
+                  markerEnd={isResourceTrace ? 'url(#ocv-res-arrow)' : undefined}
                 />
+                {traceStyle !== 'glow' ? (
+                  <path
+                    className="ocv-trace-pulse"
+                    d={tr.d}
+                    stroke={isResourceTrace ? '#ff5c6c' : tr.color}
+                    filter="url(#ocv-trace-glow)"
+                  />
+                ) : (
+                  <path
+                    className="ocv-trace-neon"
+                    d={tr.d}
+                    stroke={isResourceTrace ? '#ff5c6c' : tr.color}
+                    filter="url(#ocv-trace-glow)"
+                  />
+                )}
                 <circle
                   className="ocv-trace-dot"
                   cx={tr.x1}
                   cy={tr.y1}
-                  r={isFocused ? 4 : 3}
+                  r={isFocused ? 4.2 : 3.2}
                   fill={tr.color}
-                  opacity={isDimmed ? 0.25 : 0.92}
+                  opacity={isDimmed ? 0.22 : 0.96}
                 />
-                <circle
-                  className="ocv-trace-dot"
-                  cx={tr.x2}
-                  cy={tr.y2}
-                  r={isFocused ? 4.5 : 3}
-                  fill={tr.color}
-                  opacity={isDimmed ? 0.25 : 0.95}
-                />
+                {!isResourceTrace && (
+                  <circle
+                    className="ocv-trace-dot"
+                    cx={tr.x2}
+                    cy={tr.y2}
+                    r={isFocused ? 4.5 : 3}
+                    fill={tr.color}
+                    opacity={isDimmed ? 0.25 : 0.95}
+                  />
+                )}
               </g>
             );
           })}
@@ -783,7 +1382,7 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
                   : `Clicca per mostrare solo ${child.title}`
                 : undefined
             }
-            className={`ocv-float-card ${innerSize >= 3 ? 'is-compact' : ''} ${
+            className={`ocv-float-card ${optionMultiSelectMode ? 'is-option-node' : ''} ${innerSize >= 3 ? 'is-compact' : ''} ${
               isOptionSelected ? 'is-option-selected' : ''
             } ${isOptionDimmed ? 'is-option-dimmed' : ''}`}
             style={{
@@ -873,9 +1472,107 @@ export const OrbitCoversFloatingDeck: React.FC<OrbitCoversDeckProps> = ({
                 </button>
               </div>
             </div>
+            {optionMultiSelectMode && (
+              <div className="ocv-option-contents" aria-label={`Contenuti di ${child.title}`}>
+                <span className="ocv-option-port" aria-hidden="true" />
+                <span className="ocv-option-chip is-note">Note</span>
+                <span className="ocv-option-chip is-task">Tasks <b>{child.tasks?.length || 0}</b></span>
+                <span className="ocv-option-chip is-guide">Come usarlo <b>{child.howTos?.length || 0}</b></span>
+                <span className="ocv-option-chip is-resource">Risorse <b>{child.websites?.length || 0}</b></span>
+              </div>
+            )}
           </div>
         );
       })}
+
+      {/* 3. Connected Website / Repo Logo Nodes (1 shared node per repo, N RED Archify lines from all connected covers) */}
+      {diagramResources.length > 0 && (
+        <div className="ocv-resource-strip" aria-label="Risorse collegate nel diagramma">
+          {diagramResources.map((node) => {
+            const hasOptionSelection = optionMultiSelectMode && selectedOptionIds.length > 0;
+            const isOwnerSelected =
+              hasOptionSelection &&
+              node.owners.some((o) => o.id === '__madre__' || selectedOptionIds.includes(o.id));
+            const isHoveredByOwner = Boolean(
+              hoveredChildId && node.owners.some((o) => o.id === hoveredChildId)
+            );
+            const isFocused =
+              hoveredResourceKey === node.key ||
+              isHoveredByOwner ||
+              isOwnerSelected;
+            const isDimmed =
+              (hoveredResourceKey && hoveredResourceKey !== node.key) ||
+              (Boolean(hoveredChildId) && !isHoveredByOwner && hoveredResourceKey !== node.key) ||
+              (hasOptionSelection && !isOwnerSelected && hoveredResourceKey !== node.key);
+            const domain = getResourceDomainLabel(node.resource.url);
+            const kindLabel = getResourceKindLabel(node.resource);
+            const ownersSummary = node.owners.map((o) => o.title).join(' · ');
+            const href = (node.resource.url || '').trim();
+            const safeHref = href
+              ? /^https?:\/\//i.test(href)
+                ? href
+                : `https://${href}`
+              : undefined;
+
+            const innerContent = (
+              <>
+                <span className="ocv-res-top-port" aria-hidden="true" />
+                <ResourceNodeLogo resource={node.resource} />
+                <div className="ocv-res-meta">
+                  <div className="ocv-res-name-row">
+                    <strong title={node.resource.name}>{node.resource.name}</strong>
+                    <span className="ocv-res-kind-pill">{kindLabel}</span>
+                    {node.owners.length > 1 && (
+                      <span
+                        className="ocv-res-links-pill"
+                        title={`Collegato a ${node.owners.length} sezioni/card: ${ownersSummary}`}
+                      >
+                        ×{node.owners.length}
+                      </span>
+                    )}
+                  </div>
+                  <span className="ocv-res-sub" title={`${ownersSummary}${domain ? ` · ${domain}` : ''}`}>
+                    {node.owners.length > 1 ? ownersSummary : domain || ownersSummary}
+                  </span>
+                </div>
+                {safeHref && <ExternalLink size={11} className="ocv-res-ext-ico" aria-hidden="true" />}
+              </>
+            );
+
+            const sharedClass = `ocv-resource-node ${node.owners.length > 1 ? 'is-shared' : ''} ${
+              isFocused ? 'is-focused' : ''
+            } ${isDimmed ? 'is-dimmed' : ''}`;
+
+            return safeHref ? (
+              <a
+                key={node.key}
+                href={safeHref}
+                target="_blank"
+                rel="noreferrer"
+                data-ocv-res-id={node.key}
+                className={sharedClass}
+                title={`${node.resource.name} (${kindLabel}) · collegato a: ${ownersSummary}`}
+                onMouseEnter={() => setHoveredResourceKey(node.key)}
+                onMouseLeave={() => setHoveredResourceKey(null)}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {innerContent}
+              </a>
+            ) : (
+              <div
+                key={node.key}
+                data-ocv-res-id={node.key}
+                className={sharedClass}
+                title={`${node.resource.name} (${kindLabel}) · collegato a: ${ownersSummary}`}
+                onMouseEnter={() => setHoveredResourceKey(node.key)}
+                onMouseLeave={() => setHoveredResourceKey(null)}
+              >
+                {innerContent}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {lightbox && (
         <NativeModalDialog

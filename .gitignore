@@ -2,17 +2,27 @@
 node_modules
 dist
 *.tsbuildinfo
+graphify-out/
 
 # Operational database, backups & staging queues (NEVER commit live workspace data)
+data/
 data/workspace.json
 data/workspace.backup*.json
 data/backups/
 data/chatgpt-staging.json
 data/mcp-audit.jsonl
 data/github-stars-cache.json
+data/best-repos-cache.json
+data/translations-it-cache.json
+data/trading-vault*.json
 data/builder-templates.json
 data/qna-hub.json
 data/*.tmp*
+
+# Local generated visual artifacts & temporary images
+.archify/
+generated_images/
+ChatGPT Image *.png
 
 # User uploaded personal images / screenshots
 public/uploads/

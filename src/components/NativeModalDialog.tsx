@@ -30,6 +30,9 @@ export const NativeModalDialog: React.FC<NativeModalDialogProps> = ({
     }
 
     const handleClose = () => {
+      // Ignore stale async `close` events queued by a prior effect cleanup (e.g. React.StrictMode)
+      // when the dialog has already been re-opened synchronously via showModal().
+      if (dialog.open) return;
       onCloseRef.current();
     };
     dialog.addEventListener('close', handleClose);

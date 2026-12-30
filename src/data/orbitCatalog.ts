@@ -114,16 +114,46 @@ export interface ResourceFolderCategory {
   color: string;
   description: string;
   shortcutPinned?: boolean;
+  /** True for folders that belong exclusively under a Website Logo tile and must never be mirrored in the left sidebar. */
+  logoScoped?: boolean;
 }
 
 export const RESOURCE_FOLDERS: readonly ResourceFolderCategory[] = [
   {
     id: 'github-stars',
-    name: 'GitHub Stars (Live)',
-    shortName: 'GitHub Stars',
+    name: 'Github Repository (Live)',
+    shortName: 'Github Repository',
     color: '#FACC15',
     description: 'Tutti i repository GitHub a cui hai dato la stella, sincronizzati automaticamente.',
     shortcutPinned: true,
+    logoScoped: true,
+  },
+  {
+    id: 'repo-stars-to-check',
+    name: 'Repo Stars To Check',
+    shortName: 'Stars To Check',
+    color: '#34D399',
+    description: 'Nuovi repository aggiunti da Sync Stars in attesa del tuo controllo manuale.',
+    shortcutPinned: true,
+    logoScoped: true,
+  },
+  {
+    id: 'best-repos-to-check',
+    name: 'Best Repos To Check',
+    shortName: 'Best Repos',
+    color: '#F59E0B',
+    description: 'Nuovi repository scoperti dal feed giornaliero di bestgithubrepositories.com in attesa di triage.',
+    shortcutPinned: true,
+    logoScoped: true,
+  },
+  {
+    id: 'github-ai-ranking',
+    name: 'Classifica AI (1–100)',
+    shortName: 'Classifica 1–100',
+    color: '#38BDF8',
+    description: 'Classifica con punteggio 1–100 e motivo d’uso dei migliori repository GitHub per ORBIT 777, FORMA e PERSONAL OS.',
+    shortcutPinned: true,
+    logoScoped: true,
   },
   {
     id: 'estetica-ui',
@@ -164,6 +194,84 @@ export const RESOURCE_FOLDERS: readonly ResourceFolderCategory[] = [
     color: '#FB7185',
     description: 'Catalogo completo dei bookmark reali importati nel workspace ORBIT.',
     shortcutPinned: false,
+  },
+];
+
+export interface GithubAiRankingEntry {
+  rank: number;
+  repo: string;
+  url: string;
+  score: number;
+  reason: string;
+  installed?: boolean;
+  statusNote?: string;
+}
+
+export interface GithubAiRankingProject {
+  id: 'orbit777' | 'forma' | 'personal-os';
+  label: string;
+  color: string;
+  entries: readonly GithubAiRankingEntry[];
+}
+
+export const GITHUB_AI_RANKINGS_BY_PROJECT: readonly GithubAiRankingProject[] = [
+  {
+    id: 'orbit777',
+    label: 'ORBIT 777',
+    color: '#38BDF8',
+    entries: [
+      { rank: 1, repo: 'vectorize-io/hindsight', url: 'https://github.com/vectorize-io/hindsight', score: 95, installed: true, statusNote: 'MCP :8888 attivo', reason: 'Memoria long-term che impara nel tempo (retain/recall/reflect) condivisa tra Antigravity e Codex su bank orbit777.' },
+      { rank: 2, repo: 'Graphify-Labs/graphify', url: 'https://github.com/Graphify-Labs/graphify', score: 94, installed: true, reason: 'Potenzia subito Ask Source e la memoria codebase cross-progetto via knowledge graph MCP/AST.' },
+      { rank: 2, repo: 'AIAydin/Artemis', url: 'https://github.com/AIAydin/Artemis', score: 90, installed: true, reason: 'Riferimento diretto e canvas spaziale local-first per agenti paralleli in git worktree + approval gates.' },
+      { rank: 3, repo: 'letta-ai/letta', url: 'https://github.com/letta-ai/letta', score: 86, reason: 'Fa evolvere i tuoi AI Handoff da log statici a vera memoria stateful continua.' },
+      { rank: 4, repo: 'github/github-mcp-server', url: 'https://github.com/github/github-mcp-server', score: 84, installed: true, reason: 'Chiude il cerchio su PR, branch, commit e issue nel flusso condiviso Antigravity × Codex.' },
+      { rank: 5, repo: 'apify/mcpc', url: 'https://github.com/apify/mcpc', score: 82, reason: 'Strumento migliore per testare, ispezionare ed estendere il server MCP su :5777.' },
+      { rank: 6, repo: 'pbakaus/impeccable', url: 'https://github.com/pbakaus/impeccable', score: 80, reason: 'Protegge Dual-Theme e aree di lettura calme durante iterazioni rapide fatte da agenti.' },
+      { rank: 7, repo: 'slb2248/ai-ux-patterns', url: 'https://github.com/slb2248/ai-ux-patterns', score: 78, reason: 'Pattern UX pronti per Ask Source, proposte staged e conferme umane.' },
+      { rank: 8, repo: 'AgriciDaniel/claude-obsidian', url: 'https://github.com/AgriciDaniel/claude-obsidian', score: 76, reason: 'Modello LLM Wiki ottimo per collegare Studio Rami e Resource Hub.' },
+      { rank: 9, repo: 'obsidianmd/obsidian-skills', url: 'https://github.com/obsidianmd/obsidian-skills', score: 74, reason: 'Utile per interoperabilità con formati aperti (JSON Canvas, Bases, Markdown).' },
+      { rank: 10, repo: 'mem0ai/openmemory', url: 'https://github.com/mem0ai/openmemory', score: 72, reason: 'Comodo per portare sessioni tra Codex, Claude e OpenCode.' },
+      { rank: 11, repo: 'tt-a1i/archify', url: 'https://github.com/tt-a1i/archify', score: 70, reason: 'Diagrammi architetturali interattivi dalla codebase per mappare WBS e flussi.' },
+      { rank: 12, repo: 'stablyai/orca', url: 'https://github.com/stablyai/orca', score: 65, reason: 'Buona ispirazione per runtime remoto/mobile multi-agente, non urgente ora.' },
+      { rank: 13, repo: 'obra/superpowers', url: 'https://github.com/obra/superpowers', score: 62, reason: 'Migliora il processo di sviluppo con subagent, ma non entra nel prodotto.' },
+    ],
+  },
+  {
+    id: 'forma',
+    label: 'FORMA',
+    color: '#c8f135',
+    entries: [
+      { rank: 1, repo: 'cosscom/ui', url: 'https://github.com/cosscom/ui', score: 93, installed: true, reason: 'React 19 + Tailwind v4 + Base UI + TanStack Table: ideale per movimenti, DEBs Manager e scadenze.' },
+      { rank: 2, repo: 'formkit/auto-animate', url: 'https://github.com/formkit/auto-animate', score: 88, installed: true, reason: 'Micro-transizioni zero-config per filtri, liste, scadenze e tab modali (leggero anche su Capacitor).' },
+      { rank: 3, repo: 'pbakaus/impeccable', url: 'https://github.com/pbakaus/impeccable', score: 85, reason: 'Mantiene alta la coerenza di Velvet Glass mentre aggiungi viste e pannelli.' },
+      { rank: 4, repo: 'shadcn-ui/ui', url: 'https://github.com/shadcn-ui/ui', score: 82, reason: 'Primitive accessibili e personalizzabili per form, date picker, popover e modali.' },
+      { rank: 5, repo: 'slb2248/ai-ux-patterns', url: 'https://github.com/slb2248/ai-ux-patterns', score: 79, reason: 'Raffina Spazio AI Gemini (anteprime azioni, conferme, undo a 5 livelli).' },
+      { rank: 6, repo: 'LuxAlgo/trade-journal', url: 'https://github.com/LuxAlgo/trade-journal', score: 74, reason: 'Ottimo riferimento local-first per calendario P&L, analisi annuali e AI reflection.' },
+      { rank: 7, repo: 'codedthemes/uiable', url: 'https://github.com/codedthemes/uiable', score: 71, reason: 'Extra componenti React 19 + Tailwind v4, ma secondario se adotti cosscom/ui.' },
+      { rank: 8, repo: 'LuxAlgo/Vela', url: 'https://github.com/LuxAlgo/Vela', score: 64, reason: 'Grafici Canvas eccellenti, ma sovradimensionati se resti su budget/risparmi senza trading.' },
+      { rank: 9, repo: 'nextlevelbuilder/ui-ux-pro-max-skill', url: 'https://github.com/nextlevelbuilder/ui-ux-pro-max-skill', score: 60, reason: 'Aiuto per rifinitura mobile/Capacitor, in parte sovrapposto a impeccable.' },
+      { rank: 10, repo: 'LuxAlgo/broker-sdk', url: 'https://github.com/LuxAlgo/broker-sdk', score: 48, reason: 'Utile solo se in futuro colleghi broker/exchange/portafogli live.' },
+      { rank: 11, repo: 'virattt/ai-financial-agent', url: 'https://github.com/virattt/ai-financial-agent', score: 40, reason: 'Rilevante solo se espandi Forma alla ricerca investimenti.' },
+    ],
+  },
+  {
+    id: 'personal-os',
+    label: 'PERSONAL OS',
+    color: '#a855f7',
+    entries: [
+      { rank: 1, repo: 'cosscom/ui', url: 'https://github.com/cosscom/ui', score: 95, installed: true, reason: 'Valore massimo per completare Module Builder (Schemas, Views Tabella/Card, Widgets e CRUD).' },
+      { rank: 2, repo: 'shadcn-ui/ui', url: 'https://github.com/shadcn-ui/ui', score: 91, installed: true, statusNote: 'Pronto (components.json)', reason: 'Base componibile perfetta per uniformare tutti i 9 moduli e i dialog/drawer.' },
+      { rank: 3, repo: 'formkit/auto-animate', url: 'https://github.com/formkit/auto-animate', score: 89, installed: true, reason: 'Impatto immediato su Tasks Operational Deck (checklist inline, Vault) e Lists.' },
+      { rank: 4, repo: 'ChromeDevTools/chrome-devtools-mcp', url: 'https://github.com/ChromeDevTools/chrome-devtools-mcp', score: 85, installed: true, statusNote: 'Attivo', reason: 'Fondamentale per mantenere ed estendere la suite QA (94 E2E) e il debug UI.' },
+      { rank: 5, repo: 'magicuidesign/magicui', url: 'https://github.com/magicuidesign/magicui', score: 81, installed: true, statusNote: 'Registro @magicui', reason: 'Eleva Home Multi-Dashboard e Top KPI Telemetry Card senza appesantire il codice.' },
+      { rank: 6, repo: 'raindropio/developer-site', url: 'https://github.com/raindropio/developer-site', score: 78, reason: 'API/modello pronto per portare Resource Hub su sync cloud multi-dispositivo.' },
+      { rank: 7, repo: 'lucide-icons/lucide', url: 'https://github.com/lucide-icons/lucide', score: 76, installed: true, statusNote: 'Già in uso', reason: 'Set icone pulito e coerente per tutti i 9 moduli e le Quick Actions.' },
+      { rank: 8, repo: 'pbakaus/impeccable', url: 'https://github.com/pbakaus/impeccable', score: 74, reason: 'Utile per l’audit finale di coerenza Aurora/V2 prima del deploy in produzione.' },
+      { rank: 9, repo: 'obsidianmd/obsidian-skills', url: 'https://github.com/obsidianmd/obsidian-skills', score: 71, reason: 'Pattern Bases utile per evolvere viste, schemi e template del Builder.' },
+      { rank: 10, repo: 'kepano/kepano-obsidian', url: 'https://github.com/kepano/kepano-obsidian', score: 66, reason: 'Buona ispirazione bottom-up per Personal 4-Quadranti, habit e cataloghi.' },
+      { rank: 11, repo: 'Adityakishore0/ScrollX-UI', url: 'https://github.com/Adityakishore0/ScrollX-UI', score: 58, reason: 'Extra animazioni UI, ridondante se usi già Magic UI.' },
+      { rank: 12, repo: 'opf/openproject', url: 'https://github.com/opf/openproject', score: 45, reason: 'Troppo enterprise; utile solo come spunto per motore ricorrenze/planning.' },
+    ],
   },
 ];
 
@@ -309,6 +417,54 @@ export const BUILTIN_CURATED_RESOURCES: readonly CatalogResource[] = [
     notes: 'Catalogo strumenti operativi per gli agenti.',
     strengths: 'Integrazione diretta nell’ambiente di lavoro',
     usedIn: ['ORBIT › FORM (2.2 API & MCP)', 'Builder Task/Rami'],
+    folderId: 'ai-agents-mcp',
+    isFreeOrOpenSource: true,
+  },
+  {
+    id: 'github:official:mcp-server',
+    name: 'GitHub Official MCP Server (github-mcp-server)',
+    description: 'Server MCP ufficiale di GitHub installato in locale (stdio via ~/.local/bin/orbit777-github-mcp) per PR, branch, commit, issue, Actions e repo di ORBIT 777.',
+    purpose: 'Gestire direttamente repository, branch, PR e issue di aideficente8-pixel/ORBIT777 da Antigravity e Codex.',
+    whenToUse: 'Per aprire/revisionare PR, controllare commit/branch o sincronizzare issue e workflow GitHub.',
+    url: 'https://github.com/github/github-mcp-server',
+    kind: 'mcp',
+    tags: ['github', 'mcp', 'pr', 'git', 'antigravity', 'codex'],
+    status: 'active',
+    notes: 'Configurato in ~/.gemini/config/mcp_config.json e ~/.codex/config.toml (OAuth PKCE nativo o PAT opzionale in ~/.config/orbit777/bridge.env).',
+    strengths: 'Binario nativo macOS arm64 · Zero Docker · Condiviso Antigravity × Codex',
+    usedIn: ['ORBIT777 (Multi-Agent GitHub Workflow)', 'ORBIT › FORM (2.2 API & MCP)'],
+    folderId: 'ai-agents-mcp',
+    isFreeOrOpenSource: true,
+  },
+  {
+    id: 'graphify:local:knowledge-graph',
+    name: 'Graphify — Knowledge Graph & AST Codebase Map',
+    description: 'Knowledge graph locale deterministico (AST via tree-sitter) e MCP remoto collegato a aideficente8-pixel/ORBIT777: genera graphify-out/graph.html, GRAPH_REPORT.md e graph.json a 0 token.',
+    purpose: 'Esplorare dipendenze, hub architetturali, chiamanti e impatto modifiche di ORBIT 777 risparmiando contesto AI.',
+    whenToUse: 'Dopo refactor importanti (npm run graphify:update), per mappare i file centrali o interrogare l’architettura via /graphify.',
+    url: 'https://github.com/Graphify-Labs/graphify',
+    kind: 'mcp',
+    tags: ['graphify', 'knowledge-graph', 'ast', 'mcp', 'antigravity', 'codex'],
+    status: 'active',
+    notes: 'Skill /graphify installata su Antigravity e Codex; indice cloud pronto (ORBIT777 + FORMA) e grafo locale in graphify-out/.',
+    strengths: '1.097 nodi · 2.645 archi · 0 token · Aggiornamento locale istantaneo',
+    usedIn: ['ORBIT777 (Ask Source & Architecture)', 'ORBIT › FORM (2.2 API & MCP)'],
+    folderId: 'ai-agents-mcp',
+    isFreeOrOpenSource: true,
+  },
+  {
+    id: 'artemis:local:spatial-canvas',
+    name: 'Artemis — Local-First Multi-Agent Spatial Canvas',
+    description: 'Canvas spaziale desktop local-first (installato in ~/.local/share/artemis, comando npm run artemis) per orchestrare Codex, Claude Code, Gemini CLI e OpenCode in Git worktree isolati con approval gates.',
+    purpose: 'Eseguire sessioni multi-agente in parallelo su ORBIT 777 senza toccare il checkout principale finché non approvi il diff.',
+    whenToUse: 'Quando vuoi lanciare più agenti in parallelo su feature/refactor di ORBIT 777 con review umana obbligatoria.',
+    url: 'https://github.com/AIAydin/Artemis',
+    kind: 'ai-agent',
+    tags: ['artemis', 'canvas', 'multi-agent', 'git-worktree', 'local-first'],
+    status: 'active',
+    notes: 'Installato da sorgente con Node 22.14 + pnpm in ~/.local/share/artemis; avvio rapido via ~/.local/bin/orbit777-artemis.',
+    strengths: 'Zero telemetria · Git worktree isolati · Human approval gates',
+    usedIn: ['ORBIT777 (Multi-Agent Spatial Execution)', 'Studio Rami'],
     folderId: 'ai-agents-mcp',
     isFreeOrOpenSource: true,
   },

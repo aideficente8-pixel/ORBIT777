@@ -9,10 +9,16 @@
     "preview": "vite preview --host 127.0.0.1 --port 5777 --strictPort",
     "mcp": "node server/orbit777-mcp.mjs",
     "check:bridge": "node scripts/check-orbit777-bridge.mjs",
-    "check:readonly": "node scripts/check-orbit777-readonly.mjs"
+    "check:readonly": "node scripts/check-orbit777-readonly.mjs",
+    "graphify:update": "PATH=\"$HOME/.local/bin:$PATH\" graphify update .",
+    "graphify:watch": "PATH=\"$HOME/.local/bin:$PATH\" graphify watch .",
+    "graphify:open": "open graphify-out/graph.html",
+    "artemis": "$HOME/.local/bin/orbit777-artemis"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@xyflow/react": "^13.1.0",
+    "jsoncrack-react": "^1.0.5",
     "lucide-react": "^0.468.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

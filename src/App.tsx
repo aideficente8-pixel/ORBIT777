@@ -44,6 +44,7 @@ import { GlobalSidebarViews } from './components/GlobalSidebarViews';
 import { StudioRamiFormView } from './components/StudioRamiFormView';
 import { TradingVaultView } from './components/TradingVaultView';
 import { OrbitCoversView } from './components/OrbitCoversView';
+import { OrbitDashboardView } from './components/OrbitDashboardView';
 import { OverviewBuilder } from './components/OverviewBuilder';
 import { QnaHub } from './components/QnaHub';
 import { LivingCosmos } from './components/LivingCosmos';
@@ -54,6 +55,7 @@ import './styles/backup-history.css';
 import './styles/folder-blueprint-modal.css';
 
 export type SidebarSectionId =
+  | 'dashboard'
   | 'overview'
   | 'projects'
   | 'tasks-global'
@@ -941,12 +943,13 @@ export function App() {
           <div className="orb-topbar-left">
             <button
               type="button"
-              className="orb-topbar-logo-btn"
-              aria-label="ORBIT · Riepilogo progetti e website"
-              title="ORBIT · Riepilogo cose da fare (in arrivo)"
-              onClick={() => handleSectionChange('projects')}
+              className={`orb-topbar-logo-btn ${sidebarSection === 'dashboard' ? 'is-active' : ''}`}
+              aria-label="ORBIT · Dashboard Projects e Website pinnati"
+              aria-current={sidebarSection === 'dashboard' ? 'page' : undefined}
+              title="ORBIT · Dashboard 3×3 (Projects & Website pinnati)"
+              onClick={() => handleSectionChange('dashboard')}
             >
-              <OrbitPlanetMark size={24} />
+              <OrbitPlanetMark size={34} />
             </button>
             <nav className="orb-topnav-dock" aria-label="Sezioni ORBIT">
               {topNavItems.map((item) => {
@@ -1073,6 +1076,22 @@ export function App() {
 
         <div className="orb777-stage-split">
           <div className={`orb777-primary-viewport ${isFixedFitSection ? 'is-fixed-fit' : ''}`}>
+            {sidebarSection === 'dashboard' && (
+              <OrbitDashboardView
+                onOpenTarget={(entryType, siteId, sectionId) => {
+                  try {
+                    sessionStorage.setItem(
+                      'orbit777-builder-open-target',
+                      JSON.stringify({ siteId, scope: sectionId || 'overview' })
+                    );
+                  } catch {
+                    // ignore storage errors
+                  }
+                  handleSectionChange(entryType === 'project' ? 'projects' : 'trading-vault');
+                }}
+              />
+            )}
+
             {/* Projects uses the project entries stored by Trading Vault. */}
             {sidebarSection === 'projects' &&
               (orbitLayout === 'covers' ? (

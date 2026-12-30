@@ -1,19 +1,23 @@
 import type { Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import * as fs from 'node:fs/promises';
-import * as fsSync from 'node:fs';
-import path from 'node:path';
 import { execSync } from 'node:child_process';
-import { homedir } from 'node:os';
+import { translateBatchToItalian } from './translate-it';
+import {
+  GITHUB_STARS_CACHE_FILE,
+  formatCompactStars,
+  formatShortDate,
+  loadOptionalGithubToken,
+  readJsonDiskCache,
+  writeJsonDiskCache,
+} from './github-shared';
 
-const CACHE_FILE = path.resolve(__dirname, '../data/github-stars-cache.json');
-const BRIDGE_ENV_FILE = path.join(homedir(), '.config', 'orbit777', 'bridge.env');
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes automatic revalidation
 const MAX_PAGES = 10; // up to 1,000 starred repositories
 
 interface CachedStarsPayload {
   username: string;
   fetchedAt: string;
+  lang?: string;
   etag?: string;
   totalCount: number;
   resources: any[];
@@ -33,48 +37,6 @@ function detectGithubUsername(): string {
     // fallback below
   }
   return 'aideficente8-pixel';
-}
-
-function loadOptionalGithubToken(): string {
-  if (process.env.GITHUB_TOKEN?.trim()) return process.env.GITHUB_TOKEN.trim();
-  if (process.env.ORBIT777_GITHUB_TOKEN?.trim()) return process.env.ORBIT777_GITHUB_TOKEN.trim();
-  try {
-    const raw = fsSync.readFileSync(BRIDGE_ENV_FILE, 'utf8');
-    for (const line of raw.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const eq = trimmed.indexOf('=');
-      if (eq <= 0) continue;
-      const k = trimmed.slice(0, eq).trim();
-      const v = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
-      if ((k === 'GITHUB_TOKEN' || k === 'ORBIT777_GITHUB_TOKEN') && v) {
-        return v;
-      }
-    }
-  } catch {
-    // optional token not set
-  }
-  return '';
-}
-
-function formatCompactStars(n: number): string {
-  if (n >= 1000) {
-    return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
-  }
-  return String(n);
-}
-
-function formatShortDate(iso?: string): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString('it-IT', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return '';
-  }
 }
 
 function mapRepoToCatalogResource(item: any) {
@@ -145,27 +107,11 @@ function mapRepoToCatalogResource(item: any) {
 }
 
 async function readDiskCache(): Promise<CachedStarsPayload | null> {
-  try {
-    const raw = await fs.readFile(CACHE_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.resources)) {
-      return parsed as CachedStarsPayload;
-    }
-  } catch {
-    // no cache yet
-  }
-  return null;
+  return readJsonDiskCache<CachedStarsPayload>(GITHUB_STARS_CACHE_FILE);
 }
 
 async function writeDiskCache(payload: CachedStarsPayload): Promise<void> {
-  try {
-    await fs.mkdir(path.dirname(CACHE_FILE), { recursive: true });
-    const tmp = `${CACHE_FILE}.tmp.${process.pid}.${Date.now()}`;
-    await fs.writeFile(tmp, JSON.stringify(payload, null, 2), 'utf8');
-    await fs.rename(tmp, CACHE_FILE);
-  } catch {
-    // non-fatal cache write failure
-  }
+  return writeJsonDiskCache(GITHUB_STARS_CACHE_FILE, payload);
 }
 
 function hasNextLink(linkHeader: string | null): boolean {
@@ -182,8 +128,9 @@ async function fetchGithubStarsLive(
   const cacheAge = cacheMatchesUser
     ? Date.now() - new Date(cached.fetchedAt).getTime()
     : Number.POSITIVE_INFINITY;
+  const cacheIsItalian = cached?.lang === 'it';
 
-  if (!forceRefresh && cacheMatchesUser && cacheAge < CACHE_TTL_MS) {
+  if (!forceRefresh && cacheMatchesUser && cacheAge < CACHE_TTL_MS && cacheIsItalian) {
     return { payload: cached, fromCache: true, stale: false };
   }
 
@@ -212,9 +159,22 @@ async function fetchGithubStarsLive(
     });
 
     if (firstRes.status === 304 && cacheMatchesUser) {
+      let resources = cached.resources;
+      if (!cacheIsItalian) {
+        const translations = await translateBatchToItalian(
+          resources.map((r) => String(r.description || ''))
+        );
+        resources = resources.map((r) => {
+          const orig = String(r.description || '').trim();
+          const it = translations.get(orig) || orig;
+          return { ...r, description: it, purpose: it, whenToUse: it };
+        });
+      }
       const refreshed: CachedStarsPayload = {
         ...cached,
+        lang: 'it',
         fetchedAt: new Date().toISOString(),
+        resources,
       };
       await writeDiskCache(refreshed);
       return { payload: refreshed, fromCache: true, stale: false };
@@ -249,10 +209,19 @@ async function fetchGithubStarsLive(
       page += 1;
     }
 
-    const resources = allItems.map(mapRepoToCatalogResource);
+    const rawResources = allItems.map(mapRepoToCatalogResource);
+    const translations = await translateBatchToItalian(
+      rawResources.map((r) => String(r.description || ''))
+    );
+    const resources = rawResources.map((r) => {
+      const orig = String(r.description || '').trim();
+      const it = translations.get(orig) || orig;
+      return { ...r, description: it, purpose: it, whenToUse: it };
+    });
     const payload: CachedStarsPayload = {
       username,
       fetchedAt: new Date().toISOString(),
+      lang: 'it',
       etag: firstEtag,
       totalCount: resources.length,
       resources,
@@ -262,6 +231,23 @@ async function fetchGithubStarsLive(
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Errore sincronizzazione GitHub';
     if (cacheMatchesUser) {
+      if (!cacheIsItalian && Array.isArray(cached.resources) && cached.resources.length > 0) {
+        const translations = await translateBatchToItalian(
+          cached.resources.map((r) => String(r.description || ''))
+        );
+        const translatedResources = cached.resources.map((r) => {
+          const orig = String(r.description || '').trim();
+          const it = translations.get(orig) || orig;
+          return { ...r, description: it, purpose: it, whenToUse: it };
+        });
+        const updatedCache: CachedStarsPayload = {
+          ...cached,
+          lang: 'it',
+          resources: translatedResources,
+        };
+        await writeDiskCache(updatedCache);
+        return { payload: updatedCache, fromCache: true, stale: true, warning: msg };
+      }
       return { payload: cached, fromCache: true, stale: true, warning: msg };
     }
     return {

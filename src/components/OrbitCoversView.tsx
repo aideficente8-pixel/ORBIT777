@@ -6,6 +6,7 @@ import {
   ExternalLink,
   ImagePlus,
   Maximize2,
+  Pin,
   Plus,
   Trash2,
   X,
@@ -13,11 +14,15 @@ import {
 import {
   TRADING_COLOR_SWATCHES,
   getChildLevelLabel,
+  getSectionAncestors,
   getSectionLevelLabel,
   getWorkingsItems,
   hydrateTradingSite,
   loadTradingVaultLocal,
+  normalizeSitesSectionOrder,
   saveTradingVaultLocal,
+  toggleSectionDashboardPin,
+  toggleSiteDashboardPin,
   type BuilderCardWidth,
   type TradingChecklistItem,
   type TradingCompanionSite,
@@ -107,13 +112,33 @@ export const OrbitCoversView: React.FC<{ entryMode?: TradingVaultEntryType }> = 
   entryMode = 'project',
 }) => {
   const [sites, setSites] = useState<TradingVaultSite[]>(() => loadTradingVaultLocal());
+  const initialDeepTarget = useRef<{ siteId: string; scope: string } | null>((() => {
+    try {
+      const raw = sessionStorage.getItem('orbit777-builder-open-target');
+      if (!raw) return null;
+      sessionStorage.removeItem('orbit777-builder-open-target');
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  })());
   const [selectedSiteId, setSelectedSiteId] = useState<string>(
     () =>
-      loadTradingVaultLocal().find((s) => (s.entryType || 'website') === entryMode)?.id || ''
+      initialDeepTarget.current?.siteId ||
+      loadTradingVaultLocal().find((s) => (s.entryType || 'website') === entryMode)?.id ||
+      ''
   );
   // Navigation stack of TradingSectionItem IDs inside the active project:
   // [] = Project level, [secId] = Sezione, [secId, cardId] = Card, ...
-  const [folderPath, setFolderPath] = useState<string[]>([]);
+  const [folderPath, setFolderPath] = useState<string[]>(() => {
+    const t = initialDeepTarget.current;
+    if (!t || !t.scope || t.scope === 'overview') return [];
+    const hitSite = loadTradingVaultLocal().find((s) => s.id === t.siteId);
+    const hitSec = hitSite?.sections?.find((sec) => sec.id === t.scope);
+    if (!hitSite || !hitSec) return [];
+    const ancestors = getSectionAncestors(hitSec, hitSite.sections);
+    return [...ancestors.map((a) => a.id), hitSec.id];
+  });
   // '__current__' means the left parent card is selected; otherwise a child section ID
   const [selectedChildId, setSelectedChildId] = useState<string>('__current__');
   const [detailTab, setDetailTab] = useState<DetailTab>('tasks');
@@ -174,8 +199,9 @@ export const OrbitCoversView: React.FC<{ entryMode?: TradingVaultEntryType }> = 
   );
 
   const persistSites = (nextSites: TradingVaultSite[], notice?: string) => {
-    setSites(nextSites);
-    saveTradingVaultLocal(nextSites);
+    const orderedSites = normalizeSitesSectionOrder(nextSites);
+    setSites(orderedSites);
+    saveTradingVaultLocal(orderedSites);
     if (notice) {
       setSavedNotice(notice);
       window.setTimeout(() => {
@@ -185,7 +211,7 @@ export const OrbitCoversView: React.FC<{ entryMode?: TradingVaultEntryType }> = 
     fetch('/api/orbit-777/trading-vault', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sites: nextSites }),
+      body: JSON.stringify({ sites: orderedSites }),
     }).catch(() => {});
   };
 
@@ -508,24 +534,37 @@ export const OrbitCoversView: React.FC<{ entryMode?: TradingVaultEntryType }> = 
           {visibleSites.map((site) => {
             const active = site.id === activeSite.id;
             return (
-              <button
-                key={site.id}
-                type="button"
-                className={`ocv-rail-item ${active ? 'is-active' : ''}`}
-                onClick={() => handleSelectProject(site.id)}
-              >
-                <span
-                  className="ocv-rail-badge"
-                  style={{
-                    background: `${site.color || '#bef264'}24`,
-                    color: site.color || '#bef264',
-                    border: `1px solid ${site.color || '#bef264'}55`,
+              <div key={site.id} className={`ocv-rail-row ${active ? 'is-active' : ''}`}>
+                <button
+                  type="button"
+                  className={`ocv-rail-item ${active ? 'is-active' : ''}`}
+                  onClick={() => handleSelectProject(site.id)}
+                >
+                  <span
+                    className="ocv-rail-badge"
+                    style={{
+                      background: `${site.color || '#bef264'}24`,
+                      color: site.color || '#bef264',
+                      border: `1px solid ${site.color || '#bef264'}55`,
+                    }}
+                  >
+                    {(site.badge || site.name.slice(0, 2)).slice(0, 2).toUpperCase()}
+                  </span>
+                  <span className="ocv-rail-name">{site.name}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`ocv-rail-pin-btn ${site.dashboardPinned ? 'is-pinned' : ''}`}
+                  aria-pressed={Boolean(site.dashboardPinned)}
+                  title={site.dashboardPinned ? 'Rimuovi dalla Dashboard' : 'Pinna nella Dashboard'}
+                  onClick={() => {
+                    const res = toggleSiteDashboardPin(sites, site.id);
+                    persistSites(res.sites, res.pinned ? 'Pinnato nella Dashboard' : 'Rimosso dalla Dashboard');
                   }}
                 >
-                  {(site.badge || site.name.slice(0, 2)).slice(0, 2).toUpperCase()}
-                </span>
-                <span className="ocv-rail-name">{site.name}</span>
-              </button>
+                  <Pin size={12} />
+                </button>
+              </div>
             );
           })}
         </div>
@@ -588,6 +627,36 @@ export const OrbitCoversView: React.FC<{ entryMode?: TradingVaultEntryType }> = 
 
           <div className="ocv-header-actions">
             {savedNotice && <span className="ocv-saved-pill">{savedNotice}</span>}
+            {(() => {
+              const targetSec = currentParentSection;
+              const isPinnedNow = targetSec
+                ? Boolean(targetSec.dashboardPinned)
+                : Boolean(activeSite.dashboardPinned);
+              return (
+                <button
+                  type="button"
+                  className={`ocv-btn ocv-pin-btn ${isPinnedNow ? 'is-pinned' : ''}`}
+                  aria-pressed={isPinnedNow}
+                  title={
+                    targetSec
+                      ? isPinnedNow
+                        ? `Rimuovi "${targetSec.title}" dalla Dashboard`
+                        : `Pinna "${targetSec.title}" nella Dashboard`
+                      : isPinnedNow
+                        ? `Rimuovi "${activeSite.name}" dalla Dashboard`
+                        : `Pinna "${activeSite.name}" nella Dashboard`
+                  }
+                  onClick={() => {
+                    const res = targetSec
+                      ? toggleSectionDashboardPin(sites, activeSite.id, targetSec.id)
+                      : toggleSiteDashboardPin(sites, activeSite.id);
+                    persistSites(res.sites, res.pinned ? 'Pinnato nella Dashboard' : 'Rimosso dalla Dashboard');
+                  }}
+                >
+                  <Pin size={13} /> {targetSec ? (isPinnedNow ? 'Sez. Pinnata' : 'Pin Sezione') : (isPinnedNow ? 'Pinnato' : 'Pin Dashboard')}
+                </button>
+              );
+            })()}
             {depth > 0 && (
               <button
                 type="button"

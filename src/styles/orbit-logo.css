@@ -1,0 +1,233 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ORBIT 777 — Animated Cosmic Eyeball-Planet Logo
+   Main eyeball: saccadic gaze + pupil dilation + gentle float
+   Satellite eyeball: true 3D front/back orbit + organic eyelid blink
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.orb-planet-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: visible;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+}
+
+.orb-topbar-logo-btn:hover .orb-planet-svg,
+.odb-card-emblem:hover .orb-planet-svg,
+.tvw-site-badge:hover .orb-planet-svg {
+  filter: drop-shadow(0 0 10px rgba(128, 214, 56, 0.42)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+/* ── Main eyeball gentle cosmic levitation ── */
+.orb-eye-float {
+  will-change: transform;
+  animation: orb-eye-float-kf 5.4s ease-in-out infinite;
+}
+
+@keyframes orb-eye-float-kf {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -1.6px, 0);
+  }
+}
+
+/* ── Main eyeball expressive saccadic gaze with subtle 3D foreshortening ── */
+.orb-eye-gaze {
+  will-change: transform;
+  animation: orb-eye-gaze-kf 7.2s cubic-bezier(0.42, 0, 0.2, 1) infinite;
+}
+
+@keyframes orb-eye-gaze-kf {
+  0%, 11% {
+    transform: translate3d(-2.2px, -1.2px, 0) scale(1, 1);
+  }
+  18%, 29% {
+    transform: translate3d(6.8px, -3.2px, 0) scale(0.92, 0.98);
+  }
+  36%, 47% {
+    transform: translate3d(4.2px, 5.2px, 0) scale(0.95, 0.93);
+  }
+  54%, 67% {
+    transform: translate3d(-6.4px, 4.4px, 0) scale(0.92, 0.95);
+  }
+  74%, 85% {
+    transform: translate3d(-5.4px, -4.6px, 0) scale(0.93, 0.94);
+  }
+  92%, 100% {
+    transform: translate3d(-2.2px, -1.2px, 0) scale(1, 1);
+  }
+}
+
+/* ── Main eyeball subtle pupil breathing / focus dilation ── */
+.orb-eye-pupil {
+  will-change: transform;
+  animation: orb-eye-pupil-kf 4.6s ease-in-out infinite;
+}
+
+@keyframes orb-eye-pupil-kf {
+  0%, 100% {
+    transform: scale(1);
+  }
+  28% {
+    transform: scale(1.09);
+  }
+  55% {
+    transform: scale(0.9);
+  }
+  78% {
+    transform: scale(1.05);
+  }
+}
+
+/* ── Subtle organic pulse on crimson vein rings ── */
+.orb-vein-rings {
+  animation: orb-vein-pulse-kf 4.2s ease-in-out infinite;
+}
+
+@keyframes orb-vein-pulse-kf {
+  0%, 100% {
+    opacity: 0.94;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── Small satellite eyeball: true 3D elliptical orbit (rx=48, ry=16.5) ──
+   0% -> 50%  : front arc (passes IN FRONT of main eyeball, scale up to 1.10)
+   50% -> 100%: back arc  (passes BEHIND main eyeball, scale down to 0.78)
+   Negative delay starts the mini-eye at the iconic lower-left front position. */
+.orb-sat-mover {
+  will-change: transform;
+  animation: orb-sat-orbit-kf 7.6s linear -2.85s infinite;
+}
+
+@keyframes orb-sat-orbit-kf {
+  0%      { transform: translate3d(48px,    0px,    0) scale(0.94); }
+  4.17%   { transform: translate3d(46.36px, 4.27px, 0) scale(0.98); }
+  8.33%   { transform: translate3d(41.57px, 8.25px, 0) scale(1.02); }
+  12.5%   { transform: translate3d(33.94px, 11.67px,0) scale(1.05); }
+  16.67%  { transform: translate3d(24px,    14.29px,0) scale(1.08); }
+  20.83%  { transform: translate3d(12.42px, 15.94px,0) scale(1.10); }
+  25%     { transform: translate3d(0px,     16.5px, 0) scale(1.11); }
+  29.17%  { transform: translate3d(-12.42px,15.94px,0) scale(1.10); }
+  33.33%  { transform: translate3d(-24px,   14.29px,0) scale(1.08); }
+  37.5%   { transform: translate3d(-33.94px,11.67px,0) scale(1.05); }
+  41.67%  { transform: translate3d(-41.57px,8.25px, 0) scale(1.02); }
+  45.83%  { transform: translate3d(-46.36px,4.27px, 0) scale(0.98); }
+  50%     { transform: translate3d(-48px,   0px,    0) scale(0.94); }
+  54.17%  { transform: translate3d(-46.36px,-4.27px,0) scale(0.90); }
+  58.33%  { transform: translate3d(-41.57px,-8.25px,0) scale(0.86); }
+  62.5%   { transform: translate3d(-33.94px,-11.67px,0) scale(0.83); }
+  66.67%  { transform: translate3d(-24px,   -14.29px,0) scale(0.80); }
+  70.83%  { transform: translate3d(-12.42px,-15.94px,0) scale(0.78); }
+  75%     { transform: translate3d(0px,     -16.5px, 0) scale(0.77); }
+  79.17%  { transform: translate3d(12.42px, -15.94px,0) scale(0.78); }
+  83.33%  { transform: translate3d(24px,    -14.29px,0) scale(0.80); }
+  87.5%   { transform: translate3d(33.94px, -11.67px,0) scale(0.83); }
+  91.67%  { transform: translate3d(41.57px, -8.25px, 0) scale(0.86); }
+  95.83%  { transform: translate3d(46.36px, -4.27px, 0) scale(0.90); }
+  100%    { transform: translate3d(48px,    0px,    0) scale(0.94); }
+}
+
+/* ── Front/Back layer occlusion handoff at open-space ellipse apexes ── */
+.orb-sat-front-layer {
+  will-change: opacity;
+  animation: orb-sat-front-vis-kf 7.6s step-end -2.85s infinite;
+}
+
+.orb-sat-back-layer {
+  will-change: opacity;
+  animation: orb-sat-back-vis-kf 7.6s step-end -2.85s infinite;
+}
+
+@keyframes orb-sat-front-vis-kf {
+  0%   { opacity: 1; }
+  50%  { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes orb-sat-back-vis-kf {
+  0%   { opacity: 0; }
+  50%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ── Small satellite eyeball: upper & lower eyelids opening and closing ──
+   2.8s cadence (coprime with 7.6s orbit so blinks happen all around the ring). */
+.orb-sat-lid-top {
+  will-change: transform;
+  animation: orb-sat-lid-top-kf 2.8s ease-in-out infinite;
+}
+
+.orb-sat-lid-bot {
+  will-change: transform;
+  animation: orb-sat-lid-bot-kf 2.8s ease-in-out infinite;
+}
+
+@keyframes orb-sat-lid-top-kf {
+  0%, 42% {
+    transform: translate3d(0, -12.5px, 0);
+  }
+  52%, 62% {
+    transform: translate3d(0, 0.8px, 0);
+  }
+  73%, 100% {
+    transform: translate3d(0, -12.5px, 0);
+  }
+}
+
+@keyframes orb-sat-lid-bot-kf {
+  0%, 42% {
+    transform: translate3d(0, 12px, 0);
+  }
+  52%, 62% {
+    transform: translate3d(0, -0.8px, 0);
+  }
+  73%, 100% {
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+/* ── Subtle tiny cosmic stars twinkle ── */
+.orb-eye-star {
+  animation: orb-eye-star-kf 3.6s ease-in-out infinite;
+}
+
+.orb-eye-star.is-alt {
+  animation-delay: -1.8s;
+}
+
+@keyframes orb-eye-star-kf {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+/* ── Respect reduced-motion preferences by gently slowing down motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .orb-eye-float {
+    animation-duration: 18s;
+  }
+  .orb-eye-gaze {
+    animation-duration: 24s;
+  }
+  .orb-eye-pupil {
+    animation-duration: 16s;
+  }
+  .orb-sat-mover,
+  .orb-sat-front-layer,
+  .orb-sat-back-layer {
+    animation-duration: 24s;
+    animation-delay: -9s;
+  }
+  .orb-sat-lid-top,
+  .orb-sat-lid-bot {
+    animation-duration: 9s;
+  }
+}

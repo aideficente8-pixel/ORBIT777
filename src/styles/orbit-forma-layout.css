@@ -691,11 +691,17 @@ html[data-orbit-layout='forma-cosmos'] .rhp-vault-layout .rhp-col-folders {
 }
 
 html[data-orbit-layout='forma-cosmos'] .rhp-vault-layout .rhp-col-gallery,
-html[data-orbit-layout='forma-cosmos'] .rhp-vault-layout .rhp-col-inspector,
 html[data-orbit-layout='forma-cosmos'] .rhp-folder-list {
   height: auto !important;
   max-height: none !important;
   overflow: visible !important;
+}
+
+html[data-orbit-layout='forma-cosmos'] .rhp-vault-layout .rhp-col-inspector {
+  height: calc(100dvh - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
 }
 
 html[data-orbit-layout='forma-cosmos'] .orb-builder {

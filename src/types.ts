@@ -125,6 +125,10 @@ export interface CatalogResource {
   githubUpdatedAt?: string;
   githubOwnerAvatar?: string;
   githubHomepage?: string;
+  isBestRepo?: boolean;
+  bestRepoCategory?: string;
+  bestRepoPickedAt?: string;
+  bestReposUrl?: string;
 }
 
 export interface GalleryVisualItem {

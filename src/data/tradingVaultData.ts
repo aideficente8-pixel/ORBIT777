@@ -209,6 +209,8 @@ export interface TradingCompanionSite {
   tagColor?: string;
   tags?: TradingResourceTag[];
   done?: boolean;
+  /** Additional sections / cards / card-options linked to this same resource (N:1 without duplicating cards) */
+  linkedSectionIds?: string[];
 }
 
 export interface TradingGalleryImage {
@@ -248,6 +250,8 @@ export interface TradingHowToStep {
   text: string;
   command?: string;
   done?: boolean;
+  /** Optional section / card / card-option ID when this step is specific to a single linked scope (omit for common steps) */
+  sectionId?: string;
 }
 
 export interface TradingSectionHowToItem {
@@ -259,6 +263,10 @@ export interface TradingSectionHowToItem {
   tag?: string;
   tagColor?: string;
   done?: boolean;
+  /** Additional sections / cards / card-options linked to this shared Come usarlo card */
+  linkedSectionIds?: string[];
+  /** Optional normalized resource key (e.g. github.com/formkit/auto-animate) linking this guide to its repo */
+  linkedResourceKey?: string;
 }
 
 export interface TradingWorkingsItem {
@@ -357,6 +365,8 @@ export interface TradingSectionItem {
   description?: string;
   color: string;
   progressStatus?: ProgressVisualStatus;
+  dashboardPinned?: boolean;
+  dashboardPinOrder?: number;
   cardCount?: number;
   cardSlot?: number;
   workings?: TradingWorkingsConfig;
@@ -381,6 +391,65 @@ export function normalizeCardSlot(value: unknown, maxCount?: number): number | u
   if (rounded < 1) return undefined;
   if (maxCount && rounded > maxCount) return undefined;
   return Math.min(24, rounded);
+}
+
+/**
+ * Ensures every sibling group (Sezioni, Card, Card/Option) is always ordered
+ * numerically by assigned `cardSlot` (1, 2, 3, ...), followed by any unslotted
+ * siblings in their original relative order.
+ */
+export function normalizeSectionsOrderBySlot(
+  sections: TradingSectionItem[] | undefined
+): TradingSectionItem[] {
+  if (!Array.isArray(sections) || sections.length <= 1) {
+    return Array.isArray(sections) ? sections : [];
+  }
+  const indicesByParent = new Map<string, number[]>();
+  sections.forEach((sec, idx) => {
+    const key = sec.parentId || '__root__';
+    const list = indicesByParent.get(key);
+    if (list) list.push(idx);
+    else indicesByParent.set(key, [idx]);
+  });
+
+  const out = [...sections];
+  for (const indices of indicesByParent.values()) {
+    if (indices.length <= 1) continue;
+    const hasAnySlot = indices.some(
+      (idx) => typeof sections[idx].cardSlot === 'number' && sections[idx].cardSlot! > 0
+    );
+    if (!hasAnySlot) continue;
+
+    const sorted = indices
+      .map((idx, pos) => ({ item: sections[idx], pos }))
+      .sort((a, b) => {
+        const slotA =
+          typeof a.item.cardSlot === 'number' && a.item.cardSlot > 0
+            ? a.item.cardSlot
+            : Number.POSITIVE_INFINITY;
+        const slotB =
+          typeof b.item.cardSlot === 'number' && b.item.cardSlot > 0
+            ? b.item.cardSlot
+            : Number.POSITIVE_INFINITY;
+        if (slotA !== slotB) return slotA - slotB;
+        return a.pos - b.pos;
+      })
+      .map((entry) => entry.item);
+
+    indices.forEach((targetIdx, sortedPos) => {
+      out[targetIdx] = sorted[sortedPos];
+    });
+  }
+  return out;
+}
+
+export function normalizeSitesSectionOrder(sites: TradingVaultSite[]): TradingVaultSite[] {
+  return sites.map((site) => {
+    if (!Array.isArray(site.sections) || site.sections.length <= 1) return site;
+    const nextSections = normalizeSectionsOrderBySlot(site.sections);
+    const unchanged = nextSections.every((sec, i) => sec === site.sections[i]);
+    return unchanged ? site : { ...site, sections: nextSections };
+  });
 }
 
 export interface CardSlotEntry {
@@ -676,6 +745,8 @@ export interface TradingVaultSite {
   color: string;
   status: TradingSiteStatus;
   progressStatus?: ProgressVisualStatus;
+  dashboardPinned?: boolean;
+  dashboardPinOrder?: number;
   phase: TradingChainPhase;
   folder: string;
   subfolder: string;
@@ -1441,6 +1512,10 @@ function hydrateSection(
     description: typeof raw.description === 'string' ? raw.description : '',
     color: raw.color || TRADING_COLOR_SWATCHES[idx % TRADING_COLOR_SWATCHES.length],
     ...(progressStatus ? { progressStatus } : {}),
+    ...(raw.dashboardPinned ? { dashboardPinned: true } : {}),
+    ...(typeof raw.dashboardPinOrder === 'number' && Number.isFinite(raw.dashboardPinOrder)
+      ? { dashboardPinOrder: raw.dashboardPinOrder }
+      : {}),
     ...(cardCount ? { cardCount } : {}),
     ...(cardSlot ? { cardSlot } : {}),
     ...(workings ? { workings } : {}),
@@ -1517,6 +1592,7 @@ export function hydrateTradingSite(raw: Partial<TradingVaultSite>, idx = 0): Tra
   } else {
     resolvedSections = [];
   }
+  resolvedSections = normalizeSectionsOrderBySlot(resolvedSections);
 
   const resolvedName = raw.name || def?.name || 'Nuovo Sito Trading';
   const resolvedShort =
@@ -1550,6 +1626,10 @@ export function hydrateTradingSite(raw: Partial<TradingVaultSite>, idx = 0): Tra
     status: raw.status || def?.status || 'DA TESTARE',
     ...(normalizeProgressStatus(raw.progressStatus)
       ? { progressStatus: normalizeProgressStatus(raw.progressStatus) }
+      : {}),
+    ...(raw.dashboardPinned ? { dashboardPinned: true } : {}),
+    ...(typeof raw.dashboardPinOrder === 'number' && Number.isFinite(raw.dashboardPinOrder)
+      ? { dashboardPinOrder: raw.dashboardPinOrder }
       : {}),
     phase: raw.phase || def?.phase || '02 · Chart & Voce',
     folder:
@@ -1728,4 +1808,165 @@ export function saveCustomSubfoldersLocal(map: Record<string, string[]>): void {
   } catch {
     // ignore
   }
+}
+
+/* ============================================================================
+   ORBIT DASHBOARD — 2-Level Pinned Projects, Websites & Sections Helpers
+   ============================================================================ */
+
+export interface DashboardPinEntry {
+  key: string;
+  kind: 'site' | 'section';
+  site: TradingVaultSite;
+  section?: TradingSectionItem;
+  order: number;
+}
+
+export function makeSitePinKey(siteId: string): string {
+  return `site:${siteId}`;
+}
+
+export function makeSectionPinKey(siteId: string, sectionId: string): string {
+  return `section:${siteId}:${sectionId}`;
+}
+
+export function getNextDashboardPinOrder(sites: TradingVaultSite[]): number {
+  let maxOrder = -1;
+  for (const site of sites) {
+    if (site.dashboardPinned && typeof site.dashboardPinOrder === 'number') {
+      maxOrder = Math.max(maxOrder, site.dashboardPinOrder);
+    }
+    for (const sec of site.sections || []) {
+      if (sec.dashboardPinned && typeof sec.dashboardPinOrder === 'number') {
+        maxOrder = Math.max(maxOrder, sec.dashboardPinOrder);
+      }
+    }
+  }
+  return maxOrder + 1;
+}
+
+export function getDashboardPinnedEntries(sites: TradingVaultSite[]): DashboardPinEntry[] {
+  const entries: Array<DashboardPinEntry & { fallbackIdx: number }> = [];
+  let seq = 0;
+  for (const site of sites) {
+    if (site.dashboardPinned) {
+      entries.push({
+        key: makeSitePinKey(site.id),
+        kind: 'site',
+        site,
+        order:
+          typeof site.dashboardPinOrder === 'number' && Number.isFinite(site.dashboardPinOrder)
+            ? site.dashboardPinOrder
+            : 100000 + seq,
+        fallbackIdx: seq,
+      });
+      seq += 1;
+    }
+    for (const sec of site.sections || []) {
+      if (sec.dashboardPinned) {
+        entries.push({
+          key: makeSectionPinKey(site.id, sec.id),
+          kind: 'section',
+          site,
+          section: sec,
+          order:
+            typeof sec.dashboardPinOrder === 'number' && Number.isFinite(sec.dashboardPinOrder)
+              ? sec.dashboardPinOrder
+              : 100000 + seq,
+          fallbackIdx: seq,
+        });
+        seq += 1;
+      }
+    }
+  }
+  entries.sort((a, b) => (a.order !== b.order ? a.order - b.order : a.fallbackIdx - b.fallbackIdx));
+  return entries.map(({ fallbackIdx: _ignored, ...rest }) => rest);
+}
+
+export function toggleSiteDashboardPin(
+  sites: TradingVaultSite[],
+  siteId: string
+): { sites: TradingVaultSite[]; pinned: boolean } {
+  const nextOrder = getNextDashboardPinOrder(sites);
+  let nextPinned = false;
+  const nextSites = sites.map((site) => {
+    if (site.id !== siteId) return site;
+    nextPinned = !site.dashboardPinned;
+    const updated: TradingVaultSite = {
+      ...site,
+      updatedAt: new Date().toISOString(),
+    };
+    if (nextPinned) {
+      updated.dashboardPinned = true;
+      updated.dashboardPinOrder = nextOrder;
+    } else {
+      delete updated.dashboardPinned;
+      delete updated.dashboardPinOrder;
+    }
+    return updated;
+  });
+  return { sites: nextSites, pinned: nextPinned };
+}
+
+export function toggleSectionDashboardPin(
+  sites: TradingVaultSite[],
+  siteId: string,
+  sectionId: string
+): { sites: TradingVaultSite[]; pinned: boolean } {
+  const nextOrder = getNextDashboardPinOrder(sites);
+  let nextPinned = false;
+  const nextSites = sites.map((site) => {
+    if (site.id !== siteId) return site;
+    return {
+      ...site,
+      updatedAt: new Date().toISOString(),
+      sections: (site.sections || []).map((sec) => {
+        if (sec.id !== sectionId) return sec;
+        nextPinned = !sec.dashboardPinned;
+        const updated: TradingSectionItem = { ...sec };
+        if (nextPinned) {
+          updated.dashboardPinned = true;
+          updated.dashboardPinOrder = nextOrder;
+        } else {
+          delete updated.dashboardPinned;
+          delete updated.dashboardPinOrder;
+        }
+        return updated;
+      }),
+    };
+  });
+  return { sites: nextSites, pinned: nextPinned };
+}
+
+export function reorderDashboardPins(
+  sites: TradingVaultSite[],
+  orderedKeys: string[]
+): TradingVaultSite[] {
+  const orderMap = new Map<string, number>();
+  orderedKeys.forEach((key, index) => orderMap.set(key, index));
+  return sites.map((site) => {
+    let changed = false;
+    const siteKey = makeSitePinKey(site.id);
+    const nextSiteOrder = orderMap.get(siteKey);
+    const updatedSite: TradingVaultSite = { ...site };
+    if (site.dashboardPinned && typeof nextSiteOrder === 'number' && site.dashboardPinOrder !== nextSiteOrder) {
+      updatedSite.dashboardPinOrder = nextSiteOrder;
+      changed = true;
+    }
+    const nextSections = (site.sections || []).map((sec) => {
+      const secKey = makeSectionPinKey(site.id, sec.id);
+      const nextSecOrder = orderMap.get(secKey);
+      if (sec.dashboardPinned && typeof nextSecOrder === 'number' && sec.dashboardPinOrder !== nextSecOrder) {
+        changed = true;
+        return { ...sec, dashboardPinOrder: nextSecOrder };
+      }
+      return sec;
+    });
+    if (!changed) return site;
+    return {
+      ...updatedSite,
+      sections: nextSections,
+      updatedAt: new Date().toISOString(),
+    };
+  });
 }

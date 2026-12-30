@@ -877,73 +877,91 @@ export const GlobalSidebarViews: React.FC<GlobalSidebarViewsProps> = ({
   }
 
   // ========================================================
-  // 7 · MCP HUB (Immagine 15 — Riferimento visivo Orbit normale)
+  // 7 · MCP HUB (Server MCP orbit777 v1.2.0 + Connettori Live)
   // ========================================================
   return (
     <div className="gview-scroll">
       <div className="os-distinction-strip" style={{ borderRadius: 12 }}>
         <span className="distinction-badge">7 · MCP HUB</span>
         <span style={{ marginLeft: 10 }}>
-          Funzionamento come su Orbit normale — vista di riferimento visiva (design definitivo ancora da decidere).
+          Server MCP <strong>orbit777 v1.2.0</strong> condiviso tra Antigravity, Codex e ChatGPT: 28 tool attivi con accesso diretto a Resource Hub (Best Repos + Stelle IT) e al Vault live di ORBIT 777.
         </span>
       </div>
 
       <div className="work-kpis-row">
         <div className="bento-card">
-          <span className="kpi-eyebrow">Connessioni verificate</span>
-          <div className="kpi-big-num">6 su 17 censite</div>
-          <span className="eco-pill-live">● HTTP Locale OK</span>
+          <span className="kpi-eyebrow">Server MCP orbit777</span>
+          <div className="kpi-big-num">28 tool attivi</div>
+          <span className="eco-pill-live">● orbit777-mcp v1.2.0</span>
         </div>
         <div className="bento-card">
-          <span className="kpi-eyebrow">Server MCP Locale</span>
-          <div className="kpi-big-num">15 tool stdio</div>
-          <span className="eco-pill-live">● orbit-mcp v1.0.0</span>
+          <span className="kpi-eyebrow">Nuovi Tool Live</span>
+          <div className="kpi-big-num">8 tool Vault &amp; Repos</div>
+          <span className="eco-pill-live">● Best Repos · Stars · N:1</span>
         </div>
         <div className="bento-card">
-          <span className="kpi-eyebrow">Esterni &amp; Catalogo</span>
-          <div className="kpi-big-num">316 voci</div>
-          <span className="kpi-sub-hint">9 MCP · 183 Skill</span>
+          <span className="kpi-eyebrow">MCP Condivisi</span>
+          <div className="kpi-big-num">4 server attivi</div>
+          <span className="kpi-sub-hint">orbit777 · github · graphify · trade-relay</span>
         </div>
         <div className="bento-card">
-          <span className="kpi-eyebrow">Bridge ORBIT 777</span>
+          <span className="kpi-eyebrow">Endpoint Locale</span>
           <div className="kpi-big-num">:5777</div>
-          <span className="eco-pill-live">● Read-Only Attivo</span>
+          <span className="eco-pill-live">● stdio + HTTP MCP OK</span>
         </div>
       </div>
 
       <div className="work-main-split">
         <div className="bento-card calm-section-card">
           <span className="kpi-eyebrow" style={{ color: 'var(--accent-primary)' }}>
-            SEPARAZIONE REALE STATI CONNESSIONE
+            SERVER, BRIDGE &amp; ENDPOINT ATTIVI
           </span>
-          <h3 className="section-card-title">Server, Bridge &amp; Stati di connessione</h3>
+          <h3 className="section-card-title">Connessioni reali di ORBIT 777</h3>
           <table className="work-table">
             <thead>
               <tr>
                 <th>Stato</th>
-                <th>Server / Connessione</th>
+                <th>Server / Bridge</th>
                 <th>Trasporto / Endpoint</th>
-                <th>Stato Rilevato</th>
+                <th>Capacità</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><span className="eco-pill-live">● Connesso</span></td>
-                <td><strong>ORBIT 777 Read-Only Bridge</strong></td>
-                <td><code>/api/orbit-777/snapshot</code></td>
-                <td>Lettura sicura da shared-workspace-v1</td>
+                <td><span className="eco-pill-live">● Attivo</span></td>
+                <td><strong>orbit777 MCP v1.2.0</strong></td>
+                <td><code>server/orbit777-mcp.mjs</code> · <code>/api/orbit-777/mcp</code></td>
+                <td>28 tool condivisi (Workspace, Codice, Best Repos, GitHub Stars, Vault Projects/Website)</td>
               </tr>
               <tr>
-                <td><span className="eco-pill-live">● Connesso</span></td>
-                <td><strong>Personal Design Static Bridge</strong></td>
-                <td><code>/personal-design/*</code></td>
-                <td>Componenti HD standalone attivi</td>
+                <td><span className="eco-pill-live">● Attivo</span></td>
+                <td><strong>BestGitHubRepos + Traduzione IT</strong></td>
+                <td><code>/api/orbit-777/best-repos</code> · <code>/enrich</code></td>
+                <td>Feed RSS live, stelle GitHub (★), linguaggio, traduzione IT e pipeline Input/Processo/Output</td>
               </tr>
               <tr>
-                <td><span className="eco-pill-live">● Disponibile</span></td>
-                <td><strong>Skill Archify / COSS / Magic UI</strong></td>
-                <td>Antigravity Skills</td>
-                <td>Pronte nel promemoria avvio task</td>
+                <td><span className="eco-pill-live">● Attivo</span></td>
+                <td><strong>GitHub Stars Live Sync</strong></td>
+                <td><code>/api/orbit-777/github-stars</code></td>
+                <td>Sync stelle GitHub con cache su disco e traduzione automatica in italiano</td>
+              </tr>
+              <tr>
+                <td><span className="eco-pill-live">● Attivo</span></td>
+                <td><strong>ORBIT 777 Vault API</strong></td>
+                <td><code>/api/orbit-777/trading-vault</code></td>
+                <td>Lettura e scrittura atomica con backup per Projects, Website, Repo N:1, Come usarlo, Task e Note</td>
+              </tr>
+              <tr>
+                <td><span className="eco-pill-live">● Attivo</span></td>
+                <td><strong>GitHub MCP Server v2.4.2</strong></td>
+                <td><code>orbit777-github-mcp</code> (stdio)</td>
+                <td>PR, branch, commit, issue e ricerca codice su <code>aideficente8-pixel/ORBIT777</code></td>
+              </tr>
+              <tr>
+                <td><span className="eco-pill-live">● Attivo</span></td>
+                <td><strong>Graphify Knowledge Graph</strong></td>
+                <td><code>graphify</code> MCP + <code>npm run graphify:update</code></td>
+                <td>Mappa AST locale e ricerca dipendenze/impatto codebase</td>
               </tr>
             </tbody>
           </table>
@@ -951,9 +969,9 @@ export const GlobalSidebarViews: React.FC<GlobalSidebarViewsProps> = ({
 
         <div className="bento-card calm-section-card">
           <span className="kpi-eyebrow" style={{ color: 'var(--accent-primary)' }}>
-            SERVER MCP STDIO
+            CONFIGURAZIONE CONDIVISA (ANTIGRAVITY × CODEX × CHATGPT)
           </span>
-          <h3 className="section-card-title">Orbit Local MCP Server (orbit-mcp)</h3>
+          <h3 className="section-card-title">orbit777 MCP Server (v1.2.0)</h3>
           <pre
             style={{
               background: 'var(--bg-input)',
@@ -961,19 +979,82 @@ export const GlobalSidebarViews: React.FC<GlobalSidebarViewsProps> = ({
               borderRadius: 10,
               fontSize: 12,
               overflowX: 'auto',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
               fontFamily: 'IBM Plex Mono, monospace',
             }}
           >
 {`{
   "mcpServers": {
-    "orbit-777": {
-      "endpoint": "http://127.0.0.1:5777/api/orbit-777/snapshot",
-      "mode": "read-only"
+    "orbit777": {
+      "command": "node",
+      "args": [".../orbit-777/server/orbit777-mcp.mjs"],
+      "httpEndpoint": "http://127.0.0.1:5777/api/orbit-777/mcp",
+      "version": "1.2.0",
+      "tools": 28
     }
   }
 }`}
           </pre>
         </div>
+      </div>
+
+      <div className="bento-card calm-section-card" style={{ marginTop: 16 }}>
+        <span className="kpi-eyebrow" style={{ color: 'var(--accent-primary)' }}>
+          NUOVI TOOL LIVE IN ORBIT777 MCP v1.2.0
+        </span>
+        <h3 className="section-card-title">8 Tool per Resource Hub, Best Repos e Projects/Website live</h3>
+        <table className="work-table">
+          <thead>
+            <tr>
+              <th>Tool MCP</th>
+              <th>Tipo</th>
+              <th>Cosa fa in automatico</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>orbit777_sync_best_repos</code></td>
+              <td><span className="eco-pill-live">Lettura / Sync</span></td>
+              <td>Sincronizza e filtra i repo da <strong>bestgithubrepositories.com</strong> con stelle GitHub (★), linguaggio e traduzione IT.</td>
+            </tr>
+            <tr>
+              <td><code>orbit777_enrich_best_repo</code></td>
+              <td><span className="eco-pill-live">Lettura / Analisi</span></td>
+              <td>Estrae pipeline <em>Input / Processo / Output</em>, passi e comandi rapidi in italiano dalla scheda del repo.</td>
+            </tr>
+            <tr>
+              <td><code>orbit777_sync_github_stars</code></td>
+              <td><span className="eco-pill-live">Lettura / Sync</span></td>
+              <td>Sincronizza e cerca tra le tue GitHub Stars tradotte in italiano (con filtri per linguaggio e stelle).</td>
+            </tr>
+            <tr>
+              <td><code>orbit777_list_vault_sites</code></td>
+              <td><span className="eco-pill-live">Lettura</span></td>
+              <td>Elenca tutti i Projects e Website live (<code>ORBIT777</code>, <code>PERSONAL OS</code>, <code>FORMA</code>, <code>LUXALGO</code>, ecc.) con stato e contatori.</td>
+            </tr>
+            <tr>
+              <td><code>orbit777_get_vault_site</code></td>
+              <td><span className="eco-pill-live">Lettura</span></td>
+              <td>Legge albero Sezioni/Card/Option, Repo deduplicati, Come usarlo condivisi, Task e Note di un progetto live.</td>
+            </tr>
+            <tr>
+              <td><code>orbit777_link_vault_repo</code></td>
+              <td><span className="eco-pill-live">Scrittura N:1</span></td>
+              <td>Aggiunge o aggiorna <strong>1 solo logo Repo/Sito/MCP</strong> collegandolo a più Sezioni, Card o Option senza duplicati.</td>
+            </tr>
+            <tr>
+              <td><code>orbit777_add_vault_howto</code></td>
+              <td><span className="eco-pill-live">Scrittura N:1</span></td>
+              <td>Crea una card <strong>Come usarlo</strong> condivisa su più sezioni con step comuni e/o specifici per sezione.</td>
+            </tr>
+            <tr>
+              <td><code>orbit777_add_vault_task_or_note</code></td>
+              <td><span className="eco-pill-live">Scrittura</span></td>
+              <td>Crea direttamente task (con sotto-step) o note su Overview o dentro qualsiasi Sezione/Card/Option del sito.</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   );

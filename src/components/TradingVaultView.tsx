@@ -27,6 +27,7 @@ import {
   Lock,
   Maximize2,
   PanelsTopLeft,
+  Pin,
   Plus,
   Search,
   ShieldAlert,
@@ -64,6 +65,7 @@ import {
   normalizeBuilderLayout,
   normalizeCardCount,
   normalizeCardSlot,
+  normalizeSitesSectionOrder,
   resolveSectionProgressStatus,
   resolveSiteProgressStatus,
   resolveTaskWorkingsOrigin,
@@ -73,6 +75,8 @@ import {
   builderCardWidth,
   builderResourceOpen,
   saveTradingVaultLocal,
+  toggleSectionDashboardPin,
+  toggleSiteDashboardPin,
   type BuilderCardId,
   type OverviewBuilderLayout,
   type ProgressVisualStatus,
@@ -85,6 +89,7 @@ import {
   type TradingCompanionKind,
   type TradingCompanionSite,
   type TradingGalleryImage,
+  type TradingHowToStep,
   type TradingResourceTag,
   type TradingNoteItem,
   type TradingNoteTone,
@@ -97,12 +102,16 @@ import {
   type TradingWorkingsItem,
 } from '../data/tradingVaultData';
 import { InlineBuilderCard } from './InlineBuilderCard';
+import type { OrbitDiagramViewMode } from './OrbitDiagramStudio';
 import {
+  COVERS_SIDE_PRESETS,
   OrbitCoversCornerControls,
   OrbitCoversFloatingDeck,
+  detectCoversSidePreset,
   applyCoversSidePreset,
   type CoversSidePresetId,
   type OrbitTracePosition,
+  type OrbitTraceStyle,
 } from './OrbitCoversCard';
 import {
   CreateEntityFormModal,
@@ -110,6 +119,7 @@ import {
   type CreateEntityPayload,
 } from './CreateEntityFormModal';
 import type { OrbitLayoutId } from '../ui/visualPrefs';
+import { OrbitPlanetMark, isOrbit777Site } from '../ui/OrbitLogo';
 
 const SiteFaviconBadge: React.FC<{
   url: string;
@@ -129,6 +139,7 @@ const SiteFaviconBadge: React.FC<{
     const external = getTradingFaviconUrl(url);
     return external ? [external] : [];
   }, [url]);
+  const isOrbit = isOrbit777Site(url, name);
   const src = sources[faviconIndex];
 
   useEffect(() => {
@@ -139,12 +150,14 @@ const SiteFaviconBadge: React.FC<{
     <span
       className={`tvw-site-badge is-${size}`}
       style={{
-        background: `${color}22`,
+        background: isOrbit ? 'radial-gradient(circle at 50% 50%, #1c1028 0%, #0b0714 100%)' : `${color}22`,
         color,
         borderColor: `${color}77`,
       }}
     >
-      {src ? (
+      {isOrbit ? (
+        <OrbitPlanetMark size={size === 'hero' ? 132 : size === 'md' ? 36 : 28} />
+      ) : src ? (
         <img
           src={src}
           alt={name}
@@ -201,10 +214,76 @@ const collectSectionTaskLinks = (tasks: TradingChecklistItem[] = []) =>
     ...(task.substeps || []).flatMap((sub) => sub.websites || []),
   ]);
 
-const collectFolderRepositories = (folder: TradingSectionItem, sections: TradingSectionItem[]) => {
+const getHowToLinkedSectionIds = (
+  item: TradingSectionHowToItem,
+  ownerScopeId: string,
+  sections: TradingSectionItem[]
+): string[] => {
+  const validIds = new Set(sections.map((s) => s.id));
+  const out: string[] = [];
+  const push = (id?: string) => {
+    if (!id || id === '__overview__' || !validIds.has(id) || out.includes(id)) return;
+    out.push(id);
+  };
+  if (ownerScopeId && ownerScopeId !== '__overview__') push(ownerScopeId);
+  for (const id of item.linkedSectionIds || []) push(id);
+  return out;
+};
+
+const normalizeHowToMergeKey = (item: TradingSectionHowToItem): string => {
+  const cmd = (item.command || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (cmd) return `cmd:${cmd}`;
+  const resKey = (item.linkedResourceKey || '').trim().toLowerCase();
+  if (resKey) return `res:${resKey}`;
+  const rawTitle = (item.title || '').trim();
+  const tag = (item.tag || '').trim().toLowerCase();
+  const sepMatch = rawTitle.match(/^([^—–:\-]{3,}?)\s*(?:—|–|:|\s-\s)/);
+  if (sepMatch && tag) {
+    return `prefix:${sepMatch[1].trim().toLowerCase()}|tag:${tag}`;
+  }
+  return `title:${rawTitle.toLowerCase()}`;
+};
+
+const deriveMergedHowToTitle = (items: TradingSectionHowToItem[]): string => {
+  const titles = items.map((i) => (i.title || '').trim()).filter(Boolean);
+  if (titles.length === 0) return 'Come usarlo';
+  const prefixes = titles.map((t) => {
+    const m = t.match(/^([^—–:\-]{3,}?)\s*(?:—|–|:|\s-\s)/);
+    return m ? m[1].trim() : t;
+  });
+  const firstPrefix = prefixes[0];
+  if (
+    firstPrefix &&
+    prefixes.every((p) => p.toLocaleLowerCase() === firstPrefix.toLocaleLowerCase())
+  ) {
+    return firstPrefix;
+  }
+  return titles[0];
+};
+
+const collectFolderRepositories = (
+  folder: TradingSectionItem,
+  sections: TradingSectionItem[],
+  companions: TradingCompanionSite[] = []
+) => {
   const entries: { resource: TradingCompanionSite; sectionId: string }[] = [];
   const seen = new Set<string>();
   const sources = [folder, ...getDescendantSections(folder.id, sections)];
+  const sourceIds = new Set(sources.map((s) => s.id));
+  const push = (resource: TradingCompanionSite, sectionId: string) => {
+    if (!isRepositoryCompanion(resource)) return;
+    const key =
+      resource.linkedSiteId ||
+      (resource.url || resource.id || resource.name)
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .replace(/\/+$/, '');
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    entries.push({ resource, sectionId });
+  };
   for (const section of sources) {
     const allLinks = [
       ...(section.websites || []),
@@ -212,19 +291,70 @@ const collectFolderRepositories = (folder: TradingSectionItem, sections: Trading
       ...collectSectionTaskLinks(section.tasks || []),
     ];
     for (const resource of allLinks) {
-      if (!isRepositoryCompanion(resource)) continue;
-      const key = resource.linkedSiteId || (resource.url || resource.id || resource.name).trim().toLowerCase().replace(/\/+$/, '');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      entries.push({ resource, sectionId: section.id });
+      push(resource, section.id);
+    }
+  }
+  for (const comp of companions) {
+    if (!isRepositoryCompanion(comp)) continue;
+    const matchedId = (comp.linkedSectionIds || []).find((sid) => sourceIds.has(sid));
+    if (matchedId) push(comp, matchedId);
+  }
+  for (const otherSec of sections) {
+    for (const w of otherSec.websites || []) {
+      if (!isRepositoryCompanion(w)) continue;
+      const matchedId = (w.linkedSectionIds || []).find((sid) => sourceIds.has(sid));
+      if (matchedId) push(w, matchedId);
     }
   }
   return entries;
 };
 
-const collectFolderHowTos = (folder: TradingSectionItem, sections: TradingSectionItem[]) =>
-  [folder, ...getDescendantSections(folder.id, sections)]
-    .flatMap((section) => (section.howTos || []).map((item) => ({ item, section })));
+interface ResolvedHowToRecord {
+  item: TradingSectionHowToItem;
+  ownerScopeId: string; // '__overview__' or owning section ID
+  section: TradingSectionItem; // primary section in current scope (for display/tasks fallback)
+  linkedSectionIds: string[];
+}
+
+const collectFolderHowTos = (
+  folder: TradingSectionItem,
+  sections: TradingSectionItem[],
+  overviewHowTos: TradingSectionHowToItem[] = []
+): ResolvedHowToRecord[] => {
+  const sources = [folder, ...getDescendantSections(folder.id, sections)];
+  const sourceIds = new Set(sources.map((s) => s.id));
+  const secById = new Map(sections.map((s) => [s.id, s]));
+  const out: ResolvedHowToRecord[] = [];
+  const seenIds = new Set<string>();
+
+  const consider = (item: TradingSectionHowToItem, ownerScopeId: string) => {
+    if (seenIds.has(item.id)) return;
+    const linkedIds = getHowToLinkedSectionIds(item, ownerScopeId, sections);
+    const inScopeIds = linkedIds.filter((id) => sourceIds.has(id));
+    if (inScopeIds.length === 0) return;
+    seenIds.add(item.id);
+    const primarySection =
+      (sourceIds.has(ownerScopeId) ? secById.get(ownerScopeId) : undefined) ||
+      secById.get(inScopeIds[0]) ||
+      folder;
+    out.push({
+      item,
+      ownerScopeId,
+      section: primarySection,
+      linkedSectionIds: linkedIds,
+    });
+  };
+
+  for (const item of overviewHowTos) {
+    consider(item, '__overview__');
+  }
+  for (const sec of sections) {
+    for (const item of sec.howTos || []) {
+      consider(item, sec.id);
+    }
+  }
+  return out;
+};
 
 const builderOverviewPills = (site?: TradingVaultSite): string[] => {
   const keys = [HOWTO_PILL_KEY, FUNZIONAMENTO_PILL_KEY, TASKS_PILL_KEY, RESOURCES_PILL_KEY];
@@ -353,6 +483,31 @@ export const TradingVaultView: React.FC<{
     const saved = localStorage.getItem('orbit777-covers-trace-pos');
     return saved === 'top' || saved === 'bottom' || saved === 'off' ? saved : 'both';
   });
+  const [coversTraceStyle, setCoversTraceStyle] = useState<OrbitTraceStyle>(() => {
+    const saved = localStorage.getItem('orbit777-covers-trace-style');
+    return saved === 'curve' || saved === 'step' || saved === 'dashed' || saved === 'glow'
+      ? saved
+      : 'circuit';
+  });
+  const [diagramViewMode, setDiagramViewMode] = useState<OrbitDiagramViewMode>(() => {
+    try {
+      const saved = localStorage.getItem('orbit777-diagram-view-mode-v1');
+      if (saved === 'split' || saved === 'covers' || saved === 'options' || saved === 'classic') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'split';
+  });
+  const handleChangeDiagramViewMode = (next: OrbitDiagramViewMode) => {
+    setDiagramViewMode(next);
+    try {
+      localStorage.setItem('orbit777-diagram-view-mode-v1', next);
+    } catch {
+      // ignore
+    }
+  };
   const [coversSizePrefs, setCoversSizePrefs] = useState<
     Record<string, { inner?: import('../data/tradingVaultData').BuilderCardWidth; parent?: import('../data/tradingVaultData').BuilderCardWidth }>
   >(() => {
@@ -384,7 +539,12 @@ export const TradingVaultView: React.FC<{
   const [overviewTaskAdding, setOverviewTaskAdding] = useState(false);
   const [overviewHowToOpen, setOverviewHowToOpen] = useState(true);
   const [overviewHowToSectionId, setOverviewHowToSectionId] = useState('');
+  const [overviewHowToTargetIds, setOverviewHowToTargetIds] = useState<string[]>([]);
   const [overviewHowToAdding, setOverviewHowToAdding] = useState(false);
+  const [linkingHowToKey, setLinkingHowToKey] = useState<string | null>(null);
+  const [linkingCompanionKey, setLinkingCompanionKey] = useState<string | null>(null);
+  const [newHowToStepSectionId, setNewHowToStepSectionId] = useState<string>('');
+  const [showAllStepsHowToIds, setShowAllStepsHowToIds] = useState<Record<string, boolean>>({});
 
   // Per-section collapsible states & inline forms for Note, Immagini & Come Usarlo
   const [secNotesOpenMap, setSecNotesOpenMap] = useState<Record<string, boolean>>({});
@@ -443,6 +603,7 @@ export const TradingVaultView: React.FC<{
   const [linkExtStatus, setLinkExtStatus] = useState<TradingSiteStatus>('IN USO');
   const [linkExtKind, setLinkExtKind] = useState<TradingCompanionKind | 'auto'>('auto');
   const [linkExtDesc, setLinkExtDesc] = useState('');
+  const [linkLinkedSectionIds, setLinkLinkedSectionIds] = useState<string[]>([]);
 
   // Generale (Note & Siti) collapsible states & inputs
   const [ovWebsitesOpen, setOvWebsitesOpen] = useState(false);
@@ -469,6 +630,7 @@ export const TradingVaultView: React.FC<{
   const [companionExtUrl, setCompanionExtUrl] = useState('');
   const [companionExtKind, setCompanionExtKind] = useState<TradingCompanionKind | 'auto'>('auto');
   const [companionExtDesc, setCompanionExtDesc] = useState('');
+  const [companionLinkedSectionIds, setCompanionLinkedSectionIds] = useState<string[]>([]);
   const [companionTagsDraft, setCompanionTagsDraft] = useState<TradingResourceTag[]>([]);
   const [linkTagsDraft, setLinkTagsDraft] = useState<TradingResourceTag[]>([]);
   const [photoTagsDraft, setPhotoTagsDraft] = useState<TradingResourceTag[]>([]);
@@ -559,13 +721,14 @@ export const TradingVaultView: React.FC<{
   };
 
   const persistSites = (nextSites: TradingVaultSite[], msg?: string) => {
-    setSites(nextSites);
-    saveTradingVaultLocal(nextSites);
+    const orderedSites = normalizeSitesSectionOrder(nextSites);
+    setSites(orderedSites);
+    saveTradingVaultLocal(orderedSites);
     if (msg) flashSaved(msg);
     fetch('/api/orbit-777/trading-vault', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sites: nextSites }),
+      body: JSON.stringify({ sites: orderedSites }),
     }).catch(() => {});
   };
 
@@ -1148,6 +1311,22 @@ export const TradingVaultView: React.FC<{
     </button>
   );
 
+  const handleToggleSiteDashboardPin = (siteId: string) => {
+    const res = toggleSiteDashboardPin(sites, siteId);
+    persistSites(
+      res.sites,
+      res.pinned ? 'Pinnato nella Dashboard' : 'Rimosso dalla Dashboard'
+    );
+  };
+
+  const handleToggleSectionDashboardPin = (siteId: string, sectionId: string) => {
+    const res = toggleSectionDashboardPin(sites, siteId, sectionId);
+    persistSites(
+      res.sites,
+      res.pinned ? 'Sezione pinnata nella Dashboard' : 'Sezione rimossa dalla Dashboard'
+    );
+  };
+
   const handleSetSiteProgressStatus = (
     siteId: string,
     nextStatus: ProgressVisualStatus | undefined
@@ -1417,6 +1596,12 @@ export const TradingVaultView: React.FC<{
     const innerSize = coversSizePrefs[scopeKey]?.inner ?? activeCoversLayout?.coversInnerSize ?? 4;
     const parentSize = coversSizePrefs[scopeKey]?.parent ?? activeCoversLayout?.coversParentSize ?? 2;
     const coversSpanWidth = activeCoversLayout ? builderCardWidth(activeCoversLayout, 'covers') : 4;
+    const activeSidePresetId = detectCoversSidePreset(activeCoversLayout);
+    const activeSidePresetDef = COVERS_SIDE_PRESETS.find((p) => p.id === activeSidePresetId);
+    const sideCompanionIds =
+      coversSpanWidth < 4 && activeSidePresetDef
+        ? activeSidePresetDef.companions.map((c) => c.id)
+        : [];
     const sectionDepth = sectionForCovers
       ? getSectionDepth(sectionForCovers, activeSite.sections || [])
       : -1;
@@ -1438,6 +1623,10 @@ export const TradingVaultView: React.FC<{
         parentSize={parentSize}
         coversSpanWidth={coversSpanWidth}
         tracePosition={coversTracePosition}
+        traceStyle={coversTraceStyle}
+        diagramViewMode={diagramViewMode}
+        onChangeDiagramViewMode={handleChangeDiagramViewMode}
+        sideCompanionIds={sideCompanionIds}
         style={builderCardStyle(activeCoversLayout, 'covers')}
         optionMultiSelectMode={isCardOptionDeck}
         selectedOptionIds={activeDeckOptionIds}
@@ -1595,6 +1784,9 @@ export const TradingVaultView: React.FC<{
     for (const t of sec.tasks || []) {
       for (const w of t.websites || []) pushWeb(w);
     }
+    for (const c of activeSite.companions || []) {
+      if (c.linkedSectionIds?.includes(sec.id)) pushWeb(c);
+    }
     const seenImg = new Set<string>();
     let imagesCount = 0;
     const countImg = (img: { id?: string; url?: string }) => {
@@ -1610,10 +1802,21 @@ export const TradingVaultView: React.FC<{
     return {
       section: sec,
       notesCount: (activeSite.notes || []).filter((n) => n.sectionId === sec.id || descendants.some((child) => child.id === n.sectionId)).length,
-      howToCount: collectFolderHowTos(sec, activeSite.sections || []).length,
+      howToCount: collectFolderHowTos(sec, activeSite.sections || [], activeSite.overviewHowTos || []).length,
       tasksCount: (sec.tasks || []).length + descendants.reduce((count, child) => count + (child.tasks || []).length, 0),
-      repoCount: collectFolderRepositories(sec, activeSite.sections || []).length,
-      websiteCount: websites.filter((w) => !isRepositoryCompanion(w)).length + descendants.reduce((count, child) => count + [...(child.websites || []), ...(child.tasks || []).flatMap((task) => task.websites || [])].filter((w) => !isRepositoryCompanion(w)).length, 0),
+      repoCount: collectFolderRepositories(sec, activeSite.sections || [], activeSite.companions || []).length,
+      websiteCount:
+        websites.filter((w) => !isRepositoryCompanion(w)).length +
+        descendants.reduce(
+          (count, child) =>
+            count +
+            [
+              ...(child.websites || []),
+              ...(child.tasks || []).flatMap((task) => task.websites || []),
+              ...(activeSite.companions || []).filter((c) => c.linkedSectionIds?.includes(child.id)),
+            ].filter((w) => !isRepositoryCompanion(w)).length,
+          0
+        ),
       imagesCount: imagesCount + descendants.reduce((count, child) => count + (child.images || []).length + (child.tasks || []).reduce((total, task) => total + (task.images || []).length, 0), 0),
     };
   }, [activeSite, isFolderSelected, folderOverviewMode, selectedPillKeys]);
@@ -2316,43 +2519,96 @@ export const TradingVaultView: React.FC<{
 
   const handleAddOverviewHowTo = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeSite) return;
     const title = newHowToTitle.trim();
     if (!title) return;
-    const targetId = overviewHowToSectionId;
-    if (targetId && activeSite?.sections.some((sec) => sec.id === targetId)) {
-      handleAddHowTo(e, targetId);
-    } else {
-      const tagClean = newHowToTag.trim();
-      updateActiveSite((site) => saveTaskTag({
-        ...site,
-        overviewHowTos: [...(site.overviewHowTos || []), {
-          id: `howto-${Date.now()}`, title,
-          command: newHowToCommand.trim() || undefined,
-          detail: newHowToDetail.trim() || undefined,
-          ...(tagClean ? { tag: tagClean, tagColor: newHowToTagColor } : {}),
-          steps: [],
-        }],
-      }, tagClean, newHowToTagColor), 'Come usarlo aggiunto');
-      setNewHowToTitle('');
-      setNewHowToCommand('');
-      setNewHowToDetail('');
-      setNewHowToTag('');
-      setNewHowToTagColor('#A3FF12');
+    const validTargets = overviewHowToTargetIds.filter((id) =>
+      activeSite.sections.some((sec) => sec.id === id)
+    );
+    const fallbackTarget =
+      validTargets.length === 0 &&
+      overviewHowToSectionId &&
+      activeSite.sections.some((sec) => sec.id === overviewHowToSectionId)
+        ? [overviewHowToSectionId]
+        : validTargets;
+
+    if (fallbackTarget.length === 1) {
+      handleAddHowTo(e, fallbackTarget[0]);
+      setOverviewHowToTargetIds([]);
+      setOverviewHowToSectionId('');
+      setOverviewHowToAdding(false);
+      return;
     }
+
+    const tagClean = newHowToTag.trim();
+    const created: TradingSectionHowToItem = {
+      id: `howto-${Date.now()}`,
+      title,
+      command: newHowToCommand.trim() || undefined,
+      detail: newHowToDetail.trim() || undefined,
+      ...(tagClean ? { tag: tagClean, tagColor: newHowToTagColor } : {}),
+      ...(fallbackTarget.length > 0 ? { linkedSectionIds: fallbackTarget } : {}),
+      steps: [],
+    };
+    updateActiveSite(
+      (site) =>
+        saveTaskTag(
+          {
+            ...site,
+            overviewHowTos: [...(site.overviewHowTos || []), created],
+          },
+          tagClean,
+          newHowToTagColor
+        ),
+      fallbackTarget.length > 1
+        ? `Come usarlo condiviso su ${fallbackTarget.length} sezioni`
+        : 'Come usarlo aggiunto'
+    );
+    setNewHowToTitle('');
+    setNewHowToCommand('');
+    setNewHowToDetail('');
+    setNewHowToTag('');
+    setNewHowToTagColor('#A3FF12');
+    setOverviewHowToTargetIds([]);
+    setOverviewHowToSectionId('');
     setOverviewHowToAdding(false);
   };
 
-  const handleAddOverviewHowToStep = (e: React.FormEvent, howToId: string) => {
+  const handleAddOverviewHowToStep = (
+    e: React.FormEvent,
+    howToId: string,
+    stepSectionId?: string
+  ) => {
     e.preventDefault();
     const text = newHowToStepText.trim();
     if (!text) return;
-    updateActiveSite((site) => ({ ...site,
-      overviewHowTos: (site.overviewHowTos || []).map((item) => item.id === howToId
-        ? { ...item, done: false, steps: [...(item.steps || []), { id: `step-${Date.now()}`, text, command: newHowToStepCmd.trim() || undefined }] }
-        : item),
-    }), 'Passaggio aggiunto');
+    const scopedSecId = (stepSectionId ?? newHowToStepSectionId).trim() || undefined;
+    updateActiveSite(
+      (site) => ({
+        ...site,
+        overviewHowTos: (site.overviewHowTos || []).map((item) =>
+          item.id === howToId
+            ? {
+                ...item,
+                done: false,
+                steps: [
+                  ...(item.steps || []),
+                  {
+                    id: `step-${Date.now()}`,
+                    text,
+                    command: newHowToStepCmd.trim() || undefined,
+                    ...(scopedSecId ? { sectionId: scopedSecId } : {}),
+                  },
+                ],
+              }
+            : item
+        ),
+      }),
+      'Passaggio aggiunto'
+    );
     setNewHowToStepText('');
     setNewHowToStepCmd('');
+    setNewHowToStepSectionId('');
     setAddingStepForHowToKey(null);
     setExpandedHowToIds((prev) => ({ ...prev, [howToId]: true }));
   };
@@ -2385,6 +2641,25 @@ export const TradingVaultView: React.FC<{
   };
 
   const handleDeleteHowTo = (sectionId: string, howToId: string) => {
+    if (sectionId === '__overview__') {
+      updateActiveSite(
+        (site) => ({
+          ...site,
+          overviewHowTos: (site.overviewHowTos || []).filter((h) => h.id !== howToId),
+          overviewHowToTasks: (site.overviewHowToTasks || []).map((t) =>
+            t.howToId === howToId ? { ...t, howToId: undefined } : t
+          ),
+          sections: (site.sections || []).map((sec) => ({
+            ...sec,
+            tasks: (sec.tasks || []).map((t) =>
+              t.howToId === howToId ? { ...t, howToId: undefined } : t
+            ),
+          })),
+        }),
+        'Come usarlo eliminato'
+      );
+      return;
+    }
     updateActiveSite(
       (site) => ({
         ...site,
@@ -2407,12 +2682,18 @@ export const TradingVaultView: React.FC<{
   const handleAddHowToStep = (
     e: React.FormEvent,
     sectionId: string,
-    howToId: string
+    howToId: string,
+    stepSectionId?: string
   ) => {
+    if (sectionId === '__overview__') {
+      handleAddOverviewHowToStep(e, howToId, stepSectionId);
+      return;
+    }
     e.preventDefault();
     const text = newHowToStepText.trim();
     if (!text) return;
     const cmd = newHowToStepCmd.trim() || undefined;
+    const scopedSecId = (stepSectionId ?? newHowToStepSectionId).trim() || undefined;
     updateActiveSite(
       (site) => ({
         ...site,
@@ -2427,7 +2708,12 @@ export const TradingVaultView: React.FC<{
                         done: false,
                         steps: [
                           ...(h.steps || []),
-                          { id: `hstep-${Date.now()}`, text, command: cmd },
+                          {
+                            id: `hstep-${Date.now()}`,
+                            text,
+                            command: cmd,
+                            ...(scopedSecId ? { sectionId: scopedSecId } : {}),
+                          },
                         ],
                       }
                     : h
@@ -2440,6 +2726,7 @@ export const TradingVaultView: React.FC<{
     );
     setNewHowToStepText('');
     setNewHowToStepCmd('');
+    setNewHowToStepSectionId('');
     setAddingStepForHowToKey(null);
     setExpandedHowToIds((prev) => ({ ...prev, [howToId]: true }));
   };
@@ -2654,6 +2941,23 @@ export const TradingVaultView: React.FC<{
     howToId: string,
     stepId: string
   ) => {
+    if (sectionId === '__overview__') {
+      updateActiveSite(
+        (site) => ({
+          ...site,
+          overviewHowTos: (site.overviewHowTos || []).map((h) =>
+            h.id === howToId
+              ? {
+                  ...h,
+                  steps: (h.steps || []).filter((st) => st.id !== stepId),
+                }
+              : h
+          ),
+        }),
+        'Passaggio rimosso'
+      );
+      return;
+    }
     updateActiveSite(
       (site) => ({
         ...site,
@@ -2675,6 +2979,394 @@ export const TradingVaultView: React.FC<{
       }),
       'Passaggio rimosso'
     );
+  };
+
+  // ── Multi-section linking & Duplicate merging for shared "Come usarlo" (Option A) ──
+  const allSiteHowToRecords = useMemo(() => {
+    if (!activeSite) return [] as Array<{
+      item: TradingSectionHowToItem;
+      ownerScopeId: string;
+      linkedSectionIds: string[];
+    }>;
+    const sections = activeSite.sections || [];
+    const seen = new Set<string>();
+    const out: Array<{
+      item: TradingSectionHowToItem;
+      ownerScopeId: string;
+      linkedSectionIds: string[];
+    }> = [];
+    for (const item of activeSite.overviewHowTos || []) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push({
+        item,
+        ownerScopeId: '__overview__',
+        linkedSectionIds: getHowToLinkedSectionIds(item, '__overview__', sections),
+      });
+    }
+    for (const sec of sections) {
+      for (const item of sec.howTos || []) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        out.push({
+          item,
+          ownerScopeId: sec.id,
+          linkedSectionIds: getHowToLinkedSectionIds(item, sec.id, sections),
+        });
+      }
+    }
+    return out;
+  }, [activeSite]);
+
+  const howToDuplicateGroups = useMemo(() => {
+    const byKey = new Map<
+      string,
+      Array<{ item: TradingSectionHowToItem; ownerScopeId: string; linkedSectionIds: string[] }>
+    >();
+    for (const rec of allSiteHowToRecords) {
+      const key = normalizeHowToMergeKey(rec.item);
+      if (!key) continue;
+      const list = byKey.get(key) || [];
+      list.push(rec);
+      byKey.set(key, list);
+    }
+    return Array.from(byKey.values()).filter((group) => group.length >= 2);
+  }, [allSiteHowToRecords]);
+
+  const duplicateHowToExtraCount = useMemo(
+    () => howToDuplicateGroups.reduce((sum, g) => sum + (g.length - 1), 0),
+    [howToDuplicateGroups]
+  );
+
+  const handleToggleHowToLinkedSection = (
+    ownerScopeId: string,
+    howToId: string,
+    targetSectionId: string
+  ) => {
+    updateActiveSite((site) => {
+      const sections = site.sections || [];
+      let sourceItem: TradingSectionHowToItem | undefined;
+      if (ownerScopeId === '__overview__') {
+        sourceItem = (site.overviewHowTos || []).find((h) => h.id === howToId);
+      } else {
+        sourceItem = sections
+          .find((s) => s.id === ownerScopeId)
+          ?.howTos?.find((h) => h.id === howToId);
+      }
+      if (!sourceItem) return site;
+
+      const currentLinked = getHowToLinkedSectionIds(sourceItem, ownerScopeId, sections);
+      const exists = currentLinked.includes(targetSectionId);
+      const nextLinked = exists
+        ? currentLinked.filter((id) => id !== targetSectionId)
+        : [...currentLinked, targetSectionId];
+
+      // Shared cards (0 or 2+ linked sections, or owner changed) live once in overviewHowTos
+      const shouldLiveInOverview =
+        ownerScopeId === '__overview__' ||
+        nextLinked.length !== 1 ||
+        nextLinked[0] !== ownerScopeId;
+
+      if (shouldLiveInOverview) {
+        const updatedItem: TradingSectionHowToItem = {
+          ...sourceItem,
+          linkedSectionIds: nextLinked.length > 0 ? nextLinked : undefined,
+        };
+        const nextOverviewHowTos =
+          ownerScopeId === '__overview__'
+            ? (site.overviewHowTos || []).map((h) => (h.id === howToId ? updatedItem : h))
+            : [...(site.overviewHowTos || []).filter((h) => h.id !== howToId), updatedItem];
+        const nextSections =
+          ownerScopeId === '__overview__'
+            ? sections
+            : sections.map((sec) =>
+                sec.id === ownerScopeId
+                  ? { ...sec, howTos: (sec.howTos || []).filter((h) => h.id !== howToId) }
+                  : sec
+              );
+        return {
+          ...site,
+          overviewHowTos: nextOverviewHowTos,
+          sections: nextSections,
+        };
+      }
+
+      return {
+        ...site,
+        sections: sections.map((sec) =>
+          sec.id === ownerScopeId
+            ? {
+                ...sec,
+                howTos: (sec.howTos || []).map((h) =>
+                  h.id === howToId
+                    ? { ...h, linkedSectionIds: nextLinked.length > 1 ? nextLinked : undefined }
+                    : h
+                ),
+              }
+            : sec
+        ),
+      };
+    }, 'Collegamenti Come usarlo aggiornati');
+  };
+
+  const handleMergeDuplicateHowTos = () => {
+    if (!activeSite || howToDuplicateGroups.length === 0) return;
+    const groupsSnapshot = howToDuplicateGroups;
+    let mergedGroupsCount = 0;
+    let removedCount = 0;
+
+    updateActiveSite((site) => {
+      const sections = site.sections || [];
+      const removedIds = new Set<string>();
+      const idRemap = new Map<string, string>();
+      const mergedItems: TradingSectionHowToItem[] = [];
+
+      for (const group of groupsSnapshot) {
+        if (group.length < 2) continue;
+        mergedGroupsCount += 1;
+        removedCount += group.length - 1;
+
+        const primaryRec =
+          group.find((r) => r.ownerScopeId === '__overview__') || group[0];
+        const survivingId = primaryRec.item.id;
+
+        const linkedSet = new Set<string>();
+        for (const rec of group) {
+          for (const sid of rec.linkedSectionIds) linkedSet.add(sid);
+          if (rec.item.id !== survivingId) {
+            removedIds.add(rec.item.id);
+            idRemap.set(rec.item.id, survivingId);
+          }
+        }
+        removedIds.add(survivingId);
+
+        // Merge steps: identical (text + command) across multiple records -> 1 common step;
+        // unique to 1 section -> keep with sectionId badge so nothing is lost.
+        type StepBucket = {
+          text: string;
+          command?: string;
+          sectionIds: Set<string>;
+          hasCommon: boolean;
+          doneValues: boolean[];
+          firstId: string;
+        };
+        const stepOrder: string[] = [];
+        const stepBuckets = new Map<string, StepBucket>();
+
+        const addStepToBucket = (
+          st: TradingHowToStep,
+          fallbackSectionId?: string
+        ) => {
+          const normText = (st.text || '').trim();
+          if (!normText) return;
+          const normCmd = (st.command || '').trim();
+          const key = `${normText.toLowerCase()}||${normCmd.toLowerCase()}`;
+          const explicitSec = st.sectionId || fallbackSectionId;
+          const existing = stepBuckets.get(key);
+          if (existing) {
+            if (explicitSec) existing.sectionIds.add(explicitSec);
+            else existing.hasCommon = true;
+            existing.doneValues.push(Boolean(st.done));
+            if (!existing.command && normCmd) existing.command = normCmd;
+            return;
+          }
+          stepOrder.push(key);
+          stepBuckets.set(key, {
+            text: normText,
+            command: normCmd || undefined,
+            sectionIds: explicitSec ? new Set([explicitSec]) : new Set(),
+            hasCommon: !explicitSec,
+            doneValues: [Boolean(st.done)],
+            firstId: st.id || `hstep-${Date.now()}-${stepOrder.length}`,
+          });
+        };
+
+        const uniqueDetails: Array<{ text: string; sectionId?: string }> = [];
+        const seenDetailNorm = new Set<string>();
+
+        for (const rec of group) {
+          const singleSec =
+            rec.ownerScopeId !== '__overview__'
+              ? rec.ownerScopeId
+              : rec.linkedSectionIds.length === 1
+                ? rec.linkedSectionIds[0]
+                : undefined;
+
+          for (const st of rec.item.steps || []) {
+            addStepToBucket(st, singleSec);
+          }
+
+          const det = (rec.item.detail || '').trim();
+          if (det) {
+            const detKey = det.toLowerCase();
+            if (!seenDetailNorm.has(detKey)) {
+              seenDetailNorm.add(detKey);
+              uniqueDetails.push({ text: det, sectionId: singleSec });
+            }
+          }
+        }
+
+        // If duplicates had distinct section-specific details (e.g. different file paths per section),
+        // preserve each unique section detail as a section-scoped step when not already covered.
+        if (uniqueDetails.length > 1) {
+          for (const ud of uniqueDetails) {
+            if (ud.sectionId) {
+              const alreadyCovered = Array.from(stepBuckets.values()).some(
+                (b) =>
+                  b.text.toLowerCase().includes(ud.text.toLowerCase().slice(0, 24)) ||
+                  ud.text.toLowerCase().includes(b.text.toLowerCase().slice(0, 24))
+              );
+              if (!alreadyCovered) {
+                addStepToBucket(
+                  {
+                    id: `hstep-det-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                    text: ud.text,
+                    sectionId: ud.sectionId,
+                  },
+                  ud.sectionId
+                );
+              }
+            }
+          }
+        }
+
+        const mergedSteps: TradingHowToStep[] = stepOrder.map((k) => {
+          const b = stepBuckets.get(k)!;
+          const isCommon = b.hasCommon || b.sectionIds.size !== 1;
+          const scopedSectionId = isCommon ? undefined : Array.from(b.sectionIds)[0];
+          return {
+            id: b.firstId,
+            text: b.text,
+            ...(b.command ? { command: b.command } : {}),
+            ...(scopedSectionId ? { sectionId: scopedSectionId } : {}),
+            ...(b.doneValues.length > 0 && b.doneValues.every(Boolean) ? { done: true } : {}),
+          };
+        });
+
+        const firstTagItem = group.find((r) => r.item.tag?.trim())?.item;
+        const firstCmd = group.find((r) => r.item.command?.trim())?.item.command?.trim();
+        const mergedDetail =
+          uniqueDetails.length === 1 ? uniqueDetails[0].text : undefined;
+
+        mergedItems.push({
+          id: survivingId,
+          title: deriveMergedHowToTitle(group.map((r) => r.item)),
+          ...(firstCmd ? { command: firstCmd } : {}),
+          ...(mergedDetail ? { detail: mergedDetail } : {}),
+          ...(firstTagItem?.tag
+            ? { tag: firstTagItem.tag, tagColor: firstTagItem.tagColor }
+            : {}),
+          ...(linkedSet.size > 0 ? { linkedSectionIds: Array.from(linkedSet) } : {}),
+          steps: mergedSteps,
+          done: group.every((r) => Boolean(r.item.done)),
+        });
+      }
+
+      const remapTask = (t: TradingChecklistItem): TradingChecklistItem =>
+        t.howToId && idRemap.has(t.howToId)
+          ? { ...t, howToId: idRemap.get(t.howToId) }
+          : t;
+
+      return {
+        ...site,
+        overviewHowTos: [
+          ...(site.overviewHowTos || []).filter((h) => !removedIds.has(h.id)),
+          ...mergedItems,
+        ],
+        overviewHowToTasks: (site.overviewHowToTasks || []).map(remapTask),
+        sections: sections.map((sec) => ({
+          ...sec,
+          howTos: (sec.howTos || []).filter((h) => !removedIds.has(h.id)),
+          tasks: (sec.tasks || []).map(remapTask),
+        })),
+      };
+    }, `Uniti ${removedCount} duplicati in ${mergedGroupsCount} card condivise`);
+  };
+
+  const handleToggleCompanionLinkedSection = (
+    comp: TradingCompanionSite,
+    targetSectionId: string
+  ) => {
+    const key = normalizeWebsiteKey(comp);
+    updateActiveSite((site) => {
+      const sections = site.sections || [];
+      const existingComp = (site.companions || []).find(
+        (c) => normalizeWebsiteKey(c) === key
+      );
+      const targetSec = sections.find((s) => s.id === targetSectionId);
+      const hasInSecWebsites = Boolean(
+        targetSec?.websites?.some((w) => normalizeWebsiteKey(w) === key)
+      );
+      const hasInLinkedIds = Boolean(
+        existingComp?.linkedSectionIds?.includes(targetSectionId) ||
+          sections.some((s) =>
+            (s.websites || []).some(
+              (w) =>
+                normalizeWebsiteKey(w) === key &&
+                w.linkedSectionIds?.includes(targetSectionId)
+            )
+          )
+      );
+      const isCurrentlyLinked = hasInSecWebsites || hasInLinkedIds;
+
+      if (isCurrentlyLinked) {
+        return {
+          ...site,
+          companions: (site.companions || []).map((c) =>
+            normalizeWebsiteKey(c) === key
+              ? {
+                  ...c,
+                  linkedSectionIds: (c.linkedSectionIds || []).filter(
+                    (id) => id !== targetSectionId
+                  ),
+                }
+              : c
+          ),
+          sections: sections.map((s) => ({
+            ...s,
+            websites:
+              s.id === targetSectionId
+                ? (s.websites || []).filter((w) => normalizeWebsiteKey(w) !== key)
+                : (s.websites || []).map((w) =>
+                    normalizeWebsiteKey(w) === key && w.linkedSectionIds
+                      ? {
+                          ...w,
+                          linkedSectionIds: w.linkedSectionIds.filter(
+                            (id) => id !== targetSectionId
+                          ),
+                        }
+                      : w
+                  ),
+          })),
+        };
+      }
+
+      // Link targetSectionId onto the single canonical companion (no duplicate copies!)
+      const nextCompanions = existingComp
+        ? (site.companions || []).map((c) =>
+            normalizeWebsiteKey(c) === key
+              ? {
+                  ...c,
+                  linkedSectionIds: Array.from(
+                    new Set([...(c.linkedSectionIds || []), targetSectionId])
+                  ),
+                }
+              : c
+          )
+        : [
+            ...(site.companions || []),
+            {
+              ...comp,
+              id: comp.id || `comp-${Date.now()}`,
+              linkedSectionIds: [targetSectionId],
+            },
+          ];
+
+      return {
+        ...site,
+        companions: nextCompanions,
+      };
+    }, 'Collegamenti risorsa aggiornati');
   };
 
   const handleCopySnippet = (copyId: string, text: string) => {
@@ -3330,6 +4022,7 @@ export const TradingVaultView: React.FC<{
         (addingLinkTarget.kind === 'task' && addingLinkTarget.taskId === target.taskId));
     if (isSame) {
       setAddingLinkTarget(null);
+      setLinkLinkedSectionIds([]);
       return;
     }
     const isRepoGroup = target.group === 'repo';
@@ -3341,6 +4034,7 @@ export const TradingVaultView: React.FC<{
     setLinkExtStatus('IN USO');
     setLinkExtKind(isRepoGroup ? 'repo' : 'auto');
     setLinkExtDesc('');
+    setLinkLinkedSectionIds(target.kind === 'section' ? [target.sectionId] : []);
     setCollapsedSectionIds((prev) => ({ ...prev, [target.sectionId]: false }));
     if (target.kind === 'task') {
       setExpandedTaskIds((prev) => ({ ...prev, [target.taskId]: true }));
@@ -3372,10 +4066,14 @@ export const TradingVaultView: React.FC<{
         const idx = mergedTags.findIndex((item) => item.name.toLocaleLowerCase() === tag.name.toLocaleLowerCase());
         if (idx < 0) mergedTags.push(tag);
       }
+      const existingLinked = existing.linkedSectionIds || [];
+      const incomingLinked = entry.linkedSectionIds || [];
+      const mergedLinked = Array.from(new Set([...existingLinked, ...incomingLinked]));
       if (
         (entry.description && !existing.description) ||
         (entry.kind && !existing.kind) ||
-        mergedTags.length > getResourceTags(existing).length
+        mergedTags.length > getResourceTags(existing).length ||
+        mergedLinked.length > existingLinked.length
       ) {
         return companions.map((c, i) =>
           i === existingIdx
@@ -3384,6 +4082,7 @@ export const TradingVaultView: React.FC<{
                 kind: c.kind || entry.kind,
                 description: c.description || entry.description,
                 tags: mergedTags,
+                ...(mergedLinked.length > 0 ? { linkedSectionIds: mergedLinked } : {}),
               }
             : c
         );
@@ -3418,18 +4117,25 @@ export const TradingVaultView: React.FC<{
     const entry: TradingCompanionSite = { ...rawEntry, ...(linkTagsDraft.length ? { tags: linkTagsDraft.map((tag) => ({ ...tag })) } : {}) };
 
     if (addingLinkTarget.kind === 'section') {
-      const secId = addingLinkTarget.sectionId;
+      const targetSectionIds =
+        linkLinkedSectionIds.length > 0
+          ? Array.from(new Set(linkLinkedSectionIds))
+          : [addingLinkTarget.sectionId];
+      const linkedEntry: TradingCompanionSite = {
+        ...entry,
+        linkedSectionIds: targetSectionIds,
+      };
+      const isRepo = isRepositoryCompanion(linkedEntry);
       updateActiveSite(
         (site) => saveResourceTags({
           ...site,
-          companions: mergeCompanionIfMissing(site.companions || [], entry),
-          sections: (site.sections || []).map((s) =>
-            s.id === secId
-              ? { ...s, websites: [...(s.websites || []), entry] }
-              : s
-          ),
+          companions: mergeCompanionIfMissing(site.companions || [], linkedEntry),
         }, linkTagsDraft),
-        'Website aggiunto alla sezione'
+        targetSectionIds.length > 1
+          ? `${isRepo ? 'Repository' : 'Website'} collegato a ${targetSectionIds.length} sezioni`
+          : isRepo
+            ? 'Repository aggiunto alla sezione'
+            : 'Website aggiunto alla sezione'
       );
     } else {
       const { sectionId, taskId } = addingLinkTarget;
@@ -3456,6 +4162,7 @@ export const TradingVaultView: React.FC<{
     setLinkExtKind('auto');
     setLinkExtDesc('');
     setLinkTagsDraft([]);
+    setLinkLinkedSectionIds([]);
   };
 
   const handleRemoveSectionWebsite = (
@@ -3466,6 +4173,14 @@ export const TradingVaultView: React.FC<{
     updateActiveSite(
       (site) => ({
         ...site,
+        companions: (site.companions || []).map((c) =>
+          normalizeWebsiteKey(c) === key && c.linkedSectionIds?.includes(sectionId)
+            ? {
+                ...c,
+                linkedSectionIds: c.linkedSectionIds.filter((id) => id !== sectionId),
+              }
+            : c
+        ),
         sections: (site.sections || []).map((s) =>
           s.id === sectionId
             ? {
@@ -3480,7 +4195,19 @@ export const TradingVaultView: React.FC<{
                   ),
                 })),
               }
-            : s
+            : {
+                ...s,
+                websites: (s.websites || []).map((w) =>
+                  normalizeWebsiteKey(w) === key && w.linkedSectionIds?.includes(sectionId)
+                    ? {
+                        ...w,
+                        linkedSectionIds: w.linkedSectionIds.filter(
+                          (id) => id !== sectionId
+                        ),
+                      }
+                    : w
+                ),
+              }
         ),
       }),
       'Website rimosso'
@@ -4056,7 +4783,23 @@ export const TradingVaultView: React.FC<{
         });
       }
     };
+    const secById = new Map((activeSite.sections || []).map((s) => [s.id, s]));
+    const addLinkedSectionBadges = (w: TradingCompanionSite) => {
+      for (const sid of w.linkedSectionIds || []) {
+        const linkedSec = secById.get(sid);
+        if (!linkedSec) continue;
+        addBadge(w, {
+          id: `sec-${linkedSec.id}`,
+          label: linkedSec.title,
+          color: linkedSec.color || '#a3ff12',
+          kind: 'section',
+          sectionId: linkedSec.id,
+          title: `Apri cartella ${linkedSec.title}`,
+        });
+      }
+    };
     for (const c of activeSite.companions || []) {
+      addLinkedSectionBadges(c);
       addCustomTags(c);
     }
     for (const wItem of getWorkingsItems(activeSite.workings)) {
@@ -4131,6 +4874,7 @@ export const TradingVaultView: React.FC<{
       };
       for (const w of sec.websites || []) {
         addBadge(w, secBadge);
+        addLinkedSectionBadges(w);
         addCustomTags(w);
       }
       for (const wItem of getWorkingsItems(sec.workings)) {
@@ -4522,6 +5266,7 @@ export const TradingVaultView: React.FC<{
   const handleToggleAddCompanion = (target: 'website' | 'repo') => {
     if (addCompanionTarget === target) {
       setAddCompanionTarget(null);
+      setCompanionLinkedSectionIds([]);
       return;
     }
     if (target === 'repo') {
@@ -4533,6 +5278,7 @@ export const TradingVaultView: React.FC<{
       setCompanionMode(availableVaultCompanions.length > 0 ? 'vault' : 'external');
       setCompanionExtKind('auto');
     }
+    setCompanionLinkedSectionIds([]);
     setAddCompanionTarget(target);
   };
 
@@ -4550,14 +5296,23 @@ export const TradingVaultView: React.FC<{
       companionExtDesc
     );
     if (!rawEntry) return;
-    const entry: TradingCompanionSite = { ...rawEntry, ...(companionTagsDraft.length ? { tags: companionTagsDraft.map((tag) => ({ ...tag })) } : {}) };
+    const selectedLinkedIds = Array.from(new Set(companionLinkedSectionIds));
+    const entry: TradingCompanionSite = {
+      ...rawEntry,
+      ...(companionTagsDraft.length ? { tags: companionTagsDraft.map((tag) => ({ ...tag })) } : {}),
+      ...(selectedLinkedIds.length > 0 ? { linkedSectionIds: selectedLinkedIds } : {}),
+    };
     const isRepo = isRepositoryCompanion(entry);
     updateActiveSite(
       (site) => saveResourceTags({
         ...site,
         companions: mergeCompanionIfMissing(site.companions || [], entry),
       }, companionTagsDraft),
-      isRepo ? 'Repository collegato' : 'Sito collegato'
+      selectedLinkedIds.length > 0
+        ? `${isRepo ? 'Repository' : 'Sito'} collegato (${selectedLinkedIds.length} ${selectedLinkedIds.length === 1 ? 'sezione' : 'sezioni'})`
+        : isRepo
+          ? 'Repository collegato'
+          : 'Sito collegato'
     );
     setCompanionPickId('');
     setCompanionExtName('');
@@ -4565,6 +5320,7 @@ export const TradingVaultView: React.FC<{
     setCompanionExtKind('auto');
     setCompanionExtDesc('');
     setCompanionTagsDraft([]);
+    setCompanionLinkedSectionIds([]);
     setAddCompanionTarget(null);
   };
 
@@ -5799,6 +6555,87 @@ export const TradingVaultView: React.FC<{
     );
   };
 
+  const orderedSiteSectionsFlat = useMemo(() => {
+    if (!activeSite) return [] as Array<{ sec: TradingSectionItem; depth: number }>;
+    const sections = activeSite.sections || [];
+    const out: Array<{ sec: TradingSectionItem; depth: number }> = [];
+    const visited = new Set<string>();
+    const walk = (parentId: string | undefined, depth: number) => {
+      const children = sections.filter((s) => (parentId ? s.parentId === parentId : !s.parentId));
+      for (const child of children) {
+        if (visited.has(child.id)) continue;
+        visited.add(child.id);
+        out.push({ sec: child, depth });
+        walk(child.id, depth + 1);
+      }
+    };
+    walk(undefined, 0);
+    for (const s of sections) {
+      if (!visited.has(s.id)) out.push({ sec: s, depth: 0 });
+    }
+    return out;
+  }, [activeSite]);
+
+  const renderMultiSectionLinker = (
+    selectedIds: string[],
+    onToggle: (sectionId: string) => void,
+    label: string,
+    onClose?: () => void
+  ) => (
+    <div
+      className="tvw-multi-linker-bar"
+      onClick={(e) => e.stopPropagation()}
+      role="group"
+      aria-label={label}
+    >
+      <div className="tvw-multi-linker-head">
+        <span className="tvw-multi-linker-label">
+          <Link2 size={11} />
+          <span>{label}</span>
+          {selectedIds.length > 0 && <small>({selectedIds.length})</small>}
+        </span>
+        {onClose && (
+          <button
+            type="button"
+            className="tvw-icon-btn"
+            aria-label="Chiudi collegamenti"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
+      <div className="tvw-multi-linker-chips">
+        {orderedSiteSectionsFlat.map(({ sec: candidate, depth }) => {
+          const isLinked = selectedIds.includes(candidate.id);
+          const prefix = depth === 0 ? '' : depth === 1 ? '↳ ' : '↳↳ ';
+          return (
+            <button
+              key={candidate.id}
+              type="button"
+              className={`tvw-multi-linker-chip ${isLinked ? 'is-selected' : ''} ${depth > 0 ? 'is-nested' : ''}`}
+              style={{ '--chip-accent': candidate.color || '#38bdf8' } as React.CSSProperties}
+              aria-pressed={isLinked}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggle(candidate.id);
+              }}
+            >
+              {isLinked ? <Check size={10} /> : <span className="tvw-multi-linker-dot" />}
+              <span>
+                {prefix}
+                {candidate.title}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   const renderAttachedWebsiteCard = (
     comp: TradingCompanionSite,
     onRemove: () => void,
@@ -5985,6 +6822,18 @@ export const TradingVaultView: React.FC<{
                   {!compact && <><button type="button" className={`tvw-row-edit-btn ${starred ? 'is-starred' : ''}`} aria-pressed={starred} title={starred ? 'Rimuovi stella' : 'Aggiungi stella'} aria-label={starred ? 'Rimuovi stella' : 'Aggiungi stella'} onClick={(e) => { e.stopPropagation(); toggleResourceDisplay(displayKey, 'starred'); }}><Star size={12} fill={starred ? 'currentColor' : 'none'} /></button><button type="button" className="tvw-row-edit-btn" aria-pressed={hidden} title={hidden ? 'Mostra' : 'Nascondi'} aria-label={hidden ? 'Mostra risorsa' : 'Nascondi risorsa'} onClick={(e) => { e.stopPropagation(); toggleResourceDisplay(displayKey, 'hidden'); }}>{hidden ? <Eye size={12} /> : <EyeOff size={12} />}</button></>}
                   <button
                     type="button"
+                    className={`tvw-row-edit-btn ${linkingCompanionKey === compKey ? 'is-active' : ''}`}
+                    title="Collega/scollega Sezioni, Card o Option (1 logo condiviso)"
+                    aria-label="Collega a Sezioni, Card o Option"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLinkingCompanionKey((prev) => (prev === compKey ? null : compKey));
+                    }}
+                  >
+                    <Link2 size={12} />
+                  </button>
+                  <button
+                    type="button"
                     className="tvw-row-edit-btn"
                     title="Modifica descrizione e dettagli"
                     onClick={(e) => {
@@ -6033,7 +6882,21 @@ export const TradingVaultView: React.FC<{
 
         {!compact && (() => {
           const originBadges = resourceOriginsByWebsiteKey.get(normalizeWebsiteKey(comp)) || [];
-          return renderResourceOriginBadges(originBadges);
+          const linkedSecIdsForComp = originBadges
+            .filter((b) => b.kind === 'section' && b.sectionId)
+            .map((b) => b.sectionId!);
+          return (
+            <>
+              {renderResourceOriginBadges(originBadges)}
+              {linkingCompanionKey === compKey &&
+                renderMultiSectionLinker(
+                  linkedSecIdsForComp,
+                  (sid) => handleToggleCompanionLinkedSection(comp, sid),
+                  'Collega questo logo a Sezioni / Card / Option',
+                  () => setLinkingCompanionKey(null)
+                )}
+            </>
+          );
         })()}
 
         {!compact && (
@@ -6084,7 +6947,10 @@ export const TradingVaultView: React.FC<{
         <button
           type="button"
           className="tvw-icon-btn"
-          onClick={() => setAddingLinkTarget(null)}
+          onClick={() => {
+            setAddingLinkTarget(null);
+            setLinkLinkedSectionIds([]);
+          }}
           aria-label="Chiudi"
         >
           <X size={13} />
@@ -6156,6 +7022,16 @@ export const TradingVaultView: React.FC<{
           />
         </div>
       )}
+      {addingLinkTarget?.kind === 'section' &&
+        orderedSiteSectionsFlat.length > 0 &&
+        renderMultiSectionLinker(
+          linkLinkedSectionIds,
+          (sid) =>
+            setLinkLinkedSectionIds((prev) =>
+              prev.includes(sid) ? prev.filter((id) => id !== sid) : [...prev, sid]
+            ),
+          'Collega a sezioni / card / opzioni'
+        )}
       <ResourceTagComposer value={linkTagsDraft} onChange={setLinkTagsDraft} catalog={projectTaskTags} />
     </form>
   );
@@ -7245,11 +8121,26 @@ export const TradingVaultView: React.FC<{
           const secTasks = isOptionFilterActive ? [] : (sec.tasks || []);
           const secDone = secTasks.filter((t) => t.done).length;
           const secHowTos = isOptionFilterActive ? [] : (sec.howTos || []);
-          const displayHowTos = isOptionFilterActive
-            ? effectiveChildSections.flatMap((section) =>
-                (section.howTos || []).map((item) => ({ item, section }))
-              )
-            : collectFolderHowTos(sec, allSections);
+          const displayHowTos: ResolvedHowToRecord[] = isOptionFilterActive
+            ? (() => {
+                const effIds = new Set(effectiveChildSections.map((s) => s.id));
+                const secById = new Map(allSections.map((s) => [s.id, s]));
+                return allSiteHowToRecords
+                  .filter((rec) => rec.linkedSectionIds.some((sid) => effIds.has(sid)))
+                  .map((rec) => {
+                    const primaryId =
+                      rec.linkedSectionIds.find((sid) => effIds.has(sid)) ||
+                      effectiveChildSections[0]?.id ||
+                      sec.id;
+                    return {
+                      item: rec.item,
+                      ownerScopeId: rec.ownerScopeId,
+                      section: secById.get(primaryId) || sec,
+                      linkedSectionIds: rec.linkedSectionIds,
+                    };
+                  });
+              })()
+            : collectFolderHowTos(sec, allSections, activeSite.overviewHowTos || []);
           const secImages = isOptionFilterActive ? [] : (sec.images || []);
           const secAllImages: AggregatedImageEntry[] = isOptionFilterActive ? [] : (() => {
             const seen = new Set<string>();
@@ -7295,6 +8186,14 @@ export const TradingVaultView: React.FC<{
             for (const w of sec.websites || []) push(w);
             for (const w of collectWorkingsSources(sec.workings)) push(w);
             for (const w of collectSectionTaskLinks(sec.tasks || [])) push(w);
+            for (const c of activeSite.companions || []) {
+              if (c.linkedSectionIds?.includes(sec.id)) push(c);
+            }
+            for (const otherSec of allSections) {
+              for (const w of otherSec.websites || []) {
+                if (w.linkedSectionIds?.includes(sec.id)) push(w);
+              }
+            }
             return sortResources(list, (link) => resourceLinkKey(link, sec.id));
           })();
           const secNotes = isOptionFilterActive
@@ -7331,10 +8230,11 @@ export const TradingVaultView: React.FC<{
               ...(section.websites || []),
               ...collectWorkingsSources(section.workings),
               ...collectSectionTaskLinks(section.tasks || []),
+              ...(activeSite.companions || []).filter((c) => c.linkedSectionIds?.includes(section.id)),
             ].filter((link) => !isRepositoryCompanion(link)),
           })).map((group) => ({ ...group, links: sortResources(group.links, (link) => resourceLinkKey(link, sec.id)) })).filter((group) => group.links.length > 0);
           const totalWebsites = secSiteLinks.length + childWebsiteGroups.reduce((count, group) => count + group.links.length, 0);
-          const secRepoEntries = collectFolderRepositories(sec, allSections);
+          const secRepoEntries = collectFolderRepositories(sec, allSections, activeSite.companions || []);
           const repoSources = isOptionFilterActive
             ? effectiveChildSections
             : [sec, ...effectiveChildSections];
@@ -7971,6 +8871,16 @@ export const TradingVaultView: React.FC<{
                         {isPinnedRender && renderPinnedOriginPill(sec.id, sec.title, sec.color, getCardLockMode(sec.id, 'howto'))}
                       </div>
                       <div className="tvw-step-row-actions">
+                        {duplicateHowToExtraCount > 0 && (
+                          <button
+                            type="button"
+                            className="tvw-merge-dups-btn"
+                            title="Unisci automaticamente i Come usarlo duplicati in una sola card condivisa con step comuni e specifici per sezione"
+                            onClick={handleMergeDuplicateHowTos}
+                          >
+                            <Layers size={12} /> Unisci duplicati ({duplicateHowToExtraCount})
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="tvw-inline-edit-trigger"
@@ -8044,19 +8954,28 @@ export const TradingVaultView: React.FC<{
 
                         {displayHowTos.length > 0 && (
                           <div className="tvw-howto-list">
-                            {displayHowTos.map(({ item, section: howToSection }) => {
-                              const steps = item.steps || [];
-                              const howToTasks = (howToSection.tasks || []).filter(
-                                (t) => t.howToId === item.id
+                            {displayHowTos.map(({ item, ownerScopeId, section: howToSection, linkedSectionIds }) => {
+                              const allSteps = item.steps || [];
+                              const visibleScopeIds = new Set<string>([
+                                ...(isOptionFilterActive ? [] : [sec.id]),
+                                ...effectiveChildSections.map((s) => s.id),
+                              ]);
+                              const showAllStepsForItem = Boolean(showAllStepsHowToIds[item.id]);
+                              const scopedSteps = allSteps.filter(
+                                (st) => !st.sectionId || visibleScopeIds.has(st.sectionId)
                               );
+                              const hiddenOtherStepsCount = allSteps.length - scopedSteps.length;
+                              const steps = showAllStepsForItem ? allSteps : scopedSteps;
+                              const howToTasks = allSiteTasks.filter((t) => t.howToId === item.id);
                               const howToDone = howToTasks.filter((t) => t.done).length;
-                              const howToKey = `${howToSection.id}::${item.id}`;
+                              const howToKey = `${ownerScopeId}::${item.id}`;
                               const isAddingStepHere =
                                 addingStepForHowToKey === howToKey;
                               const isAddingTaskToHowTo =
                                 addingTaskForHowToKey === howToKey;
+                              const isLinkingThisHowTo = linkingHowToKey === howToKey;
                               const hasExpandableBody =
-                                steps.length > 0 ||
+                                allSteps.length > 0 ||
                                 howToTasks.length > 0 ||
                                 isAddingStepHere ||
                                 isAddingTaskToHowTo;
@@ -8065,6 +8984,12 @@ export const TradingVaultView: React.FC<{
                                 isAddingStepHere ||
                                 isAddingTaskToHowTo;
                               const itemDone = isHowToItemDone(item, howToTasks);
+                              const linkedSecObjects = linkedSectionIds
+                                .map((id) => allSections.find((s) => s.id === id))
+                                .filter((s): s is TradingSectionItem => Boolean(s));
+                              const showSectionTabs =
+                                linkedSecObjects.length > 1 ||
+                                (linkedSecObjects.length === 1 && linkedSecObjects[0].id !== sec.id);
 
                               const howToTagAccent = item.tag
                                 ? taskTagColor(
@@ -8075,13 +9000,12 @@ export const TradingVaultView: React.FC<{
                                           item.tag?.toLocaleLowerCase()
                                       )?.color
                                   )
-                                : howToSection.id !== sec.id
-                                  ? howToSection.color || '#a3e635'
-                                  : undefined;
+                                : linkedSecObjects[0]?.color ||
+                                  (howToSection.id !== sec.id ? howToSection.color || '#a3e635' : undefined);
 
                               return (
                                 <div
-                                  key={`${howToSection.id}::${item.id}`}
+                                  key={howToKey}
                                   className="tvw-howto-grid-cell"
                                   style={
                                     howToTagAccent
@@ -8089,21 +9013,22 @@ export const TradingVaultView: React.FC<{
                                       : undefined
                                   }
                                 >
-                                {(howToSection.id !== sec.id || item.tag) && (
+                                {(showSectionTabs || item.tag) && (
                                   <div className="tvw-task-tag-line">
-                                    {howToSection.id !== sec.id && (
-                                      <button
-                                        type="button"
-                                        className="tvw-child-origin-tag is-subfolder-tag"
-                                        style={{ '--child-accent': howToSection.color || '#a3e635' } as React.CSSProperties}
-                                        onClick={() => handleSelectLeftNode(activeSite.id, howToSection.id)}
-                                        title={`Apri ${howToSection.title}`}
-                                      >
-                                        <span className="tvw-child-origin-dot" />
-                                        {howToSection.title}
-                                        <span>{displayHowTos.filter(({ section }) => section.id === howToSection.id).length}</span>
-                                      </button>
-                                    )}
+                                    {showSectionTabs &&
+                                      linkedSecObjects.map((linkedSec) => (
+                                        <button
+                                          key={linkedSec.id}
+                                          type="button"
+                                          className={`tvw-child-origin-tag is-subfolder-tag ${linkedSec.id === sec.id ? 'is-current-scope' : ''}`}
+                                          style={{ '--child-accent': linkedSec.color || '#a3e635' } as React.CSSProperties}
+                                          onClick={() => handleSelectLeftNode(activeSite.id, linkedSec.id)}
+                                          title={`Apri ${linkedSec.title}`}
+                                        >
+                                          <span className="tvw-child-origin-dot" />
+                                          {linkedSec.title}
+                                        </button>
+                                      ))}
                                     {item.tag && (
                                       <button
                                         type="button"
@@ -8132,7 +9057,7 @@ export const TradingVaultView: React.FC<{
                                       aria-label={itemDone ? 'Segna da fare' : 'Segna completato'}
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        handleToggleHowToDone(howToSection.id, item.id, itemDone);
+                                        handleToggleHowToDone(ownerScopeId, item.id, itemDone);
                                       }}
                                     >
                                       <span className={`tvw-checkbox ${itemDone ? 'is-checked' : ''}`}>
@@ -8148,7 +9073,7 @@ export const TradingVaultView: React.FC<{
                                           value={item.title}
                                           onChange={(e) =>
                                             handleEditHowTo(
-                                              howToSection.id,
+                                              ownerScopeId,
                                               item.id,
                                               'title',
                                               e.target.value
@@ -8162,7 +9087,7 @@ export const TradingVaultView: React.FC<{
                                           value={item.command || ''}
                                           onChange={(e) =>
                                             handleEditHowTo(
-                                              howToSection.id,
+                                              ownerScopeId,
                                               item.id,
                                               'command',
                                               e.target.value
@@ -8176,7 +9101,7 @@ export const TradingVaultView: React.FC<{
                                           value={item.detail || ''}
                                           onChange={(e) =>
                                             handleEditHowTo(
-                                              howToSection.id,
+                                              ownerScopeId,
                                               item.id,
                                               'detail',
                                               e.target.value
@@ -8219,7 +9144,7 @@ export const TradingVaultView: React.FC<{
                                             {item.detail}
                                           </span>
                                         )}
-                                        {steps.length > 0 && (
+                                        {allSteps.length > 0 && (
                                           <span className="tvw-howto-step-cnt">
                                             {steps.length} step
                                           </span>
@@ -8240,6 +9165,19 @@ export const TradingVaultView: React.FC<{
                                     )}
 
                                     <div className="tvw-howto-actions">
+                                      <button
+                                        type="button"
+                                        className={`tvw-sec-act-btn is-sm ${
+                                          isLinkingThisHowTo ? 'is-open' : ''
+                                        }`}
+                                        title="Collega questo Come usarlo a più Sezioni, Card o Option"
+                                        onClick={() =>
+                                          setLinkingHowToKey(isLinkingThisHowTo ? null : howToKey)
+                                        }
+                                      >
+                                        <Link2 size={11} />
+                                        {linkedSectionIds.length > 1 && <span>{linkedSectionIds.length}</span>}
+                                      </button>
                                       <button
                                         type="button"
                                         className={`tvw-sec-act-btn is-sm ${
@@ -8264,7 +9202,7 @@ export const TradingVaultView: React.FC<{
                                         className={`tvw-sec-act-btn is-sm ${
                                           isAddingStepHere ? 'is-open' : ''
                                         }`}
-                                        title="Aggiungi un passaggio (multi-step)"
+                                        title="Aggiungi un passaggio (comune o specifico per sezione)"
                                         onClick={() => {
                                           setExpandedHowToIds((prev) => ({
                                             ...prev,
@@ -8275,6 +9213,7 @@ export const TradingVaultView: React.FC<{
                                           );
                                           setNewHowToStepText('');
                                           setNewHowToStepCmd('');
+                                          setNewHowToStepSectionId(linkedSectionIds.length > 1 ? sec.id : '');
                                         }}
                                       >
                                         <Plus size={11} /> Step
@@ -8303,7 +9242,7 @@ export const TradingVaultView: React.FC<{
                                         className="tvw-row-del-btn"
                                         title="Elimina azione"
                                         onClick={() =>
-                                          handleDeleteHowTo(howToSection.id, item.id)
+                                          handleDeleteHowTo(ownerScopeId, item.id)
                                         }
                                       >
                                         <Trash2 size={13} />
@@ -8331,10 +9270,27 @@ export const TradingVaultView: React.FC<{
                                     </div>
                                   </div>
 
+                                  {isLinkingThisHowTo &&
+                                    renderMultiSectionLinker(
+                                      linkedSectionIds,
+                                      (sid) =>
+                                        handleToggleHowToLinkedSection(
+                                          ownerScopeId,
+                                          item.id,
+                                          sid
+                                        ),
+                                      'Condividi questo Come usarlo su Sezioni / Card / Option',
+                                      () => setLinkingHowToKey(null)
+                                    )}
+
                                   {expanded &&
-                                    (steps.length > 0 || isAddingStepHere) && (
+                                    (allSteps.length > 0 || isAddingStepHere) && (
                                       <div className="tvw-howto-steps-wrap">
-                                        {steps.map((st, sIdx) => (
+                                        {steps.map((st, sIdx) => {
+                                          const stepScopeSec = st.sectionId
+                                            ? allSections.find((s) => s.id === st.sectionId)
+                                            : undefined;
+                                          return (
                                           <div
                                             key={st.id}
                                             className={`tvw-howto-step-row ${st.done ? 'is-done' : ''}`}
@@ -8345,7 +9301,7 @@ export const TradingVaultView: React.FC<{
                                               aria-label={st.done ? 'Segna passaggio da fare' : 'Segna passaggio completato'}
                                               onClick={(e) => {
                                                 e.stopPropagation();
-                                                handleToggleHowToStepDone(howToSection.id, item.id, st.id);
+                                                handleToggleHowToStepDone(ownerScopeId, item.id, st.id);
                                               }}
                                             >
                                               <span className={`tvw-checkbox is-sm ${st.done ? 'is-checked' : ''}`}>
@@ -8355,6 +9311,21 @@ export const TradingVaultView: React.FC<{
                                             <span className="tvw-howto-step-num">
                                               {sIdx + 1}
                                             </span>
+                                            {stepScopeSec && (
+                                              <button
+                                                type="button"
+                                                className="tvw-step-scope-pill"
+                                                style={{ '--scope-accent': stepScopeSec.color || '#38bdf8' } as React.CSSProperties}
+                                                title={`Passaggio specifico di ${stepScopeSec.title}`}
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleSelectLeftNode(activeSite.id, stepScopeSec.id);
+                                                }}
+                                              >
+                                                <span className="tvw-step-scope-dot" />
+                                                {stepScopeSec.title}
+                                              </button>
+                                            )}
                                             {isEditMode ? (
                                               <div className="tvw-howto-step-edit">
                                                 <input
@@ -8363,7 +9334,7 @@ export const TradingVaultView: React.FC<{
                                                   value={st.text}
                                                   onChange={(e) =>
                                                     handleEditHowToStep(
-                                                      howToSection.id,
+                                                      ownerScopeId,
                                                       item.id,
                                                       st.id,
                                                       'text',
@@ -8377,7 +9348,7 @@ export const TradingVaultView: React.FC<{
                                                   value={st.command || ''}
                                                   onChange={(e) =>
                                                     handleEditHowToStep(
-                                                      howToSection.id,
+                                                      ownerScopeId,
                                                       item.id,
                                                       st.id,
                                                       'command',
@@ -8446,7 +9417,7 @@ export const TradingVaultView: React.FC<{
                                                 title="Elimina passaggio"
                                                 onClick={() =>
                                                   handleDeleteHowToStep(
-                                                    howToSection.id,
+                                                    ownerScopeId,
                                                     item.id,
                                                     st.id
                                                   )
@@ -8456,18 +9427,53 @@ export const TradingVaultView: React.FC<{
                                               </button>
                                             </div>
                                           </div>
-                                        ))}
+                                          );
+                                        })}
+
+                                        {hiddenOtherStepsCount > 0 && (
+                                          <button
+                                            type="button"
+                                            className="tvw-step-other-toggle"
+                                            onClick={() =>
+                                              setShowAllStepsHowToIds((prev) => ({
+                                                ...prev,
+                                                [item.id]: !showAllStepsForItem,
+                                              }))
+                                            }
+                                          >
+                                            {showAllStepsForItem
+                                              ? 'Nascondi step di altre sezioni'
+                                              : `+ Mostra ${hiddenOtherStepsCount} step di altre sezioni collegate`}
+                                          </button>
+                                        )}
 
                                         {isAddingStepHere && (
                                           <form
                                             className="tvw-howto-step-add-form"
                                             onSubmit={(e) =>
-                                              handleAddHowToStep(e, howToSection.id, item.id)
+                                              handleAddHowToStep(e, ownerScopeId, item.id)
                                             }
                                           >
                                             <span className="tvw-howto-step-num is-new">
                                               {steps.length + 1}
                                             </span>
+                                            {linkedSecObjects.length > 1 && (
+                                              <select
+                                                className="tvw-step-scope-select"
+                                                value={newHowToStepSectionId}
+                                                onChange={(e) =>
+                                                  setNewHowToStepSectionId(e.target.value)
+                                                }
+                                                aria-label="Visibilità passaggio"
+                                              >
+                                                <option value="">Comune (tutte)</option>
+                                                {linkedSecObjects.map((ls) => (
+                                                  <option key={ls.id} value={ls.id}>
+                                                    Solo {ls.title}
+                                                  </option>
+                                                ))}
+                                              </select>
+                                            )}
                                             <input
                                               required
                                               type="text"
@@ -8874,6 +9880,19 @@ export const TradingVaultView: React.FC<{
             )}
             <button
               type="button"
+              className={`tvw-row-pin-btn ${site.dashboardPinned ? 'is-pinned' : ''}`}
+              aria-pressed={Boolean(site.dashboardPinned)}
+              aria-label={site.dashboardPinned ? `Rimuovi ${site.name} dalla Dashboard` : `Pinna ${site.name} nella Dashboard`}
+              title={site.dashboardPinned ? 'Pinnato nella Dashboard (clicca per rimuovere)' : 'Pinna nella Dashboard'}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggleSiteDashboardPin(site.id);
+              }}
+            >
+              <Pin size={12} />
+            </button>
+            <button
+              type="button"
               className={`tvw-row-edit-btn ${isSelected && isEditMode ? 'is-editing' : ''}`}
               title="Modifica direttamente nel Workbench"
               onClick={(e) => {
@@ -8980,6 +9999,20 @@ export const TradingVaultView: React.FC<{
 
                     <button
                       type="button"
+                      className={`tvw-tree-pin-btn ${folder.dashboardPinned ? 'is-pinned' : ''}`}
+                      aria-pressed={Boolean(folder.dashboardPinned)}
+                      title={folder.dashboardPinned ? `Sezione "${folder.title}" pinnata nella Dashboard (clicca per rimuovere)` : `Pinna sezione "${folder.title}" nella Dashboard`}
+                      aria-label={`Pinna ${folder.title} nella Dashboard`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSectionDashboardPin(site.id, folder.id);
+                      }}
+                    >
+                      <Pin size={11} />
+                    </button>
+
+                    <button
+                      type="button"
                       className="tvw-tree-add-sub-btn"
                       title={`Aggiungi Card dentro "${folder.title}"`}
                       onClick={(e) => {
@@ -9058,6 +10091,19 @@ export const TradingVaultView: React.FC<{
                               {isSelected && isEditMode && <button type="button" className="tvw-tree-subfolder-delete" aria-label={`Elimina Card ${sub.title}`} title={`Elimina Card ${sub.title}`} onClick={(event) => { event.stopPropagation(); handleDeleteSection(sub.id); }}><Trash2 size={12} /></button>}
                               <button
                                 type="button"
+                                className={`tvw-tree-pin-btn ${sub.dashboardPinned ? 'is-pinned' : ''}`}
+                                aria-pressed={Boolean(sub.dashboardPinned)}
+                                title={sub.dashboardPinned ? `Card "${sub.title}" pinnata nella Dashboard` : `Pinna Card "${sub.title}" nella Dashboard`}
+                                aria-label={`Pinna ${sub.title} nella Dashboard`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleSectionDashboardPin(site.id, sub.id);
+                                }}
+                              >
+                                <Pin size={10} />
+                              </button>
+                              <button
+                                type="button"
                                 className="tvw-tree-add-sub-btn is-option-add"
                                 title={`Aggiungi Card/Option dentro "${sub.title}"`}
                                 aria-label={`Aggiungi Card/Option dentro ${sub.title}`}
@@ -9100,6 +10146,19 @@ export const TradingVaultView: React.FC<{
                                         false,
                                         (next) => handleSetSectionProgressStatus(site.id, opt.id, next)
                                       )}
+                                      <button
+                                        type="button"
+                                        className={`tvw-tree-pin-btn ${opt.dashboardPinned ? 'is-pinned' : ''}`}
+                                        aria-pressed={Boolean(opt.dashboardPinned)}
+                                        title={opt.dashboardPinned ? `"${opt.title}" pinnata nella Dashboard` : `Pinna "${opt.title}" nella Dashboard`}
+                                        aria-label={`Pinna ${opt.title} nella Dashboard`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleToggleSectionDashboardPin(site.id, opt.id);
+                                        }}
+                                      >
+                                        <Pin size={10} />
+                                      </button>
                                       {isSelected && isEditMode && <span className="tvw-tree-reorder" onClick={(event) => event.stopPropagation()}>
                                         <button type="button" disabled={optIndex === 0} aria-label={`Sposta ${opt.title} su`} title={`Sposta ${opt.title} su`} onClick={() => moveSiblingFolder(site.id, opt.id, -1)}>↑</button>
                                         <button type="button" disabled={optIndex === grandChildren.length - 1} aria-label={`Sposta ${opt.title} giù`} title={`Sposta ${opt.title} giù`} onClick={() => moveSiblingFolder(site.id, opt.id, 1)}>↓</button>
@@ -9602,6 +10661,44 @@ export const TradingVaultView: React.FC<{
                             </span>
                           </button>
                         ))}
+
+                      {(() => {
+                        const pinTargetSection = !isOverviewSelected && selectedHeaderSection ? selectedHeaderSection : null;
+                        const isPinnedNow = pinTargetSection
+                          ? Boolean(pinTargetSection.dashboardPinned)
+                          : Boolean(activeSite.dashboardPinned);
+                        const pinLabel = pinTargetSection
+                          ? isPinnedNow
+                            ? 'Sez. Pinnata'
+                            : 'Pin Sezione'
+                          : isPinnedNow
+                            ? 'Pinnato'
+                            : 'Pin Dashboard';
+                        return (
+                          <button
+                            type="button"
+                            className={`tvw-hero-pin-btn ${isPinnedNow ? 'is-pinned' : ''}`}
+                            aria-pressed={isPinnedNow}
+                            title={
+                              pinTargetSection
+                                ? isPinnedNow
+                                  ? `Rimuovi sezione "${pinTargetSection.title}" dalla Dashboard`
+                                  : `Pinna sezione "${pinTargetSection.title}" nella Dashboard`
+                                : isPinnedNow
+                                  ? `Rimuovi "${activeSite.name}" dalla Dashboard`
+                                  : `Pinna "${activeSite.name}" nella Dashboard`
+                            }
+                            onClick={() =>
+                              pinTargetSection
+                                ? handleToggleSectionDashboardPin(activeSite.id, pinTargetSection.id)
+                                : handleToggleSiteDashboardPin(activeSite.id)
+                            }
+                          >
+                            <Pin size={14} />
+                            <span>{pinLabel}</span>
+                          </button>
+                        );
+                      })()}
 
                       <button
                         type="button"
@@ -10160,12 +11257,23 @@ export const TradingVaultView: React.FC<{
                       innerSize={innerSize}
                       parentSize={parentSize}
                       tracePosition={coversTracePosition}
+                      traceStyle={coversTraceStyle}
+                      diagramViewMode={diagramViewMode}
+                      onChangeDiagramViewMode={handleChangeDiagramViewMode}
                       onChangeInnerSize={(inner) => updatePref({ inner })}
                       onChangeParentSize={(parent) => updatePref({ parent })}
                       onChangeTracePosition={(pos) => {
                         setCoversTracePosition(pos);
                         try {
                           localStorage.setItem('orbit777-covers-trace-pos', pos);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      onChangeTraceStyle={(nextStyle) => {
+                        setCoversTraceStyle(nextStyle);
+                        try {
+                          localStorage.setItem('orbit777-covers-trace-style', nextStyle);
                         } catch {
                           // ignore
                         }
@@ -11129,6 +12237,16 @@ export const TradingVaultView: React.FC<{
                             renderPinnedOriginPill('overview', activeSite.entryType === 'project' ? 'Project' : 'Website', activeSite.color, getCardLockMode('overview', 'howto'))}
                         </div>
                         <div className="tvw-step-row-actions">
+                          {duplicateHowToExtraCount > 0 && (
+                            <button
+                              type="button"
+                              className="tvw-merge-dups-btn"
+                              title="Unisci automaticamente i Come usarlo duplicati in una sola card condivisa con step comuni e specifici per sezione"
+                              onClick={handleMergeDuplicateHowTos}
+                            >
+                              <Layers size={12} /> Unisci duplicati ({duplicateHowToExtraCount})
+                            </button>
+                          )}
                           <button type="button" className="tvw-sec-act-btn is-sm" onClick={() => {
                             setOverviewHowToOpen(true);
                             setOverviewHowToAdding((v) => !v);
@@ -11140,11 +12258,6 @@ export const TradingVaultView: React.FC<{
                         {overviewHowToAdding && (
                           <form className="tvw-companion-add-box tvw-overview-howto-form" onSubmit={handleAddOverviewHowTo}>
                             <div className="tvw-howto-add-grid is-with-sec">
-                            <select value={overviewHowToSectionId} onChange={(e) => setOverviewHowToSectionId(e.target.value)} aria-label="Dove salvare Come usarlo">
-                              <option value="">Website / Overview</option>
-                              {activeSite.sections.slice(1).map((sec) => <option key={sec.id} value={sec.id}>{sec.title}</option>)}
-                              {activeSite.sections[0] && <option value={activeSite.sections[0].id}>{activeSite.sections[0].title}</option>}
-                            </select>
                             <input required value={newHowToTitle} onChange={(e) => setNewHowToTitle(e.target.value)} placeholder="Cosa fare (titolo) *" />
                             <input value={newHowToCommand} onChange={(e) => setNewHowToCommand(e.target.value)} placeholder="Comando (opzionale)" />
                             <input value={newHowToDetail} onChange={(e) => setNewHowToDetail(e.target.value)} placeholder="Note / descrizione (opzionale)" />
@@ -11157,20 +12270,37 @@ export const TradingVaultView: React.FC<{
                             )}
                             <div className="tvw-howto-form-btns">
                               <button type="submit" className="tvw-btn-outline"><Check size={12} /> Salva</button>
-                              <button type="button" className="tvw-icon-btn" aria-label="Annulla" onClick={() => setOverviewHowToAdding(false)}><X size={13} /></button>
+                              <button type="button" className="tvw-icon-btn" aria-label="Annulla" onClick={() => { setOverviewHowToAdding(false); setOverviewHowToTargetIds([]); }}><X size={13} /></button>
                             </div>
                             </div>
+                            {renderMultiSectionLinker(
+                              overviewHowToTargetIds,
+                              (sid) =>
+                                setOverviewHowToTargetIds((prev) =>
+                                  prev.includes(sid) ? prev.filter((id) => id !== sid) : [...prev, sid]
+                                ),
+                              'Collega a una o più Sezioni / Card / Option (vuoto = Overview)'
+                            )}
                           </form>
                         )}
-                        {([{ id: '__overview__', title: 'Website / Overview', color: activeSite.color, howTos: activeSite.overviewHowTos || [] }, ...(activeSite.sections || [])]).map((sec) => {
-                          return (sec.howTos || []).length > 0 && (
-                          <div key={sec.id} className="tvw-overview-howto-group">
-                            {(sec.howTos || []).map((item) => {
+                        {allSiteHowToRecords.length > 0 && (
+                          <div className="tvw-overview-howto-group">
+                            {allSiteHowToRecords.map(({ item, ownerScopeId, linkedSectionIds }) => {
                               const steps = item.steps || [];
-                              const howToKey = `${sec.id}::${item.id}`;
-                              const howToTasks = (sec.id === '__overview__' ? activeSite.overviewHowToTasks || [] : activeSite.sections.find((section) => section.id === sec.id)?.tasks || []).filter((task) => task.howToId === item.id);
+                              const howToKey = `${ownerScopeId}::${item.id}`;
+                              const linkedSecObjects = linkedSectionIds
+                                .map((id) => (activeSite.sections || []).find((s) => s.id === id))
+                                .filter((s): s is TradingSectionItem => Boolean(s));
+                              const primarySecStub =
+                                linkedSecObjects[0] || {
+                                  id: '__overview__',
+                                  title: 'Website / Overview',
+                                  color: activeSite.color,
+                                };
+                              const howToTasks = allSiteTasks.filter((task) => task.howToId === item.id);
                               const isAddingOverviewStep = addingStepForHowToKey === howToKey;
                               const isAddingOverviewTask = addingTaskForHowToKey === howToKey;
+                              const isLinkingOverviewHowTo = linkingHowToKey === howToKey;
                               const expanded = isHowToExpanded(item, howToTasks.length) || isAddingOverviewStep || isAddingOverviewTask;
                               const itemDone = isHowToItemDone(item, howToTasks);
                               const overviewHowToTabAccent = item.tag
@@ -11182,15 +12312,35 @@ export const TradingVaultView: React.FC<{
                                           item.tag?.toLocaleLowerCase()
                                       )?.color
                                   )
-                                : sec.color || '#a3e635';
+                                : primarySecStub.color || '#a3e635';
                               return (
                                 <div
-                                  key={item.id}
+                                  key={howToKey}
                                   className="tvw-howto-grid-cell"
                                   style={{ '--folder-tab-accent': overviewHowToTabAccent } as React.CSSProperties}
                                 >
                                 <div className="tvw-task-tag-line">
-                                  {renderOverviewFolderTagChips(sec)}
+                                  {linkedSecObjects.length > 0 ? (
+                                    linkedSecObjects.map((linkedSec) => (
+                                      <button
+                                        key={linkedSec.id}
+                                        type="button"
+                                        className="tvw-child-origin-tag is-subfolder-tag"
+                                        style={{ '--child-accent': linkedSec.color || '#a3e635' } as React.CSSProperties}
+                                        onClick={() => handleSelectLeftNode(activeSite.id, linkedSec.id)}
+                                        title={`Apri ${linkedSec.title}`}
+                                      >
+                                        <span className="tvw-child-origin-dot" />
+                                        {linkedSec.title}
+                                      </button>
+                                    ))
+                                  ) : (
+                                    renderOverviewFolderTagChips({
+                                      id: '__overview__',
+                                      title: 'Website / Overview',
+                                      color: activeSite.color,
+                                    })
+                                  )}
                                   {item.tag && (
                                     <button
                                       type="button"
@@ -11212,7 +12362,7 @@ export const TradingVaultView: React.FC<{
                                       aria-label={itemDone ? 'Segna da fare' : 'Segna completato'}
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        handleToggleHowToDone(sec.id, item.id, itemDone);
+                                        handleToggleHowToDone(ownerScopeId, item.id, itemDone);
                                       }}
                                     >
                                       <span className={`tvw-checkbox ${itemDone ? 'is-checked' : ''}`}>
@@ -11220,9 +12370,9 @@ export const TradingVaultView: React.FC<{
                                       </span>
                                     </button>
                                     {isEditMode ? <div className="tvw-howto-edit-row">
-                                      <input className="tvw-direct-input" value={item.title} onChange={(e) => handleEditHowTo(sec.id, item.id, 'title', e.target.value)} aria-label="Titolo Come usarlo" />
-                                      <input className="tvw-direct-input" value={item.command || ''} onChange={(e) => handleEditHowTo(sec.id, item.id, 'command', e.target.value)} aria-label="Comando Come usarlo" placeholder="Comando" />
-                                      <input className="tvw-direct-input" value={item.detail || ''} onChange={(e) => handleEditHowTo(sec.id, item.id, 'detail', e.target.value)} aria-label="Note Come usarlo" placeholder="Note" />
+                                      <input className="tvw-direct-input" value={item.title} onChange={(e) => handleEditHowTo(ownerScopeId, item.id, 'title', e.target.value)} aria-label="Titolo Come usarlo" />
+                                      <input className="tvw-direct-input" value={item.command || ''} onChange={(e) => handleEditHowTo(ownerScopeId, item.id, 'command', e.target.value)} aria-label="Comando Come usarlo" placeholder="Comando" />
+                                      <input className="tvw-direct-input" value={item.detail || ''} onChange={(e) => handleEditHowTo(ownerScopeId, item.id, 'detail', e.target.value)} aria-label="Note Come usarlo" placeholder="Note" />
                                     </div> : <div className="tvw-howto-content" onClick={() => setExpandedHowToIds((prev) => ({ ...prev, [item.id]: !expanded }))} onDoubleClick={() => setIsEditMode(true)}>
                                       <span className="tvw-howto-title">{item.title}</span>
                                       {item.command && <button type="button" className="tvw-howto-cmd" title="Copia comando"
@@ -11230,6 +12380,15 @@ export const TradingVaultView: React.FC<{
                                       {item.detail && <span className="tvw-howto-detail">{item.detail}</span>}
                                     </div>}
                                     <div className="tvw-howto-actions">
+                                      <button
+                                        type="button"
+                                        className={`tvw-sec-act-btn is-sm ${isLinkingOverviewHowTo ? 'is-open' : ''}`}
+                                        title="Collega questo Come usarlo a più Sezioni, Card o Option"
+                                        onClick={() => setLinkingHowToKey(isLinkingOverviewHowTo ? null : howToKey)}
+                                      >
+                                        <Link2 size={11} />
+                                        {linkedSectionIds.length > 1 && <span>{linkedSectionIds.length}</span>}
+                                      </button>
                                       <button type="button" className="tvw-sec-act-btn is-sm" onClick={() => {
                                         setExpandedHowToIds((prev) => ({ ...prev, [item.id]: true }));
                                         setAddingTaskForHowToKey(isAddingOverviewTask ? null : howToKey);
@@ -11240,17 +12399,17 @@ export const TradingVaultView: React.FC<{
                                         setAddingStepForHowToKey(isAddingOverviewStep ? null : howToKey);
                                         setNewHowToStepText('');
                                         setNewHowToStepCmd('');
+                                        setNewHowToStepSectionId('');
                                       }}><Plus size={11} /> Step</button>
                                       <button type="button" className={`tvw-ai-copy-btn ${copiedHowToId === item.id ? 'is-copied' : ''}`}
                                         title="Copia comando o sequenza" onClick={() => handleCopyHowTo(item)}>
                                         {copiedHowToId === item.id ? <Check size={11} /> : <Copy size={11} />}
                                         <span>{copiedHowToId === item.id ? 'Copiato' : 'Copia'}</span>
                                       </button>
-                                      {sec.id === '__overview__' ? <button type="button" className="tvw-row-del-btn" title="Elimina Come usarlo"
-                                        onClick={() => updateActiveSite((site) => ({ ...site, overviewHowTos: (site.overviewHowTos || []).filter((entry) => entry.id !== item.id) }), 'Come usarlo eliminato')}>
+                                      <button type="button" className="tvw-row-del-btn" title="Elimina Come usarlo"
+                                        onClick={() => handleDeleteHowTo(ownerScopeId, item.id)}>
                                         <Trash2 size={12} />
-                                      </button> : <button type="button" className="tvw-row-edit-btn" title={`Apri ${sec.title} per modificare`}
-                                        onClick={() => handleSelectLeftNode(activeSite.id, sec.id)}><ExternalLink size={12} /></button>}
+                                      </button>
                                       <button
                                         type="button"
                                         className={`tvw-task-folder-toggle ${(steps.length > 0 || howToTasks.length > 0 || isAddingOverviewStep || isAddingOverviewTask) && expanded ? 'is-open' : ''}`}
@@ -11268,15 +12427,32 @@ export const TradingVaultView: React.FC<{
                                       </button>
                                     </div>
                                   </div>
+                                  {isLinkingOverviewHowTo &&
+                                    renderMultiSectionLinker(
+                                      linkedSectionIds,
+                                      (sid) =>
+                                        handleToggleHowToLinkedSection(
+                                          ownerScopeId,
+                                          item.id,
+                                          sid
+                                        ),
+                                      'Condividi questo Come usarlo su Sezioni / Card / Option',
+                                      () => setLinkingHowToKey(null)
+                                    )}
                                   {expanded && (steps.length > 0 || isAddingOverviewStep) && <div className="tvw-howto-steps-wrap">
-                                    {steps.map((step, index) => <div key={step.id} className={`tvw-howto-step-row ${step.done ? 'is-done' : ''}`}>
+                                    {steps.map((step, index) => {
+                                      const stepScopeSec = step.sectionId
+                                        ? (activeSite.sections || []).find((s) => s.id === step.sectionId)
+                                        : undefined;
+                                      return (
+                                      <div key={step.id} className={`tvw-howto-step-row ${step.done ? 'is-done' : ''}`}>
                                       <button
                                         type="button"
                                         className="tvw-checkbox-btn"
                                         aria-label={step.done ? 'Segna passaggio da fare' : 'Segna passaggio completato'}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          handleToggleHowToStepDone(sec.id, item.id, step.id);
+                                          handleToggleHowToStepDone(ownerScopeId, item.id, step.id);
                                         }}
                                       >
                                         <span className={`tvw-checkbox is-sm ${step.done ? 'is-checked' : ''}`}>
@@ -11284,22 +12460,59 @@ export const TradingVaultView: React.FC<{
                                         </span>
                                       </button>
                                       <span className="tvw-howto-step-num">{index + 1}</span>
+                                      {stepScopeSec && (
+                                        <button
+                                          type="button"
+                                          className="tvw-step-scope-pill"
+                                          style={{ '--scope-accent': stepScopeSec.color || '#38bdf8' } as React.CSSProperties}
+                                          title={`Passaggio specifico di ${stepScopeSec.title}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleSelectLeftNode(activeSite.id, stepScopeSec.id);
+                                          }}
+                                        >
+                                          <span className="tvw-step-scope-dot" />
+                                          {stepScopeSec.title}
+                                        </button>
+                                      )}
                                       {isEditMode ? <div className="tvw-howto-step-edit">
-                                        <input className="tvw-direct-input" value={step.text} onChange={(e) => handleEditHowToStep(sec.id, item.id, step.id, 'text', e.target.value)} aria-label="Testo passaggio" />
-                                        <input className="tvw-direct-input" value={step.command || ''} onChange={(e) => handleEditHowToStep(sec.id, item.id, step.id, 'command', e.target.value)} aria-label="Comando passaggio" placeholder="Comando" />
+                                        <input className="tvw-direct-input" value={step.text} onChange={(e) => handleEditHowToStep(ownerScopeId, item.id, step.id, 'text', e.target.value)} aria-label="Testo passaggio" />
+                                        <input className="tvw-direct-input" value={step.command || ''} onChange={(e) => handleEditHowToStep(ownerScopeId, item.id, step.id, 'command', e.target.value)} aria-label="Comando passaggio" placeholder="Comando" />
                                       </div> : <div className="tvw-howto-step-content">
                                         <span className="tvw-howto-step-text">{step.text}</span>
                                         {step.command && <button type="button" className="tvw-howto-cmd" title="Copia comando"
                                           onClick={() => handleCopySnippet(step.id, step.command!)}><code>{step.command}</code></button>}
                                       </div>}
-                                      <button type="button" className={`tvw-ai-copy-btn ${copiedHowToId === step.id ? 'is-copied' : ''}`}
-                                        title={step.command?.trim() ? 'Copia comando' : 'Copia passaggio'}
-                                        onClick={() => handleCopySnippet(step.id, step.command?.trim() || step.text)}>
-                                        {copiedHowToId === step.id ? <Check size={11} /> : <Copy size={11} />}
-                                        <span>{copiedHowToId === step.id ? 'Copiato' : 'Copia'}</span>
-                                      </button>
-                                    </div>)}
-                                    {isAddingOverviewStep && <form className="tvw-howto-step-add-form" onSubmit={(e) => sec.id === '__overview__' ? handleAddOverviewHowToStep(e, item.id) : handleAddHowToStep(e, sec.id, item.id)}>
+                                      <div className="tvw-howto-actions">
+                                        <button type="button" className={`tvw-ai-copy-btn ${copiedHowToId === step.id ? 'is-copied' : ''}`}
+                                          title={step.command?.trim() ? 'Copia comando' : 'Copia passaggio'}
+                                          onClick={() => handleCopySnippet(step.id, step.command?.trim() || step.text)}>
+                                          {copiedHowToId === step.id ? <Check size={11} /> : <Copy size={11} />}
+                                          <span>{copiedHowToId === step.id ? 'Copiato' : 'Copia'}</span>
+                                        </button>
+                                        <button type="button" className="tvw-row-del-btn" title="Elimina passaggio"
+                                          onClick={() => handleDeleteHowToStep(ownerScopeId, item.id, step.id)}>
+                                          <Trash2 size={12} />
+                                        </button>
+                                      </div>
+                                    </div>);
+                                    })}
+                                    {isAddingOverviewStep && <form className="tvw-howto-step-add-form" onSubmit={(e) => handleAddHowToStep(e, ownerScopeId, item.id)}>
+                                      {linkedSecObjects.length > 1 && (
+                                        <select
+                                          className="tvw-step-scope-select"
+                                          value={newHowToStepSectionId}
+                                          onChange={(e) => setNewHowToStepSectionId(e.target.value)}
+                                          aria-label="Visibilità passaggio"
+                                        >
+                                          <option value="">Comune (tutte)</option>
+                                          {linkedSecObjects.map((ls) => (
+                                            <option key={ls.id} value={ls.id}>
+                                              Solo {ls.title}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      )}
                                       <input required value={newHowToStepText} onChange={(e) => setNewHowToStepText(e.target.value)} placeholder="Descrivi il passaggio..." />
                                       <input value={newHowToStepCmd} onChange={(e) => setNewHowToStepCmd(e.target.value)} placeholder="Comando (opzionale)" />
                                       <button type="submit" className="tvw-btn-outline is-xs"><Check size={12} /> Salva</button>
@@ -11307,13 +12520,15 @@ export const TradingVaultView: React.FC<{
                                   </div>}
                                   {expanded && (howToTasks.length > 0 || isAddingOverviewTask) && <div className="tvw-howto-tasks-wrap">
                                     {howToTasks.length > 0 && <div className="tvw-howto-tasks-head"><span className="tvw-howto-tasks-label"><Check size={11} /> TASK ({howToTasks.filter((task) => task.done).length}/{howToTasks.length})</span></div>}
-                                    {isAddingOverviewTask && <form className="tvw-quick-bar" onSubmit={(e) => handleAddTask(e, sec.id, item.id)}>
+                                    {isAddingOverviewTask && <form className="tvw-quick-bar" onSubmit={(e) => handleAddTask(e, ownerScopeId, item.id)}>
                                       <input required value={newHowToTaskText} onChange={(e) => setNewHowToTaskText(e.target.value)} placeholder={`Nuova task per "${item.title}"...`} />
                                       {renderNewTaskTag()}
                                       <button type="submit" className="tvw-btn-outline"><Plus size={12} /> Aggiungi Task</button>
                                       <button type="button" className="tvw-icon-btn" aria-label="Chiudi" onClick={() => setAddingTaskForHowToKey(null)}><X size={12} /></button>
                                     </form>}
-                                    {howToTasks.map((task) => sec.id !== '__overview__' ? renderSectionTaskCard(sec as TradingSectionItem, task) : <div key={task.id} className="tvw-overview-howto-task-block">
+                                    {howToTasks.map((task) => {
+                                      const owningSec = (activeSite.sections || []).find((s) => (s.tasks || []).some((t) => t.id === task.id));
+                                      return owningSec ? renderSectionTaskCard(owningSec, task) : <div key={task.id} className="tvw-overview-howto-task-block">
                                       <div className={`tvw-howto-step-row ${task.done ? 'is-done' : ''}`}>
                                         <button
                                           type="button"
@@ -11397,14 +12612,14 @@ export const TradingVaultView: React.FC<{
                                           ))}
                                         </div>
                                       )}
-                                    </div>)}
+                                    </div>; })}
                                   </div>}
                                 </div>
                                 </div>
                               );
                             })}
                           </div>
-                        ); })}
+                        )}
                       </div>}
                     </section>
                   )}
@@ -11444,7 +12659,10 @@ export const TradingVaultView: React.FC<{
                           <button
                             type="button"
                             className="tvw-icon-btn"
-                            onClick={() => setAddCompanionTarget(null)}
+                            onClick={() => {
+                              setAddCompanionTarget(null);
+                              setCompanionLinkedSectionIds([]);
+                            }}
                             aria-label="Chiudi"
                           >
                             <X size={13} />
@@ -11546,6 +12764,17 @@ export const TradingVaultView: React.FC<{
                             />
                           </div>
                         )}
+                        {orderedSiteSectionsFlat.length > 0 &&
+                          renderMultiSectionLinker(
+                            companionLinkedSectionIds,
+                            (sid) =>
+                              setCompanionLinkedSectionIds((prev) =>
+                                prev.includes(sid)
+                                  ? prev.filter((id) => id !== sid)
+                                  : [...prev, sid]
+                              ),
+                            'Collega subito a sezioni / card / opzioni'
+                          )}
                         <ResourceTagComposer value={companionTagsDraft} onChange={setCompanionTagsDraft} catalog={projectTaskTags} />
                       </form>
                     );
