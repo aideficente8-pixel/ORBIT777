@@ -6748,14 +6748,18 @@ html[data-orbit-theme='cobalt'] .op2-planet-pct {
 /* ── Resource Hub: Discovery Catalog filters & Verified vs Candidate metadata ── */
 .rhp-discovery-filters {
   display: flex;
+  flex: 1 0 100%;
+  width: 100%;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 6px 0 4px;
+  padding: 2px 0 2px;
 }
 
 .rhp-discovery-select {
   height: 28px;
+  max-width: 100%;
   padding: 0 24px 0 10px;
   border-radius: 999px;
   border: 1px solid rgba(148, 163, 184, 0.28);
