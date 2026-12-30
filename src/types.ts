@@ -101,7 +101,18 @@ export interface StudioProjectData {
   }[];
 }
 
+export interface ResourceDiscoveryMeta {
+  category: string;
+  suggestedProjects: string[];
+  utilityScore: number | null;
+  compatibility: string;
+  installation: string;
+  process: string;
+  output: string;
+}
+
 export interface CatalogResource {
+  discovery?: ResourceDiscoveryMeta;
   id: string;
   name: string;
   description: string;
