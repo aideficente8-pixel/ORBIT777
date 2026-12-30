@@ -8,7 +8,7 @@ import {
 import '../styles/overview-builder.css';
 
 type BuilderTemplate = { id: string; name: string; layout: OverviewBuilderLayout; createdAt: string };
-const CARD_ABBREVIATIONS: Record<BuilderCardId, string> = { covers: 'Cop', howto: 'C U', funzionamento: 'Fun', tasks: 'Tsk', resources: 'Ris', notes: 'Not', 'ai-mcp': 'MCP' };
+const CARD_ABBREVIATIONS: Record<BuilderCardId, string> = { covers: 'Cop', 'usato-per': 'Uso', howto: 'Cmd', funzionamento: 'Fun', tasks: 'Tsk', resources: 'Ris', notes: 'Not', 'ai-mcp': 'MCP' };
 const isCardVisibleInScope = (id: BuilderCardId, scope: string, _entryType: TradingVaultEntryType) => {
   if (id === 'ai-mcp') return scope === 'overview';
   return true;

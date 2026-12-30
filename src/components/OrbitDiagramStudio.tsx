@@ -1,36 +1,38 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Controls,
+  EdgeLabelRenderer,
   Handle,
   MarkerType,
-  NodeToolbar,
   Position,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
   type Edge,
+  type EdgeProps,
   type Node,
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { NativeModalDialog } from './NativeModalDialog';
 import {
-  ArrowDownRight,
   BookOpen,
   Check,
   CheckCircle2,
   Circle,
   Copy,
+  Cpu,
   ExternalLink,
   Folder,
   ImagePlus,
   Layers,
-  LayoutGrid,
   Link2,
   Maximize2,
+  Pencil,
+  Plus,
   RefreshCw,
-  Sparkles,
   StickyNote,
+  Trash2,
   Workflow,
   X,
 } from 'lucide-react';
@@ -41,7 +43,9 @@ import {
   getSectionLevelLabel,
   getWorkingsItems,
   resolveSectionProgressStatus,
+  type BuilderCardId,
   type BuilderCardWidth,
+  type OverviewBuilderLayout,
   type ProgressVisualStatus,
   type TradingChecklistItem,
   type TradingCompanionSite,
@@ -61,12 +65,15 @@ export interface OrbitDiagramStudioProps {
   section?: TradingSectionItem | null;
   innerSize?: BuilderCardWidth;
   parentSize?: BuilderCardWidth;
+  coversSpanWidth?: BuilderCardWidth;
   tracePosition: OrbitTracePosition;
   traceStyle: OrbitTraceStyle;
   viewMode: OrbitDiagramViewMode;
   onChangeViewMode: (mode: OrbitDiagramViewMode) => void;
   optionMultiSelectMode?: boolean;
   selectedOptionIds?: string[];
+  selectedResourceKey?: string | null;
+  onSelectResourceKey?: (key: string | null) => void;
   onSelectMadre?: () => void;
   onToggleOption?: (optionSectionId: string) => void;
   onSelectSection: (sectionId: string) => void;
@@ -200,7 +207,7 @@ function getDomainLabel(url?: string): string {
 type OptionCategoryKey = 'tasks' | 'notes' | 'howto' | 'resources' | 'funzionamento';
 
 interface OptionInspectorPayload {
-  cardKey: OptionCategoryKey;
+  cardKey: BlueprintOptionCardKey;
   title: string;
   accent: string;
   countLabel: string;
@@ -230,6 +237,7 @@ interface CoverNodeData extends Record<string, unknown> {
   subCount: number;
   isSelected: boolean;
   isDimmed: boolean;
+  isHoverFocus?: boolean;
   onClickCard: () => void;
   onCycleStatus?: () => void;
   onUploadCover?: () => void;
@@ -245,6 +253,7 @@ interface ResourceNodeData extends Record<string, unknown> {
   domain: string;
   isSelected: boolean;
   isDimmed: boolean;
+  isHoverFocus?: boolean;
   onToggleSelect: () => void;
 }
 
@@ -286,12 +295,6 @@ interface ResourceDetailCardData extends Record<string, unknown> {
   onClose?: () => void;
 }
 
-interface OptionsHubData extends Record<string, unknown> {
-  scopeTitle: string;
-  totalItems: number;
-  activeCategories: number;
-}
-
 interface BlueprintOptionRow {
   id: string;
   label: string;
@@ -300,36 +303,144 @@ interface BlueprintOptionRow {
   href?: string;
 }
 
-interface BlueprintOptionCardData extends Record<string, unknown> {
-  cardKey: 'tasks' | 'notes' | 'howto' | 'resources' | 'funzionamento';
-  cardWidth: number;
-  scopeTitle: string;
-  title: string;
-  accent: string;
-  countLabel: string;
-  totalCount: number;
-  summaryLine: string;
-  rows: BlueprintOptionRow[];
-  onJump: () => void;
+type BlueprintOptionCardKey =
+  | 'usato-per'
+  | 'tasks'
+  | 'notes'
+  | 'howto'
+  | 'resources'
+  | 'funzionamento'
+  | 'ai-mcp';
+
+function computeScopeOptionData(
+  site: TradingVaultSite,
+  section: TradingSectionItem | null,
+  optionMultiSelectMode = false,
+  selectedOptionIds: string[] = []
+) {
+  const allSections = site.sections || [];
+  const isFiltered = optionMultiSelectMode && selectedOptionIds.length > 0;
+  let scopeSections: TradingSectionItem[] = [];
+  if (section) {
+    if (isFiltered) {
+      const picked = allSections.filter((s) => selectedOptionIds.includes(s.id));
+      scopeSections = [
+        ...picked,
+        ...picked.flatMap((p) => collectDescendants(p.id, allSections)),
+      ];
+    } else {
+      scopeSections = [section, ...collectDescendants(section.id, allSections)];
+    }
+  } else {
+    scopeSections = allSections;
+  }
+
+  const scopeIds = new Set(scopeSections.map((s) => s.id));
+
+  const tasks: TradingChecklistItem[] = section
+    ? scopeSections.flatMap((s) => s.tasks || [])
+    : [
+        ...(site.generalTasks || []),
+        ...(site.checklist || []),
+        ...allSections.flatMap((s) => s.tasks || []),
+      ];
+
+  const notes: TradingNoteItem[] = section
+    ? (site.notes || []).filter((n) => n.sectionId && scopeIds.has(n.sectionId))
+    : site.notes || [];
+
+  const howToSeen = new Set<string>();
+  const howTos: TradingSectionHowToItem[] = [];
+  const pushHowTo = (h: TradingSectionHowToItem) => {
+    if (!h || howToSeen.has(h.id)) return;
+    howToSeen.add(h.id);
+    howTos.push(h);
+  };
+  if (section) {
+    for (const s of scopeSections) {
+      for (const h of s.howTos || []) pushHowTo(h);
+    }
+    for (const h of site.overviewHowTos || []) {
+      if (h.linkedSectionIds?.some((sid) => scopeIds.has(sid))) pushHowTo(h);
+    }
+  } else {
+    for (const h of site.overviewHowTos || []) pushHowTo(h);
+    for (const s of allSections) {
+      for (const h of s.howTos || []) pushHowTo(h);
+    }
+  }
+
+  const resSeen = new Set<string>();
+  const resources: TradingCompanionSite[] = [];
+  const pushRes = (r?: TradingCompanionSite | null) => {
+    if (!r) return;
+    const key = normalizeResKey(r);
+    if (!key || resSeen.has(key)) return;
+    resSeen.add(key);
+    resources.push(r);
+  };
+  if (section) {
+    for (const s of scopeSections) {
+      for (const r of collectDirectResources(s)) pushRes(r);
+    }
+    for (const r of site.companions || []) {
+      if (r.linkedSectionIds?.some((sid) => scopeIds.has(sid))) pushRes(r);
+    }
+  } else {
+    for (const r of site.companions || []) pushRes(r);
+    for (const s of allSections) {
+      for (const r of collectDirectResources(s)) pushRes(r);
+    }
+  }
+
+  const workings: TradingWorkingsItem[] = section
+    ? scopeSections.flatMap((s) => getWorkingsItems(s.workings))
+    : [...getWorkingsItems(site.workings), ...allSections.flatMap((s) => getWorkingsItems(s.workings))];
+
+  return { tasks, notes, howTos, resources, workings };
 }
 
-const CoverSpatialNode = memo(({ data, selected }: NodeProps<Node<CoverNodeData>>) => {
-  const [hovered, setHovered] = useState(false);
-  const showTooltip = hovered || selected;
+interface DiagramHoverContextValue {
+  hoveredNodeId: string | null;
+  connectedNodeIds: Set<string>;
+  onHoverEnter: (id: string) => void;
+  onHoverLeave: (id: string) => void;
+}
+
+const EMPTY_HOVER_SET = new Set<string>();
+const DiagramHoverContext = createContext<DiagramHoverContextValue>({
+  hoveredNodeId: null,
+  connectedNodeIds: EMPTY_HOVER_SET,
+  onHoverEnter: () => {},
+  onHoverLeave: () => {},
+});
+
+const CoverSpatialNode = memo(({ id, data }: NodeProps<Node<CoverNodeData>>) => {
+  const hoverCtx = useContext(DiagramHoverContext);
+  const isHoverActive = Boolean(hoverCtx.hoveredNodeId);
+  const isHoverSelf = hoverCtx.hoveredNodeId === id;
+  const isHoverConnected = isHoverActive && hoverCtx.connectedNodeIds.has(id);
+  const isHoverFocus = isHoverConnected && !isHoverSelf;
+  const isHoverDimmed = isHoverActive && !isHoverConnected;
 
   return (
     <div
-      className={`ods-cover-node ${data.isMadre ? 'is-madre' : 'is-child'} ${
-        data.isSelected ? 'is-option-selected' : ''
-      } ${data.isDimmed ? 'is-dimmed' : ''}`}
+      className={`ocv-float-card ods-cover-node ${data.isMadre ? 'is-madre' : 'is-child'} ${
+        data.cardWidth <= 226 ? 'is-compact' : ''
+      } ${data.isSelected ? 'is-option-selected' : ''} ${
+        isHoverSelf ? 'is-hover-self' : ''
+      } ${isHoverFocus || data.isHoverFocus ? 'is-hover-focus' : ''} ${
+        data.isDimmed || isHoverDimmed ? 'is-dimmed is-option-dimmed' : ''
+      }`}
       style={
         {
           '--ods-accent': data.accent,
+          '--ocv-card-accent': data.accent,
           width: `${data.cardWidth}px`,
         } as React.CSSProperties
       }
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={() => hoverCtx.onHoverEnter(id)}
+      onMouseLeave={() => hoverCtx.onHoverLeave(id)}
       onClick={(e) => {
         e.stopPropagation();
         data.onClickCard();
@@ -344,104 +455,85 @@ const CoverSpatialNode = memo(({ data, selected }: NodeProps<Node<CoverNodeData>
         }
       }}
     >
-      <NodeToolbar isVisible={showTooltip} position={Position.Top} offset={10}>
-        <div className="ods-node-tooltip" onClick={(e) => e.stopPropagation()}>
-          <div className="ods-tooltip-head">
-            <span className={`ods-tooltip-dot is-${data.status}`} />
-            <strong>{data.title}</strong>
-            <span className="ods-tooltip-status">{STATUS_LABELS[data.status]}</span>
-          </div>
-          <div className="ods-tooltip-metrics">
-            <span>Tasks {data.tasksDone}/{data.tasksTotal}</span>
-            <span>Note {data.notesCount}</span>
-            {data.subCount > 0 && <span>Figli {data.subCount}</span>}
-          </div>
-          <div className="ods-tooltip-actions">
-            {data.onZoomCover && (
-              <button
-                type="button"
-                className="ods-tooltip-btn"
-                onClick={data.onZoomCover}
-                title="Ingrandisci copertina"
-              >
-                <Maximize2 size={11} /> Zoom
-              </button>
-            )}
-            {data.onUploadCover && (
-              <button
-                type="button"
-                className="ods-tooltip-btn"
-                onClick={data.onUploadCover}
-                title="Cambia copertina"
-              >
-                <ImagePlus size={11} /> Copertina
-              </button>
-            )}
-          </div>
-        </div>
-      </NodeToolbar>
-
       <Handle id="top-target" type="target" position={Position.Top} className="ods-handle" />
       <Handle id="top-source" type="source" position={Position.Top} className="ods-handle" />
       <Handle id="right" type="source" position={Position.Right} className="ods-handle is-option-port" />
 
-      <div className="ods-cover-accent-bar" aria-hidden="true" />
-
-      <div className="ods-cover-head">
-        <div className="ods-cover-title-wrap">
-          <span className="ods-cover-kicker">{data.levelLabel}</span>
-          <div className="ods-cover-title" title={data.title}>
-            {data.title}
+      <div className="ocv-child-header">
+        <div className="ocv-child-info">
+          <div className="ods-classic-cover-title-row">
+            <div className="ocv-child-title" title={data.title}>
+              {data.title}
+            </div>
+            {(data.slotText || data.countText) && (
+              <span className="ocv-badge-row">
+                {data.slotText && <span className="ocv-slot-pill">{data.slotText}</span>}
+                {data.countText && <span className="ocv-count-pill">{data.countText}</span>}
+              </span>
+            )}
           </div>
         </div>
-        <div className="ods-cover-head-right">
-          {data.slotText && <span className="ods-pill-slot">{data.slotText}</span>}
-          {data.countText && <span className="ods-pill-count">{data.countText}</span>}
-          {data.onCycleStatus && (
-            <button
-              type="button"
-              className={`ods-status-btn is-${data.status}`}
-              title={`Stato: ${STATUS_LABELS[data.status]} (clicca per cambiare)`}
-              aria-label={`Cambia stato di ${data.title}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                data.onCycleStatus?.();
-              }}
-            >
-              <i aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        {data.onCycleStatus && (
+          <button
+            type="button"
+            className={`ocv-status-dot-btn is-${data.status}`}
+            title={`Stato: ${STATUS_LABELS[data.status]} (clicca per cambiare)`}
+            aria-label={`Cambia stato di ${data.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              data.onCycleStatus?.();
+            }}
+          >
+            <i aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      <div className="ods-cover-media" style={{ height: `${data.mediaHeight}px` }}>
+      <div className="ocv-float-media ods-classic-cover-media" style={{ height: `${data.mediaHeight}px` }}>
         {data.coverUrl ? (
           <img src={data.coverUrl} alt={data.title} loading="lazy" decoding="async" />
         ) : (
           <div
-            className="ods-cover-fallback"
+            className="ocv-float-fallback ods-classic-cover-fallback"
             style={{
-              background: `radial-gradient(circle at 20% 20%, ${data.accent}38, transparent 62%), linear-gradient(145deg, #0f172a, #060a12)`,
+              background: `linear-gradient(135deg, ${data.accent}33, #0f172a)`,
             }}
           >
-            <span className="ods-fallback-badge">{data.levelLabel}</span>
-            <span className="ods-fallback-name">{data.title}</span>
+            <span className="ocv-fallback-kicker">{data.levelLabel}</span>
+            <div className="ocv-fallback-title" style={{ fontSize: data.isMadre ? 15 : 14 }}>
+              {data.title}
+            </div>
           </div>
         )}
-      </div>
 
-      <div className="ods-cover-foot">
-        <span className="ods-cover-stat">
-          <CheckCircle2 size={11} /> {data.tasksDone}/{data.tasksTotal}
-        </span>
-        <span className="ods-cover-stat">
-          <StickyNote size={11} /> {data.notesCount}
-        </span>
-        {data.subCount > 0 && (
-          <span className="ods-cover-stat">
-            <Layers size={11} /> {data.subCount}
-          </span>
-        )}
+        <div className="ocv-hover-bar">
+          {data.onZoomCover && (
+            <button
+              type="button"
+              className="ocv-media-btn"
+              title="Ingrandisci copertina"
+              onClick={(e) => {
+                e.stopPropagation();
+                data.onZoomCover?.();
+              }}
+            >
+              <Maximize2 size={12} />
+            </button>
+          )}
+          {data.onUploadCover && (
+            <button
+              type="button"
+              className="ocv-media-btn"
+              title="Cambia copertina"
+              onClick={(e) => {
+                e.stopPropagation();
+                data.onUploadCover?.();
+              }}
+            >
+              <ImagePlus size={12} />
+            </button>
+          )}
+        </div>
       </div>
 
       <Handle id="bottom-source" type="source" position={Position.Bottom} className="ods-handle" />
@@ -450,7 +542,14 @@ const CoverSpatialNode = memo(({ data, selected }: NodeProps<Node<CoverNodeData>
   );
 });
 
-const ResourceLogoNode = memo(({ data }: NodeProps<Node<ResourceNodeData>>) => {
+const ResourceLogoNode = memo(({ id, data }: NodeProps<Node<ResourceNodeData>>) => {
+  const hoverCtx = useContext(DiagramHoverContext);
+  const isHoverActive = Boolean(hoverCtx.hoveredNodeId);
+  const isHoverSelf = hoverCtx.hoveredNodeId === id;
+  const isHoverConnected = isHoverActive && hoverCtx.connectedNodeIds.has(id);
+  const isHoverFocus = isHoverConnected && !isHoverSelf;
+  const isHoverDimmed = isHoverActive && !isHoverConnected;
+
   const [failed, setFailed] = useState(false);
   const src = getLogoSrc(data.resource);
   const initial = (data.resource.name || data.domain || 'R').trim().charAt(0).toUpperCase();
@@ -461,7 +560,11 @@ const ResourceLogoNode = memo(({ data }: NodeProps<Node<ResourceNodeData>>) => {
     <div
       className={`ods-res-node ${data.ownersCount > 1 ? 'is-shared' : ''} ${
         data.isSelected ? 'is-res-selected' : ''
-      } ${data.isDimmed ? 'is-dimmed' : ''}`}
+      } ${isHoverSelf ? 'is-hover-self' : ''} ${
+        isHoverFocus || data.isHoverFocus ? 'is-hover-focus' : ''
+      } ${data.isDimmed || isHoverDimmed ? 'is-dimmed' : ''}`}
+      onMouseEnter={() => hoverCtx.onHoverEnter(id)}
+      onMouseLeave={() => hoverCtx.onHoverLeave(id)}
       onClick={(e) => {
         e.stopPropagation();
         data.onToggleSelect();
@@ -500,7 +603,7 @@ const ResourceLogoNode = memo(({ data }: NodeProps<Node<ResourceNodeData>>) => {
         </div>
         <span className="ods-res-sub" title={data.ownersSummary}>
           {data.isSelected
-            ? 'Clicca per chiudere le 3 schede'
+            ? 'Selezionato · clicca per deselezionare'
             : data.ownersCount > 1
             ? data.ownersSummary
             : data.domain || data.ownersSummary}
@@ -720,134 +823,217 @@ const ResourceLeafPillNode = memo(({ data }: NodeProps<Node<ResourceLeafPillData
   );
 });
 
-const OptionsHubNode = memo(({ data }: NodeProps<Node<OptionsHubData>>) => (
-  <div className="ods-bp-hub">
-    <Handle type="target" position={Position.Left} className="ods-bp-handle is-hub" />
-    <div className="ods-bp-hub-head">
-      <span className="ods-bp-hub-ico">
-        <Sparkles size={13} />
-      </span>
-      <strong className="ods-bp-hub-title">{data.scopeTitle}</strong>
-      <span className="ods-bp-hub-badge">{data.activeCategories}/5</span>
-    </div>
-    <div className="ods-bp-hub-box">
-      <span className="ods-bp-hub-tag">Card Opzione</span>
-      <span className="ods-bp-hub-meta">{data.totalItems} elementi collegati</span>
-    </div>
-    <div className="ods-bp-hub-foot">
-      <span>Flusso attivo</span>
-      <Workflow size={11} />
-    </div>
-    <Handle type="source" position={Position.Right} className="ods-bp-handle is-hub" />
-  </div>
-));
+const NETSANDBOX_EDGE_PALETTE: readonly string[] = [
+  '#a3e635', // lime (vela_* live)
+  '#fb923c', // amber (library_800+)
+  '#a78bfa', // violet (quant_v6)
+  '#34d399', // emerald (MCP / order_safe)
+  '#38bdf8', // cyan
+  '#fb7185', // coral (webhook)
+];
 
-const BlueprintOptionNode = memo(({ data, selected }: NodeProps<Node<BlueprintOptionCardData>>) => {
-  const [hovered, setHovered] = useState(false);
+interface CircuitTraceEdgeData {
+  color: string;
+  pulseColor?: string;
+  traceStyle: OrbitTraceStyle;
+  isResource?: boolean;
+  isDimmed?: boolean;
+  isSelected?: boolean;
+  sourceOffsetX?: number;
+  targetOffsetX?: number;
+  laneFrac?: number;
+  showTargetDot?: boolean;
+  packetLabel?: string;
+  alwaysShowPacketBadge?: boolean;
+  [key: string]: unknown;
+}
 
-  const renderIcon = () => {
-    if (data.cardKey === 'tasks') return <CheckCircle2 size={14} />;
-    if (data.cardKey === 'notes') return <StickyNote size={14} />;
-    if (data.cardKey === 'howto') return <BookOpen size={14} />;
-    if (data.cardKey === 'resources') return <Link2 size={14} />;
-    return <Workflow size={14} />;
+function buildCircuitBusPath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  busY: number,
+  radius = 10
+): string {
+  const r = radius;
+  const dir = x2 >= x1 ? 1 : -1;
+  const dy1 = busY >= y1 ? 1 : -1;
+  const dy2 = y2 >= busY ? 1 : -1;
+  const dx = Math.abs(x2 - x1);
+  if (r <= 0 || dx < r * 2.2) {
+    return `M ${x1} ${y1} L ${x1} ${busY} L ${x2} ${busY} L ${x2} ${y2}`;
+  }
+  const r1 = Math.min(r, Math.abs(busY - y1) * 0.5);
+  const r2 = Math.min(r, Math.abs(y2 - busY) * 0.5);
+  return [
+    `M ${x1} ${y1}`,
+    `L ${x1} ${busY - dy1 * r1}`,
+    `Q ${x1} ${busY} ${x1 + dir * r1} ${busY}`,
+    `L ${x2 - dir * r2} ${busY}`,
+    `Q ${x2} ${busY} ${x2} ${busY + dy2 * r2}`,
+    `L ${x2} ${y2}`,
+  ].join(' ');
+}
+
+function buildStudioCircuitPath(
+  style: OrbitTraceStyle,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  laneFrac: number
+): { path: string; labelX: number; labelY: number } {
+  if (style === 'packet') {
+    const span = Math.max(36, Math.abs(y2 - y1));
+    const dirY = y2 >= y1 ? 1 : -1;
+    const c1y = y1 + dirY * span * 0.55;
+    const c2y = y2 - dirY * span * 0.55;
+    // Cubic Bezier midpoint at t = 0.5
+    const labelX = 0.5 * (x1 + x2);
+    const labelY = 0.125 * y1 + 0.375 * c1y + 0.375 * c2y + 0.125 * y2;
+    return {
+      path: `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`,
+      labelX,
+      labelY,
+    };
+  }
+
+  const corridorTop = y1 + 14;
+  const corridorBottom = Math.max(corridorTop + 6, y2 - 14);
+  const busY =
+    y2 >= y1
+      ? corridorTop + (corridorBottom - corridorTop) * laneFrac
+      : (y1 + y2) * 0.5;
+
+  const radius = style === 'dashed' ? 12 : 10;
+  return {
+    path: buildCircuitBusPath(x1, y1, x2, y2, busY, radius),
+    labelX: (x1 + x2) * 0.5,
+    labelY: busY,
   };
+}
 
-  return (
-    <div
-      className={`ods-bp-card ${data.totalCount === 0 ? 'is-empty' : ''}`}
-      style={
-        {
-          '--bp-accent': data.accent,
-          width: `${data.cardWidth}px`,
-        } as React.CSSProperties
-      }
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onClick={(e) => {
-        e.stopPropagation();
-        data.onJump();
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`Apri ${data.title} (${data.countLabel})`}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          data.onJump();
-        }
-      }}
-    >
-      <NodeToolbar isVisible={hovered || selected} position={Position.Top} offset={8}>
-        <div className="ods-bp-tooltip" onClick={(e) => e.stopPropagation()}>
-          <span className="ods-bp-tooltip-text">{data.summaryLine}</span>
-          <button type="button" className="ods-bp-tooltip-btn" onClick={data.onJump}>
-            Apri <ArrowDownRight size={12} />
-          </button>
-        </div>
-      </NodeToolbar>
+const CircuitTraceEdge = memo(
+  ({
+    source,
+    target,
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    markerEnd,
+    data,
+  }: EdgeProps<Edge<CircuitTraceEdgeData>>) => {
+    const hoverCtx = useContext(DiagramHoverContext);
+    const isHoverActive = Boolean(hoverCtx.hoveredNodeId);
+    const isHoverConnected =
+      isHoverActive &&
+      (hoverCtx.hoveredNodeId === source || hoverCtx.hoveredNodeId === target);
+    const isHoverDimmed = isHoverActive && !isHoverConnected;
 
-      <Handle type="target" position={Position.Left} className="ods-bp-handle" />
-      <span className="ods-bp-peg is-top" aria-hidden="true" />
-      <span className="ods-bp-peg is-bottom" aria-hidden="true" />
-      <span className="ods-bp-peg is-right" aria-hidden="true" />
+    const color = data?.color || RESOURCE_RED;
+    const pulseColor = data?.pulseColor || (data?.isResource ? '#ff5c6c' : color);
+    const traceStyle = data?.traceStyle || 'circuit';
+    const isResource = Boolean(data?.isResource);
+    const isDimmed = Boolean(data?.isDimmed) || isHoverDimmed;
+    const isFocused = isHoverConnected || Boolean(data?.isSelected);
 
-      <div className="ods-bp-card-head">
-        <div className="ods-bp-card-title-row">
-          <span className="ods-bp-icon">{renderIcon()}</span>
-          <span className="ods-bp-title">{data.title}</span>
-        </div>
-        <span className="ods-bp-count-pill">{data.countLabel}</span>
-      </div>
+    const x1 = sourceX + (data?.sourceOffsetX || 0);
+    const y1 = sourceY;
+    const x2 = targetX + (data?.targetOffsetX || 0);
+    const y2 = targetY;
+    const laneFrac = data?.laneFrac ?? 0.5;
 
-      <div className="ods-bp-meta-summary">{data.summaryLine}</div>
+    const { path: d, labelX, labelY } = buildStudioCircuitPath(
+      traceStyle,
+      x1,
+      y1,
+      x2,
+      y2,
+      laneFrac
+    );
 
-      <div className="ods-bp-table">
-        {data.rows.length === 0 ? (
-          <div className="ods-bp-empty-row">Nessun elemento in questo scope</div>
-        ) : (
-          data.rows.map((row) => (
-            <div key={row.id} className="ods-bp-row">
-              {typeof row.done === 'boolean' && (
-                <span className={`ods-bp-check ${row.done ? 'is-done' : ''}`}>
-                  {row.done ? <CheckCircle2 size={11} /> : <Circle size={11} />}
-                </span>
-              )}
-              <span className={`ods-bp-row-label ${row.done ? 'is-done' : ''}`} title={row.label}>
-                {row.label}
-              </span>
-              {row.meta && <span className="ods-bp-row-meta">{row.meta}</span>}
-              {row.href && (
-                <a
-                  href={row.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ods-bp-row-link"
-                  onClick={(e) => e.stopPropagation()}
-                  title="Apri link"
-                >
-                  <ExternalLink size={10} />
-                </a>
-              )}
+    const isPacket = traceStyle === 'packet';
+    const showBadge =
+      isPacket &&
+      Boolean(data?.packetLabel) &&
+      !isDimmed &&
+      (isFocused || Boolean(data?.alwaysShowPacketBadge));
+
+    return (
+      <>
+        <g
+          className={`ods-circuit-group is-style-${traceStyle} ${
+            isResource ? 'is-resource-trace' : 'is-cover-trace'
+          } ${isFocused ? 'is-focused' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
+        >
+          <path
+            className="ods-circuit-base"
+            d={d}
+            stroke={color}
+            markerEnd={isPacket ? undefined : markerEnd}
+          />
+          {isPacket ? (
+            <circle
+              className="ods-circuit-packet-dot"
+              r={isFocused ? 4.8 : 3.9}
+              fill={pulseColor}
+              style={{ filter: `drop-shadow(0 0 7px ${pulseColor})` }}
+              opacity={isDimmed ? 0.12 : 0.98}
+            >
+              <animateMotion
+                dur={isFocused ? '1.65s' : '2.55s'}
+                repeatCount="indefinite"
+                path={d}
+              />
+            </circle>
+          ) : (
+            <path
+              className="ods-circuit-pulse"
+              d={d}
+              stroke={pulseColor}
+              style={{ filter: `drop-shadow(0 0 6px ${pulseColor})` }}
+            />
+          )}
+          <circle
+            className="ods-circuit-dot"
+            cx={x1}
+            cy={y1}
+            r={isFocused ? 4.2 : 3.2}
+            fill={color}
+            opacity={isDimmed ? 0.18 : 0.96}
+          />
+          {(data?.showTargetDot || isPacket) && (
+            <circle
+              className="ods-circuit-dot"
+              cx={x2}
+              cy={y2}
+              r={isFocused ? 4.2 : 3.2}
+              fill={color}
+              opacity={isDimmed ? 0.18 : 0.95}
+            />
+          )}
+        </g>
+        {showBadge && (
+          <EdgeLabelRenderer>
+            <div
+              className={`ods-packet-badge ${isFocused ? 'is-focused' : ''}`}
+              style={
+                {
+                  transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+                  '--pkt-color': color,
+                } as React.CSSProperties
+              }
+            >
+              {data?.packetLabel}
             </div>
-          ))
+          </EdgeLabelRenderer>
         )}
-        {data.totalCount > data.rows.length && (
-          <div className="ods-bp-more-row">+{data.totalCount - data.rows.length} altri →</div>
-        )}
-      </div>
-
-      <div className="ods-bp-card-foot">
-        <span className="ods-bp-foot-scope">
-          {data.scopeTitle} · {data.countLabel}
-        </span>
-        <span className="ods-bp-foot-open" aria-hidden="true">
-          <Maximize2 size={11} />
-        </span>
-      </div>
-    </div>
-  );
-});
+      </>
+    );
+  }
+);
 
 const UNIFIED_NODE_TYPES = {
   coverSpatial: CoverSpatialNode,
@@ -855,23 +1041,49 @@ const UNIFIED_NODE_TYPES = {
   resourceDetail: ResourceDetailCardNode,
   resSectionBanner: ResourceSectionBannerNode,
   resLeafPill: ResourceLeafPillNode,
-  optionsHub: OptionsHubNode,
-  blueprintOption: BlueprintOptionNode,
 };
 
-function FitOnChange({ triggerKey }: { triggerKey: string }) {
+const UNIFIED_EDGE_TYPES = {
+  circuitTrace: CircuitTraceEdge,
+};
+
+function FitOnChange({
+  triggerKey,
+  containerRef,
+}: {
+  triggerKey: string;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+}) {
   const { fitView } = useReactFlow();
   useEffect(() => {
     const id = window.setTimeout(() => {
-      void fitView({ padding: 0.1, duration: 280 });
+      void fitView({ padding: 0.03, duration: 220 });
     }, 40);
     return () => window.clearTimeout(id);
   }, [triggerKey, fitView]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let rafId: number | null = null;
+    const ro = new ResizeObserver(() => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        void fitView({ padding: 0.03, duration: 150 });
+      });
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [containerRef, fitView]);
+
   return null;
 }
 
 /* ==========================================================================
-   SINGLE UNIFIED FREE-FLOATING DIAGRAM CANVAS
+   SINGLE UNIFIED FREE-FLOATING DIAGRAM CANVAS (Covers + Resources)
    ========================================================================== */
 
 const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
@@ -879,11 +1091,14 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
   section = null,
   innerSize = 4,
   parentSize = 2,
+  coversSpanWidth = 4,
   tracePosition,
   traceStyle,
   viewMode,
   optionMultiSelectMode = false,
   selectedOptionIds = [],
+  selectedResourceKey: controlledSelectedResourceKey,
+  onSelectResourceKey: controlledOnSelectResourceKey,
   onSelectMadre,
   onToggleOption,
   onSelectSection,
@@ -891,17 +1106,23 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
   onTriggerUpload,
   onOpenLightbox,
 }) => {
-  const [activeInspector, setActiveInspector] = useState<OptionInspectorPayload | null>(null);
-  const [selectedResourceKey, setSelectedResourceKey] = useState<string | null>(null);
-  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [internalSelectedResourceKey, setInternalSelectedResourceKey] = useState<string | null>(null);
+  const selectedResourceKey =
+    controlledSelectedResourceKey !== undefined
+      ? controlledSelectedResourceKey
+      : internalSelectedResourceKey;
+  const setSelectedResourceKey = useCallback(
+    (next: string | null | ((prev: string | null) => string | null)) => {
+      const resolved = typeof next === 'function' ? next(selectedResourceKey) : next;
+      if (controlledOnSelectResourceKey) controlledOnSelectResourceKey(resolved);
+      else setInternalSelectedResourceKey(resolved);
+    },
+    [controlledOnSelectResourceKey, selectedResourceKey]
+  );
   const [actionStatus, setActionStatus] = useState<Record<string, 'busy' | 'done'>>({});
   const allSections = site.sections || [];
-
-  const handleCopyCommand = useCallback((cmd: string) => {
-    void navigator.clipboard?.writeText(cmd);
-    setCopiedCmd(cmd);
-    window.setTimeout(() => setCopiedCmd((prev) => (prev === cmd ? null : prev)), 1500);
-  }, []);
 
   const runLiveEndpointAction = useCallback(async (actionId: string, endpoint: string) => {
     setActionStatus((prev) => ({ ...prev, [actionId]: 'busy' }));
@@ -982,105 +1203,24 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
     return ordered;
   }, [site.companions, allSections, section, directChildren]);
 
-  const optionData = useMemo(() => {
-    const isFiltered = optionMultiSelectMode && selectedOptionIds.length > 0;
-    let scopeSections: TradingSectionItem[] = [];
-    if (section) {
-      if (isFiltered) {
-        const picked = allSections.filter((s) => selectedOptionIds.includes(s.id));
-        scopeSections = [
-          ...picked,
-          ...picked.flatMap((p) => collectDescendants(p.id, allSections)),
-        ];
-      } else {
-        scopeSections = [section, ...collectDescendants(section.id, allSections)];
-      }
-    } else {
-      scopeSections = allSections;
-    }
+  const optionData = useMemo(
+    () => computeScopeOptionData(site, section, optionMultiSelectMode, selectedOptionIds),
+    [site, section, optionMultiSelectMode, selectedOptionIds]
+  );
 
-    const scopeIds = new Set(scopeSections.map((s) => s.id));
-
-    const tasks: TradingChecklistItem[] = section
-      ? scopeSections.flatMap((s) => s.tasks || [])
-      : [
-          ...(site.generalTasks || []),
-          ...(site.checklist || []),
-          ...allSections.flatMap((s) => s.tasks || []),
-        ];
-
-    const notes: TradingNoteItem[] = section
-      ? (site.notes || []).filter((n) => n.sectionId && scopeIds.has(n.sectionId))
-      : site.notes || [];
-
-    const howToSeen = new Set<string>();
-    const howTos: TradingSectionHowToItem[] = [];
-    const pushHowTo = (h: TradingSectionHowToItem) => {
-      if (!h || howToSeen.has(h.id)) return;
-      howToSeen.add(h.id);
-      howTos.push(h);
-    };
-    if (section) {
-      for (const s of scopeSections) {
-        for (const h of s.howTos || []) pushHowTo(h);
-      }
-      for (const h of site.overviewHowTos || []) {
-        if (h.linkedSectionIds?.some((sid) => scopeIds.has(sid))) pushHowTo(h);
-      }
-    } else {
-      for (const h of site.overviewHowTos || []) pushHowTo(h);
-      for (const s of allSections) {
-        for (const h of s.howTos || []) pushHowTo(h);
-      }
-    }
-
-    const resSeen = new Set<string>();
-    const resources: TradingCompanionSite[] = [];
-    const pushRes = (r?: TradingCompanionSite | null) => {
-      if (!r) return;
-      const key = normalizeResKey(r);
-      if (!key || resSeen.has(key)) return;
-      resSeen.add(key);
-      resources.push(r);
-    };
-    if (section) {
-      for (const s of scopeSections) {
-        for (const r of collectDirectResources(s)) pushRes(r);
-      }
-      for (const r of site.companions || []) {
-        if (r.linkedSectionIds?.some((sid) => scopeIds.has(sid))) pushRes(r);
-      }
-    } else {
-      for (const r of site.companions || []) pushRes(r);
-      for (const s of allSections) {
-        for (const r of collectDirectResources(s)) pushRes(r);
-      }
-    }
-
-    const workings: TradingWorkingsItem[] = section
-      ? scopeSections.flatMap((s) => getWorkingsItems(s.workings))
-      : [...getWorkingsItems(site.workings), ...allSections.flatMap((s) => getWorkingsItems(s.workings))];
-
-    return { tasks, notes, howTos, resources, workings };
-  }, [site, section, allSections, optionMultiSelectMode, selectedOptionIds]);
-
-  const { nodes, edges } = useMemo(() => {
+  const { nodes, edges, estimatedHeight, hasOpenResourceDetail } = useMemo(() => {
     const builtNodes: Node[] = [];
     const builtEdges: Edge[] = [];
 
     const showCovers = viewMode === 'split' || viewMode === 'covers';
-    const showOptions = viewMode === 'split' || viewMode === 'options';
+    const showMadreNode = Boolean(section);
     const hasOptionSelection = optionMultiSelectMode && selectedOptionIds.length > 0;
 
-    const edgeType =
-      traceStyle === 'curve' || traceStyle === 'glow'
-        ? 'default'
-        : traceStyle === 'step'
-        ? 'step'
-        : 'smoothstep';
-    const isAnimated = traceStyle === 'circuit' || traceStyle === 'dashed';
+    const edgeType = traceStyle === 'packet' ? 'default' : 'smoothstep';
 
     let coversRightEdgeX = 0;
+    let maxBottomY = 260;
+    let resourceDetailOpen = false;
 
     // ------------------------------------------------------------------
     // PART A — COVERS TREE (Spatial Obsidian Glass Photography Cards)
@@ -1105,88 +1245,116 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
 
       const childSizeSpec =
         innerSize === 1
-          ? { w: 420, mediaH: 196, cols: 1, gapX: 28, gapY: 318 }
+          ? { w: 420, mediaH: 196, cols: 1, gapX: 16, gapY: 252 }
           : innerSize === 1.5
-          ? { w: 336, mediaH: 160, cols: 2, gapX: 26, gapY: 280 }
+          ? { w: 336, mediaH: 162, cols: 2, gapX: 14, gapY: 218 }
           : innerSize === 2
-          ? { w: 286, mediaH: 136, cols: 3, gapX: 24, gapY: 254 }
+          ? { w: 286, mediaH: 142, cols: 3, gapX: 14, gapY: 198 }
           : innerSize === 2.5
-          ? { w: 252, mediaH: 118, cols: 4, gapX: 22, gapY: 236 }
+          ? { w: 256, mediaH: 130, cols: 4, gapX: 12, gapY: 186 }
           : innerSize === 3
-          ? { w: 226, mediaH: 104, cols: 5, gapX: 20, gapY: 220 }
-          : { w: 206, mediaH: 94, cols: 6, gapX: 18, gapY: 208 };
+          ? { w: 232, mediaH: 120, cols: 5, gapX: 12, gapY: 176 }
+          : { w: 216, mediaH: 112, cols: 6, gapX: 12, gapY: 168 };
+
+      // Obey Builder width (1, 1.5, 2, 2.5, 3, 4) 1-to-1 with Classico so Covers & Resource icons
+      // change sequence/rows identically when resizing in Builder!
+      const maxSpanCoverCols =
+        coversSpanWidth <= 1
+          ? 1
+          : coversSpanWidth <= 1.5
+          ? 2
+          : coversSpanWidth <= 2
+          ? innerSize >= 3
+            ? 3
+            : 2
+          : coversSpanWidth <= 2.5
+          ? 3
+          : coversSpanWidth <= 3
+          ? 4
+          : 6;
+
+      const maxSpanResCols =
+        coversSpanWidth <= 1
+          ? 1
+          : coversSpanWidth <= 1.5
+          ? 2
+          : coversSpanWidth <= 2
+          ? 3
+          : coversSpanWidth <= 2.5
+          ? 4
+          : coversSpanWidth <= 3
+          ? 4
+          : 5;
 
       const childW = childSizeSpec.w;
       const childGapX = childSizeSpec.gapX;
       const childGapY = childSizeSpec.gapY;
-      const maxCols = Math.min(childSizeSpec.cols, Math.max(1, directChildren.length));
-      const totalRowW = maxCols * childW + (maxCols - 1) * childGapX;
+      const maxCols = Math.min(childSizeSpec.cols, maxSpanCoverCols, Math.max(1, directChildren.length));
+      const totalRowW =
+        directChildren.length > 0 ? maxCols * childW + (maxCols - 1) * childGapX : 0;
       const madreW = madreSizeSpec.w;
-      coversRightEdgeX = Math.max(totalRowW, madreW);
-
-      const madreX = Math.max(0, (totalRowW - madreW) / 2);
-      const madreY = 0;
+      const stageCenterRefW = Math.max(totalRowW, showMadreNode ? madreW : 0);
+      coversRightEdgeX = stageCenterRefW;
 
       const rootNodeId = '__madre__';
-      const rootCoverUrl = section
-        ? section.coverImageUrl || section.images?.[0]?.url
-        : site.coverImageUrl || site.screenshotUrl || site.gallery?.[0]?.url;
-      const rootTasks = section
-        ? section.tasks || []
-        : [...(site.generalTasks || []), ...(site.checklist || [])];
-      const rootNotesCount = section
-        ? (site.notes || []).filter((n) => n.sectionId === section.id).length
-        : (site.notes || []).length;
-      const rootStatus: ProgressVisualStatus = section
-        ? resolveSectionProgressStatus(section, allSections).status
-        : site.progressStatus || 'in_progress';
+      if (showMadreNode && section) {
+        const madreX = Math.max(0, (stageCenterRefW - madreW) / 2);
+        const madreY = 0;
+        const rootCoverUrl = section.coverImageUrl || section.images?.[0]?.url;
+        const rootTasks = section.tasks || [];
+        const rootNotesCount = (site.notes || []).filter((n) => n.sectionId === section.id).length;
+        const rootStatus: ProgressVisualStatus = resolveSectionProgressStatus(
+          section,
+          allSections
+        ).status;
 
-      builtNodes.push({
-        id: rootNodeId,
-        type: 'coverSpatial',
-        position: { x: madreX, y: madreY },
-        data: {
-          isMadre: true,
-          sectionId: section?.id,
-          cardWidth: madreW,
-          mediaHeight: madreSizeSpec.mediaH,
-          title: section ? section.title : site.name,
-          levelLabel: currentLevelLabel,
-          coverUrl: rootCoverUrl,
-          accent: section?.color || site.color || '#a3ff12',
-          status: rootStatus,
-          slotText: section?.cardSlot ? `${depth >= 3 ? 'O' : 'C'}${section.cardSlot}` : null,
-          countText: section?.cardCount
-            ? `${directChildren.filter((c) => Boolean(c.cardSlot)).length}/${section.cardCount}`
-            : directChildren.length > 0
-            ? `${directChildren.length} cartelle`
-            : null,
-          tasksDone: rootTasks.filter((t) => t.done).length,
-          tasksTotal: rootTasks.length,
-          notesCount: rootNotesCount,
-          subCount: directChildren.length,
-          isSelected: optionMultiSelectMode && selectedOptionIds.length === 0,
-          isDimmed: false,
-          onClickCard: () => {
-            if (optionMultiSelectMode) onSelectMadre?.();
-          },
-          onCycleStatus: section
-            ? () => onCycleSectionStatus(section.id, NEXT_STATUS[rootStatus])
-            : undefined,
-          onUploadCover: section ? () => onTriggerUpload(section.id) : undefined,
-          onZoomCover: rootCoverUrl
-            ? () => onOpenLightbox({ url: rootCoverUrl, title: section ? section.title : site.name })
-            : undefined,
-        } satisfies CoverNodeData,
-      });
+        builtNodes.push({
+          id: rootNodeId,
+          type: 'coverSpatial',
+          position: { x: madreX, y: madreY },
+          data: {
+            isMadre: true,
+            sectionId: section.id,
+            cardWidth: madreW,
+            mediaHeight: madreSizeSpec.mediaH,
+            title: section.title,
+            levelLabel: currentLevelLabel,
+            coverUrl: rootCoverUrl,
+            accent: section.color || site.color || '#a3ff12',
+            status: rootStatus,
+            slotText: section.cardSlot ? `${depth >= 3 ? 'O' : 'C'}${section.cardSlot}` : null,
+            countText: section.cardCount
+              ? `${directChildren.filter((c) => Boolean(c.cardSlot)).length}/${section.cardCount}`
+              : directChildren.length > 0
+              ? `${directChildren.length} cartelle`
+              : null,
+            tasksDone: rootTasks.filter((t) => t.done).length,
+            tasksTotal: rootTasks.length,
+            notesCount: rootNotesCount,
+            subCount: directChildren.length,
+            isSelected: optionMultiSelectMode && selectedOptionIds.length === 0,
+            isDimmed: false,
+            onClickCard: () => {
+              if (optionMultiSelectMode) onSelectMadre?.();
+            },
+            onCycleStatus: () => onCycleSectionStatus(section.id, NEXT_STATUS[rootStatus]),
+            onUploadCover: () => onTriggerUpload(section.id),
+            onZoomCover: rootCoverUrl
+              ? () => onOpenLightbox({ url: rootCoverUrl, title: section.title })
+              : undefined,
+          } satisfies CoverNodeData,
+        });
+      }
 
-      const childStartY = madreSizeSpec.mediaH + 132;
+      const childStartY = showMadreNode ? madreSizeSpec.mediaH + 92 : 0;
+      const isMultiRowCovers = directChildren.length > maxCols;
       directChildren.forEach((child, idx) => {
         const row = Math.floor(idx / maxCols);
         const col = idx % maxCols;
         const itemsInRow = Math.min(maxCols, directChildren.length - row * maxCols);
         const rowWidth = itemsInRow * childW + (itemsInRow - 1) * childGapX;
-        const rowStartX = (totalRowW - rowWidth) / 2;
+        // Left-align rows when wrapping into multiple rows (exact Classico grid sequence); center single-row trees
+        const rowStartX = isMultiRowCovers ? 0 : (totalRowW - rowWidth) / 2;
 
         const x = rowStartX + col * (childW + childGapX);
         const y = childStartY + row * childGapY;
@@ -1218,7 +1386,9 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
             coverUrl: childCover,
             accent: child.color || COVER_EDGE_PALETTE[idx % COVER_EDGE_PALETTE.length],
             status: childStatus,
-            slotText: child.cardSlot ? `${depth >= 2 ? 'O' : 'C'}${child.cardSlot}` : null,
+            slotText: child.cardSlot
+              ? `${depth >= 2 ? 'O' : 'C'}${child.cardSlot}${section?.cardCount ? `/${section.cardCount}` : ''}`
+              : null,
             countText: child.cardCount
               ? `${childSubs.filter((s) => Boolean(s.cardSlot)).length}/${child.cardCount}`
               : null,
@@ -1240,51 +1410,97 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
           } satisfies CoverNodeData,
         });
 
-        if (tracePosition !== 'off') {
+        if (showMadreNode && tracePosition !== 'off') {
           const edgeColor = COVER_EDGE_PALETTE[idx % COVER_EDGE_PALETTE.length];
           const routeTop =
             tracePosition === 'top' || (tracePosition === 'both' && idx % 2 === 1);
+          const totalChildren = Math.max(1, directChildren.length);
+          const spreadFrac =
+            totalChildren <= 1 ? 0 : (idx / (totalChildren - 1) - 0.5) * Math.min(120, madreW * 0.55);
+          const laneFrac =
+            totalChildren <= 1 ? 0.5 : 0.2 + (0.6 * (idx % Math.min(totalChildren, 5))) / Math.max(1, Math.min(totalChildren, 5) - 1);
           builtEdges.push({
             id: `cover-edge-${child.id}`,
             source: rootNodeId,
             sourceHandle: routeTop ? 'top-source' : 'bottom-source',
             target: child.id,
             targetHandle: routeTop ? 'bottom-target' : 'top-target',
-            type: edgeType,
-            animated: isAnimated && !isOptionDimmed,
-            style: {
-              stroke: edgeColor,
-              strokeWidth: isOptionSelected ? 2.8 : 2,
-              opacity: isOptionDimmed ? 0.2 : 0.88,
-              strokeDasharray: traceStyle === 'dashed' ? '6 5' : undefined,
-              filter: traceStyle === 'glow' ? `drop-shadow(0 0 6px ${edgeColor})` : undefined,
-            },
-            markerEnd: {
-              type: MarkerType.ArrowClosed,
+            type: 'circuitTrace',
+            interactionWidth: 0,
+            data: {
               color: edgeColor,
-              width: 14,
-              height: 14,
-            },
+              pulseColor: edgeColor,
+              traceStyle,
+              isResource: false,
+              isDimmed: isOptionDimmed,
+              isSelected: isOptionSelected,
+              sourceOffsetX: spreadFrac,
+              targetOffsetX: 0,
+              laneFrac,
+              showTargetDot: true,
+              packetLabel: child.cardSlot ? `C${child.cardSlot}` : child.title.slice(0, 12),
+              alwaysShowPacketBadge: directChildren.length <= 6,
+            } satisfies CircuitTraceEdgeData,
           });
         }
       });
 
+      const childRowsCount =
+        directChildren.length > 0 ? Math.ceil(directChildren.length / maxCols) : 0;
+      const coversBottom =
+        childRowsCount > 0
+          ? childStartY + (childRowsCount - 1) * childGapY + childSizeSpec.mediaH + 44
+          : showMadreNode
+          ? madreSizeSpec.mediaH + 50
+          : 0;
+      maxBottomY = Math.max(maxBottomY, coversBottom);
+
       if (diagramResources.length > 0) {
-        const childRows = Math.max(1, Math.ceil(directChildren.length / maxCols));
-        const resY =
-          directChildren.length > 0 ? childStartY + childRows * childGapY + 26 : childStartY + 12;
-        const resW = 224;
-        const resGapX = 18;
-        const resCols = Math.min(4, diagramResources.length);
+        const resY = coversBottom + 36;
+        const resW = 216;
+        const resGapX = 10;
+        const resRowH = 60;
+        const resCols = Math.min(maxSpanResCols, diagramResources.length);
         const resTotalW = resCols * resW + (resCols - 1) * resGapX;
-        const resBaseX = (totalRowW - resTotalW) / 2;
+        const isMultiRowRes = diagramResources.length > resCols;
+        const resBaseX =
+          isMultiRowCovers || isMultiRowRes
+            ? 0
+            : stageCenterRefW > 0
+            ? (stageCenterRefW - resTotalW) / 2
+            : 0;
         coversRightEdgeX = Math.max(coversRightEdgeX, resBaseX + resTotalW);
+        const resRowsTotal = Math.ceil(diagramResources.length / resCols);
+        maxBottomY = Math.max(maxBottomY, resY + (resRowsTotal - 1) * resRowH + 58);
+
+        // Precompute outgoing resource slots per Cover owner so parallel PCB traces exit cleanly side-by-side
+        const resKeysByOwner = new Map<string, string[]>();
+        const ownerCenterXById = new Map<string, number>();
+        for (const bn of builtNodes) {
+          if (bn.type === 'coverSpatial') {
+            const cw = (bn.data as CoverNodeData).cardWidth || childW;
+            ownerCenterXById.set(bn.id, bn.position.x + cw * 0.5);
+          }
+        }
+        let totalResourceEdges = 0;
+        for (const node of diagramResources) {
+          for (const owner of node.owners) {
+            if (owner.id === '__madre__' && !showMadreNode) continue;
+            const sourceId = owner.id === '__madre__' ? rootNodeId : owner.id;
+            const arr = resKeysByOwner.get(sourceId) || [];
+            arr.push(node.key);
+            resKeysByOwner.set(sourceId, arr);
+            totalResourceEdges += 1;
+          }
+        }
+        const laneBuckets = Math.max(1, Math.min(totalResourceEdges, 7));
+        let resEdgeSeq = 0;
 
         diagramResources.forEach((node, idx) => {
           const rRow = Math.floor(idx / resCols);
           const rCol = idx % resCols;
           const x = resBaseX + rCol * (resW + resGapX);
-          const y = resY + rRow * 84;
+          const y = resY + rRow * resRowH;
           const resNodeId = `res::${node.key}`;
 
           const isOwnerSelected =
@@ -1314,219 +1530,86 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
           });
 
           if (tracePosition !== 'off') {
-            for (const owner of node.owners) {
-              const sourceId = owner.id === '__madre__' ? rootNodeId : owner.id;
+            // Sort connected owners left-to-right so incoming arrows on a shared resource pill never cross awkwardly
+            const validOwners = node.owners
+              .filter((o) => !(o.id === '__madre__' && !showMadreNode))
+              .map((owner) => {
+                const sourceId = owner.id === '__madre__' ? rootNodeId : owner.id;
+                return { owner, sourceId, cx: ownerCenterXById.get(sourceId) ?? 0 };
+              })
+              .sort((a, b) => a.cx - b.cx);
+
+            validOwners.forEach(({ sourceId }, ownerIdx) => {
+              const siblings = resKeysByOwner.get(sourceId) || [node.key];
+              const sibIdx = Math.max(0, siblings.indexOf(node.key));
+              const exitSpan = Math.min(110, (siblings.length - 1) * 18);
+              const sourceOffsetX =
+                siblings.length <= 1
+                  ? 0
+                  : -exitSpan * 0.5 + (exitSpan * sibIdx) / (siblings.length - 1);
+
+              const entrySpan = Math.min(116, (validOwners.length - 1) * 26);
+              const targetOffsetX =
+                validOwners.length <= 1
+                  ? 0
+                  : -entrySpan * 0.5 + (entrySpan * ownerIdx) / (validOwners.length - 1);
+
+              const laneFrac =
+                laneBuckets <= 1
+                  ? 0.5
+                  : 0.14 + (0.72 * (resEdgeSeq % laneBuckets)) / (laneBuckets - 1);
+              const packetColor =
+                traceStyle === 'packet'
+                  ? NETSANDBOX_EDGE_PALETTE[resEdgeSeq % NETSANDBOX_EDGE_PALETTE.length]
+                  : RESOURCE_RED;
+              const packetKind = getKindBadge(node.resource);
+              resEdgeSeq += 1;
+
               builtEdges.push({
                 id: `res-edge-${node.key}-${sourceId}`,
                 source: sourceId,
                 sourceHandle: 'bottom-source',
                 target: resNodeId,
-                type: edgeType,
-                animated: isAnimated && !isResDimmed,
-                style: {
-                  stroke: RESOURCE_RED,
-                  strokeWidth: 1.75,
-                  opacity: isResDimmed ? 0.18 : 0.85,
-                  strokeDasharray: traceStyle === 'dashed' ? '5 4' : undefined,
-                  filter: traceStyle === 'glow' ? `drop-shadow(0 0 6px ${RESOURCE_RED})` : undefined,
-                },
+                type: 'circuitTrace',
+                interactionWidth: 0,
+                data: {
+                  color: packetColor,
+                  pulseColor: traceStyle === 'packet' ? packetColor : '#ff5c6c',
+                  traceStyle,
+                  isResource: true,
+                  isDimmed: isResDimmed,
+                  isSelected: isResSelected || isOwnerSelected,
+                  sourceOffsetX,
+                  targetOffsetX,
+                  laneFrac,
+                  showTargetDot: false,
+                  packetLabel: packetKind,
+                  alwaysShowPacketBadge: totalResourceEdges <= 6,
+                } satisfies CircuitTraceEdgeData,
                 markerEnd: {
                   type: MarkerType.ArrowClosed,
-                  color: RESOURCE_RED,
-                  width: 13,
-                  height: 13,
+                  color: packetColor,
+                  width: 14,
+                  height: 14,
                 },
               });
-            }
+            });
           }
         });
 
         // ------------------------------------------------------------------
-        // DYNAMIC 3-TABLE BRANCH WHEN A WEBSITE / REPO / MCP / SKILL IS CLICKED
+        // COMPACT CONNECTED BRANCH WHEN A WEBSITE / REPO / MCP / SKILL IS CLICKED:
+        // Shows ONLY "DOVE È COLLEGATO" + "SYNC & AZIONI" inside the diagram (Image 4),
+        // while the main USATO PER & COMANDI PRONTI Option Cards sync live!
         // ------------------------------------------------------------------
         const activeResNode = selectedResourceKey
           ? diagramResources.find((n) => n.key === selectedResourceKey)
           : null;
         if (activeResNode) {
+          resourceDetailOpen = true;
           const resRows = Math.max(1, Math.ceil(diagramResources.length / resCols));
-          const detailY = resY + resRows * 84 + 44;
-          const cardW = 304;
-          const cardGap = 20;
-          const isProjectSite = (site.entryType || 'website') === 'project';
-          const detailCardCount = isProjectSite ? 2 : 3;
-          const totalDetailW = detailCardCount * cardW + (detailCardCount - 1) * cardGap;
-          const detailStartX = (totalRowW - totalDetailW) / 2;
-          coversRightEdgeX = Math.max(coversRightEdgeX, detailStartX + totalDetailW);
-
           const res = activeResNode.resource;
-          const kind = getKindBadge(res);
           const cleanUrl = (res.url || '').trim();
-          const nameLower = (res.name || '').toLowerCase();
-          const urlLower = cleanUrl.toLowerCase();
-          const ownersList = activeResNode.owners.map((o) => o.title);
-
-          // Find matching HowTos and Workings in this site that reference this resource
-          const resToken = nameLower.split(/[·(/]/)[0].trim();
-          const urlNeedle = urlLower.replace(/^https?:\/\//, '').replace(/\/$/, '');
-          const matchesResource = (hay: string) =>
-            Boolean(
-              (urlNeedle && hay.includes(urlNeedle)) ||
-                (nameLower.length >= 4 && hay.includes(nameLower)) ||
-                (resToken.length >= 4 && hay.includes(resToken))
-            );
-
-          const matchingHowTos = optionData.howTos.filter((h) => {
-            const hay = `${h.title} ${h.detail || ''} ${h.command || ''}`.toLowerCase();
-            return matchesResource(hay);
-          });
-
-          const matchingWorkings = optionData.workings.filter((w) => {
-            const sourcesText = (w.sources || [])
-              .map((s) => `${s.name || ''} ${s.url || ''}`)
-              .join(' ');
-            const hay = `${w.title} ${w.detail || ''} ${sourcesText}`.toLowerCase();
-            return matchesResource(hay);
-          });
-
-          // Build Table 2:
-          // - Inside a Project: "USATO PER" (concrete record of how the resource was used in this project)
-          // - Outside a Project (Website / GitHub): "COME & QUANDO USARLO" (1·2·3 usage guide)
-          const projectUsageSteps: Array<{ num: number; label: string; text: string }> = [];
-          if (isProjectSite) {
-            const seenUsage = new Set<string>();
-            const pushUsage = (label: string, rawText?: string | null) => {
-              const txt = (rawText || '').trim();
-              if (!txt) return;
-              const key = txt.toLowerCase();
-              if (seenUsage.has(key)) return;
-              seenUsage.add(key);
-              projectUsageSteps.push({
-                num: projectUsageSteps.length + 1,
-                label,
-                text: txt,
-              });
-            };
-
-            const resDesc = (res.description || '').trim();
-            if (resDesc) {
-              pushUsage('USATO PER', resDesc);
-            }
-
-            for (const w of matchingWorkings) {
-              if (projectUsageSteps.length >= 3) break;
-              const text = w.detail?.trim()
-                ? `${w.title}: ${w.detail.trim()}`
-                : w.title;
-              pushUsage(
-                projectUsageSteps.length === 0 ? 'USATO PER' : 'COME È STATO USATO',
-                text
-              );
-            }
-
-            for (const h of matchingHowTos) {
-              if (projectUsageSteps.length >= 3) break;
-              if (h.steps && h.steps.length > 0) {
-                for (const st of h.steps) {
-                  if (projectUsageSteps.length >= 3) break;
-                  pushUsage(
-                    projectUsageSteps.length === 0 ? 'USATO PER' : 'DETTAGLIO USO',
-                    st.text
-                  );
-                }
-              } else if (h.detail?.trim() || h.title?.trim()) {
-                pushUsage(
-                  projectUsageSteps.length === 0 ? 'USATO PER' : 'DETTAGLIO USO',
-                  h.detail?.trim() || h.title
-                );
-              }
-            }
-
-            if (projectUsageSteps.length === 0) {
-              pushUsage(
-                'USATO PER',
-                ownersList.length > 0
-                  ? `Utilizzato in ${site.name} nelle sezioni: ${ownersList.join(', ')}.`
-                  : `Utilizzato nel progetto ${site.name}.`
-              );
-            }
-          }
-
-          const howToSteps = matchingHowTos
-            .flatMap((h) => h.steps || [])
-            .slice(0, 3)
-            .map((st, idx) => ({
-              num: idx + 1,
-              label: idx === 0 ? 'Quando usarlo' : idx === 1 ? 'Processo' : 'Output',
-              text: st.text,
-            }));
-
-          const fallbackSteps: Array<{ num: number; label: string; text: string }> = [
-            {
-              num: 1,
-              label: 'Quando usarlo',
-              text:
-                kind === 'MCP'
-                  ? `Attivalo in chat (Antigravity / Codex) quando devi leggere o aggiornare dati live tramite ${res.name}.`
-                  : kind === 'SKILL'
-                  ? `Richiamalo quando lavori su ${ownersList.join(', ')} per seguire pattern e comandi ufficiali senza errori.`
-                  : kind === 'REPO'
-                  ? `Usalo come riferimento o libreria da integrare nelle sezioni collegate (${ownersList.join(', ')}).`
-                  : `Consultalo dal browser o in chat quando lavori su ${ownersList.join(', ')}.`,
-            },
-            {
-              num: 2,
-              label: 'Cosa fa qui',
-              text:
-                (res.description || '').trim() ||
-                `Supporta il workflow operativo di ${site.name} nelle cartelle collegate.`,
-            },
-            {
-              num: 3,
-              label: 'Risultato',
-              text:
-                kind === 'MCP'
-                  ? 'Esecuzione diretta e sincronizzata tra chat AI e workspace locale senza passaggi manuali.'
-                  : kind === 'SKILL'
-                  ? 'Generazione coerente di componenti, diagrammi o codice pronti al primo tentativo.'
-                  : 'Risorsa sempre tracciata nel diagramma con accesso rapido, guida e comandi copiabili.',
-            },
-          ];
-
-          // Build Table 3 (Comandi pronti da copiare)
-          const readyCommands: Array<{ title: string; command: string }> = [];
-          const seenCmds = new Set<string>();
-          const pushCmd = (title: string, command?: string | null) => {
-            const c = (command || '').trim();
-            if (!c || seenCmds.has(c)) return;
-            seenCmds.add(c);
-            readyCommands.push({ title, command: c });
-          };
-
-          for (const h of matchingHowTos) {
-            if (h.command) pushCmd(h.title, h.command);
-            for (const st of h.steps || []) {
-              if (st.command) pushCmd(st.text.slice(0, 48), st.command);
-            }
-          }
-
-          if (readyCommands.length < 3) {
-            pushCmd(
-              'Usa questa risorsa in chat',
-              `Usa ${res.name}${cleanUrl ? ` (${cleanUrl})` : ''} su ${site.name} (${ownersList.join(', ')}) e proponi l'azione migliore`
-            );
-          }
-          if (readyCommands.length < 3) {
-            pushCmd(
-              'Verifica stato e integrazione',
-              `Analizza ${res.name}${cleanUrl ? ` (${cleanUrl})` : ''} e dimmi cosa è già attivo e cosa conviene usare ora su ${site.name}`
-            );
-          }
-          if (readyCommands.length < 3 && /github\.com\//i.test(cleanUrl)) {
-            pushCmd('Clona repository in locale', `git clone ${cleanUrl}`);
-          } else if (readyCommands.length < 3 && cleanUrl) {
-            pushCmd('Endpoint / URL diretto', cleanUrl);
-          }
-
           const safeUrl = cleanUrl
             ? /^https?:\/\//i.test(cleanUrl)
               ? cleanUrl
@@ -1581,169 +1664,11 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
             });
           }
 
-          const usageCardId = `rdetail-usage-${activeResNode.key}`;
-          const detailSpecs: Array<{
-            id: string;
-            data: ResourceDetailCardData;
-            x: number;
-          }> = isProjectSite
-            ? [
-                {
-                  id: usageCardId,
-                  x: detailStartX,
-                  data: {
-                    variant: 'usage',
-                    indexStamp: '01',
-                    title: 'USATO PER',
-                    subtitle: `${kind} · STATO D'USO`,
-                    accent: '#f59e0b',
-                    resourceName: res.name,
-                    resourceUrl: safeUrl,
-                    statusLabel: res.status || 'IN USO',
-                    steps: projectUsageSteps,
-                    onCopyCommand: handleCopyCommand,
-                    copiedCmd,
-                  },
-                },
-                {
-                  id: `rdetail-cmds-${activeResNode.key}`,
-                  x: detailStartX + cardW + cardGap,
-                  data: {
-                    variant: 'commands',
-                    indexStamp: '02',
-                    title: 'COMANDI PRONTI',
-                    subtitle: 'CLICCA PER COPIARE IN CHAT',
-                    accent: '#38bdf8',
-                    resourceName: res.name,
-                    commands: readyCommands.slice(0, 3),
-                    onCopyCommand: handleCopyCommand,
-                    copiedCmd,
-                    onClose: () => setSelectedResourceKey(null),
-                  },
-                },
-              ]
-            : [
-                {
-                  id: usageCardId,
-                  x: detailStartX,
-                  data: {
-                    variant: 'usage',
-                    indexStamp: '01',
-                    title: 'DOVE & A COSA SERVE',
-                    subtitle: `${kind} · STATO D'USO`,
-                    accent: '#f59e0b',
-                    resourceName: res.name,
-                    resourceUrl: safeUrl,
-                    statusLabel: res.status || 'IN USO',
-                    description: res.description,
-                    onCopyCommand: handleCopyCommand,
-                    copiedCmd,
-                  },
-                },
-                {
-                  id: `rdetail-when-${activeResNode.key}`,
-                  x: detailStartX + cardW + cardGap,
-                  data: {
-                    variant: 'when',
-                    indexStamp: '02',
-                    title: 'COME & QUANDO USARLO',
-                    subtitle: 'PIPELINE 1 · 2 · 3',
-                    accent: '#a3ff12',
-                    resourceName: res.name,
-                    steps: howToSteps.length > 0 ? howToSteps : fallbackSteps,
-                  },
-                },
-                {
-                  id: `rdetail-cmds-${activeResNode.key}`,
-                  x: detailStartX + (cardW + cardGap) * 2,
-                  data: {
-                    variant: 'commands',
-                    indexStamp: '03',
-                    title: 'COMANDI PRONTI',
-                    subtitle: 'CLICCA PER COPIARE IN CHAT',
-                    accent: '#38bdf8',
-                    resourceName: res.name,
-                    commands: readyCommands.slice(0, 3),
-                    onCopyCommand: handleCopyCommand,
-                    copiedCmd,
-                    onClose: () => setSelectedResourceKey(null),
-                  },
-                },
-              ];
-
           const resSourceId = `res::${activeResNode.key}`;
-          detailSpecs.forEach((spec) => {
-            builtNodes.push({
-              id: spec.id,
-              type: 'resourceDetail',
-              position: { x: spec.x, y: detailY },
-              data: spec.data,
-            });
-            builtEdges.push({
-              id: `rdetail-edge-${spec.id}`,
-              source: resSourceId,
-              sourceHandle: 'res-bottom',
-              target: spec.id,
-              type: edgeType,
-              animated: true,
-              style: {
-                stroke: spec.data.accent,
-                strokeWidth: 2,
-                opacity: 0.92,
-                strokeDasharray: traceStyle === 'dashed' ? '6 4' : undefined,
-                filter:
-                  traceStyle === 'glow'
-                    ? `drop-shadow(0 0 6px ${spec.data.accent})`
-                    : undefined,
-              },
-              markerEnd: {
-                type: MarkerType.ArrowClosed,
-                color: spec.data.accent,
-                width: 14,
-                height: 14,
-              },
-            });
-          });
+          const subBannerY = resY + resRows * resRowH + 54;
+          const subLeafY = subBannerY + 90;
+          maxBottomY = Math.max(maxBottomY, subLeafY + 72);
 
-          // ------------------------------------------------------------------
-          // DEDICATED CONNECTED SECTIONS BELOW:
-          // 1) "DOVE È COLLEGATO" (Big Banner) -> Individual connected Section pills
-          // 2) "SYNC & AZIONI"    (Big Banner) -> Individual connected Action pills
-          // Compute tallest detail card height dynamically so banners never overlap cards.
-          // ------------------------------------------------------------------
-          const estimateDetailCardHeight = (specData: ResourceDetailCardData): number => {
-            let h = 92; // header + vertical padding + borders
-            if (specData.variant === 'usage') {
-              if (specData.steps && specData.steps.length > 0) {
-                for (const st of specData.steps) {
-                  const chars = (st.label?.length || 0) + (st.text?.length || 0) + 4;
-                  h += Math.max(2, Math.ceil(chars / 32)) * 20 + 14;
-                }
-              } else {
-                const chars = (specData.description || specData.resourceName || '').length;
-                h += Math.max(2, Math.ceil(chars / 34)) * 20 + 16;
-              }
-              if (specData.resourceUrl) h += 52;
-            } else if (specData.variant === 'when' && specData.steps) {
-              for (const st of specData.steps) {
-                const chars = (st.label?.length || 0) + (st.text?.length || 0) + 4;
-                h += Math.max(2, Math.ceil(chars / 32)) * 20 + 14;
-              }
-            } else if (specData.variant === 'commands' && specData.commands) {
-              for (const c of specData.commands) {
-                const lines = Math.max(1, Math.ceil((c.command?.length || 0) / 30));
-                h += 18 + 26 + lines * 18 + 14;
-              }
-            }
-            return Math.max(260, h);
-          };
-
-          const tallestDetailCardH = detailSpecs.reduce(
-            (maxH, spec) => Math.max(maxH, estimateDetailCardHeight(spec.data)),
-            260
-          );
-          const subBannerY = detailY + tallestDetailCardH + 72;
-          const subLeafY = subBannerY + 94;
           const ownerLeafW = 192;
           const ownerLeafGap = 16;
           const ownersCount = activeResNode.owners.length;
@@ -1757,8 +1682,12 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
             actionsCount > 0 ? actionsCount * actionLeafW + (actionsCount - 1) * actionLeafGap : 0;
 
           const groupGap = ownersCount > 0 && actionsCount > 0 ? 54 : 0;
-          const combinedSubW = Math.max(ownersRowW, 240) + groupGap + (actionsCount > 0 ? Math.max(actionsRowW, 220) : 0);
-          const subStartX = detailStartX + (totalDetailW - combinedSubW) / 2;
+          const combinedSubW =
+            (ownersCount > 0 ? Math.max(ownersRowW, 240) : 0) +
+            groupGap +
+            (actionsCount > 0 ? Math.max(actionsRowW, 220) : 0);
+          const anchorCenter = Math.max(stageCenterRefW, resTotalW) / 2;
+          const subStartX = anchorCenter - combinedSubW / 2;
           coversRightEdgeX = Math.max(coversRightEdgeX, subStartX + combinedSubW);
 
           if (ownersCount > 0) {
@@ -1779,9 +1708,9 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
               } satisfies ResourceSectionBannerData,
             });
             builtEdges.push({
-              id: `edge-${usageCardId}-${ownerBannerId}`,
-              source: usageCardId,
-              sourceHandle: 'detail-bottom',
+              id: `edge-${resSourceId}-${ownerBannerId}`,
+              source: resSourceId,
+              sourceHandle: 'res-bottom',
               target: ownerBannerId,
               type: edgeType,
               animated: true,
@@ -1789,8 +1718,7 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
                 stroke: '#f59e0b',
                 strokeWidth: 2.2,
                 opacity: 0.94,
-                strokeDasharray: traceStyle === 'dashed' ? '6 4' : undefined,
-                filter: traceStyle === 'glow' ? 'drop-shadow(0 0 6px #f59e0b)' : undefined,
+                strokeDasharray: traceStyle === 'dashed' || traceStyle === 'packet' ? '6 5' : undefined,
               },
               markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 },
             });
@@ -1844,7 +1772,7 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
                   stroke: '#fbbf24',
                   strokeWidth: 2,
                   opacity: 0.92,
-                  strokeDasharray: traceStyle === 'dashed' ? '5 4' : undefined,
+                  strokeDasharray: traceStyle === 'dashed' || traceStyle === 'packet' ? '5 4' : undefined,
                 },
                 markerEnd: { type: MarkerType.ArrowClosed, color: '#fbbf24', width: 13, height: 13 },
               });
@@ -1872,9 +1800,9 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
               } satisfies ResourceSectionBannerData,
             });
             builtEdges.push({
-              id: `edge-${usageCardId}-${actionBannerId}`,
-              source: usageCardId,
-              sourceHandle: 'detail-bottom',
+              id: `edge-${resSourceId}-${actionBannerId}`,
+              source: resSourceId,
+              sourceHandle: 'res-bottom',
               target: actionBannerId,
               type: edgeType,
               animated: true,
@@ -1882,8 +1810,7 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
                 stroke: actionAccent,
                 strokeWidth: 2.2,
                 opacity: 0.94,
-                strokeDasharray: traceStyle === 'dashed' ? '6 4' : undefined,
-                filter: traceStyle === 'glow' ? `drop-shadow(0 0 6px ${actionAccent})` : undefined,
+                strokeDasharray: traceStyle === 'dashed' || traceStyle === 'packet' ? '6 5' : undefined,
               },
               markerEnd: { type: MarkerType.ArrowClosed, color: actionAccent, width: 14, height: 14 },
             });
@@ -1918,7 +1845,7 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
                   stroke: leafColor,
                   strokeWidth: 2,
                   opacity: 0.94,
-                  strokeDasharray: traceStyle === 'dashed' ? '5 4' : undefined,
+                  strokeDasharray: traceStyle === 'dashed' || traceStyle === 'packet' ? '5 4' : undefined,
                 },
                 markerEnd: { type: MarkerType.ArrowClosed, color: leafColor, width: 13, height: 13 },
               });
@@ -1928,266 +1855,12 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
       }
     }
 
-    // ------------------------------------------------------------------
-    // PART B — OPTION CARDS BRANCH (Distinct Technical Blueprint Aesthetic)
-    // Lives freely in the SAME single diagram, branching cleanly to the right!
-    // ------------------------------------------------------------------
-    if (showOptions) {
-      const { tasks, notes, howTos, resources, workings } = optionData;
-      const tasksDone = tasks.filter((t) => t.done).length;
-
-      const categories: Array<{
-        cardKey: BlueprintOptionCardData['cardKey'];
-        title: string;
-        accent: string;
-        countLabel: string;
-        totalCount: number;
-        summaryLine: string;
-        rows: BlueprintOptionRow[];
-      }> = [
-        {
-          cardKey: 'tasks',
-          title: 'TASKS',
-          accent: '#06b6d4',
-          countLabel: `${tasksDone}/${tasks.length}`,
-          totalCount: tasks.length,
-          summaryLine: `${tasksDone} completate su ${tasks.length} tasks`,
-          rows: tasks.slice(0, 4).map((t) => ({
-            id: t.id,
-            label: t.text,
-            meta: t.tag || undefined,
-            done: t.done,
-          })),
-        },
-        {
-          cardKey: 'notes',
-          title: 'NOTE',
-          accent: '#f59e0b',
-          countLabel: `${notes.length}`,
-          totalCount: notes.length,
-          summaryLine: `${notes.length} note e promemoria`,
-          rows: notes.slice(0, 3).map((n) => ({
-            id: n.id,
-            label: n.text.replace(/\s+/g, ' ').slice(0, 58),
-            meta: n.tag || n.dateLabel || undefined,
-          })),
-        },
-        {
-          cardKey: 'howto',
-          title: 'COME USARLO',
-          accent: '#a855f7',
-          countLabel: `${howTos.length}`,
-          totalCount: howTos.length,
-          summaryLine: `${howTos.length} guide operative & comandi`,
-          rows: howTos.slice(0, 3).map((h) => ({
-            id: h.id,
-            label: h.title,
-            meta: h.steps?.length ? `${h.steps.length} step` : h.tag || undefined,
-          })),
-        },
-        {
-          cardKey: 'resources',
-          title: 'RISORSE & REPO',
-          accent: '#f43f5e',
-          countLabel: `${resources.length}`,
-          totalCount: resources.length,
-          summaryLine: `${resources.length} repo, siti, MCP e skill`,
-          rows: resources.slice(0, 4).map((r, i) => ({
-            id: `${r.id || r.name}-${i}`,
-            label: r.name,
-            meta: getKindBadge(r),
-            href: r.url
-              ? /^https?:\/\//i.test(r.url)
-                ? r.url
-                : `https://${r.url}`
-              : undefined,
-          })),
-        },
-        {
-          cardKey: 'funzionamento',
-          title: 'FUNZIONAMENTO',
-          accent: '#10b981',
-          countLabel: `${workings.length}`,
-          totalCount: workings.length,
-          summaryLine: `${workings.length} blocchi di flusso e sorgenti`,
-          rows: workings.slice(0, 3).map((w) => ({
-            id: w.id,
-            label: w.title || w.detail?.slice(0, 54) || 'Workflow',
-            meta: w.sources?.length ? `${w.sources.length} fonti` : undefined,
-          })),
-        },
-      ];
-
-      const activeCategories = categories.filter((c) => c.totalCount > 0).length;
-      const totalItems =
-        tasks.length + notes.length + howTos.length + resources.length + workings.length;
-
-      // Anchor the Option Cards branch cleanly to the right of the Covers tree
-      const hubX = showCovers ? coversRightEdgeX + 95 : 0;
-      const hubY = 175;
-      const hubId = 'bp-options-hub';
-
-      builtNodes.push({
-        id: hubId,
-        type: 'optionsHub',
-        position: { x: hubX, y: hubY },
-        data: {
-          scopeTitle: section ? section.title : site.name,
-          totalItems,
-          activeCategories,
-        } satisfies OptionsHubData,
-      });
-
-      // Bridge edge from Madre cover's right port directly to the Options Hub
-      if (showCovers && tracePosition !== 'off') {
-        builtEdges.push({
-          id: 'bridge-madre-options',
-          source: '__madre__',
-          sourceHandle: 'right',
-          target: hubId,
-          type: edgeType,
-          animated: isAnimated,
-          style: {
-            stroke: '#38bdf8',
-            strokeWidth: 2,
-            strokeDasharray: traceStyle === 'dashed' ? '6 4' : undefined,
-            filter: traceStyle === 'glow' ? 'drop-shadow(0 0 6px #38bdf8)' : undefined,
-            opacity: 0.88,
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: '#38bdf8',
-            width: 14,
-            height: 14,
-          },
-        });
-      }
-
-      const optCardW =
-        innerSize === 1
-          ? 360
-          : innerSize === 1.5
-          ? 330
-          : innerSize === 2
-          ? 304
-          : innerSize === 2.5
-          ? 282
-          : innerSize === 3
-          ? 262
-          : 244;
-
-      const col1X = hubX + 265;
-      const col2X = col1X + optCardW + 52;
-      const leftCol = categories.slice(0, 3);
-      const rightCol = categories.slice(3);
-      const scopeDisplay = section ? section.title : site.name;
-
-      leftCol.forEach((cat, idx) => {
-        const nodeId = `bp-${cat.cardKey}`;
-        builtNodes.push({
-          id: nodeId,
-          type: 'blueprintOption',
-          position: { x: col1X, y: idx * 268 },
-          data: {
-            ...cat,
-            cardWidth: optCardW,
-            scopeTitle: scopeDisplay,
-            onJump: () =>
-              setActiveInspector({
-                cardKey: cat.cardKey,
-                title: cat.title,
-                accent: cat.accent,
-                countLabel: cat.countLabel,
-              }),
-          } satisfies BlueprintOptionCardData,
-        });
-        if (tracePosition !== 'off') {
-          builtEdges.push({
-            id: `bp-edge-${cat.cardKey}`,
-            source: hubId,
-            target: nodeId,
-            type: edgeType,
-            animated: isAnimated && cat.totalCount > 0,
-            label: `${scopeDisplay} >> ${cat.title}`,
-            labelStyle: { fill: '#cbd5e1', fontSize: 10, fontWeight: 600 },
-            labelBgStyle: { fill: '#121216', fillOpacity: 0.92, stroke: cat.accent, strokeWidth: 0.75 },
-            labelBgPadding: [6, 3],
-            labelBgBorderRadius: 5,
-            style: {
-              stroke: cat.accent,
-              strokeWidth: cat.totalCount > 0 ? 2 : 1.25,
-              opacity: cat.totalCount > 0 ? 0.92 : 0.28,
-              strokeDasharray:
-                traceStyle === 'dashed' || cat.totalCount === 0 ? '5 4' : undefined,
-              filter:
-                traceStyle === 'glow' && cat.totalCount > 0
-                  ? `drop-shadow(0 0 6px ${cat.accent})`
-                  : undefined,
-            },
-            markerEnd: {
-              type: MarkerType.ArrowClosed,
-              color: cat.accent,
-              width: 13,
-              height: 13,
-            },
-          });
-        }
-      });
-
-      rightCol.forEach((cat, idx) => {
-        const nodeId = `bp-${cat.cardKey}`;
-        builtNodes.push({
-          id: nodeId,
-          type: 'blueprintOption',
-          position: { x: col2X, y: 112 + idx * 276 },
-          data: {
-            ...cat,
-            cardWidth: optCardW,
-            scopeTitle: scopeDisplay,
-            onJump: () =>
-              setActiveInspector({
-                cardKey: cat.cardKey,
-                title: cat.title,
-                accent: cat.accent,
-                countLabel: cat.countLabel,
-              }),
-          } satisfies BlueprintOptionCardData,
-        });
-        if (tracePosition !== 'off') {
-          builtEdges.push({
-            id: `bp-edge-${cat.cardKey}`,
-            source: hubId,
-            target: nodeId,
-            type: edgeType,
-            animated: isAnimated && cat.totalCount > 0,
-            label: `${scopeDisplay} >> ${cat.title}`,
-            labelStyle: { fill: '#cbd5e1', fontSize: 10, fontWeight: 600 },
-            labelBgStyle: { fill: '#121216', fillOpacity: 0.92, stroke: cat.accent, strokeWidth: 0.75 },
-            labelBgPadding: [6, 3],
-            labelBgBorderRadius: 5,
-            style: {
-              stroke: cat.accent,
-              strokeWidth: cat.totalCount > 0 ? 2 : 1.25,
-              opacity: cat.totalCount > 0 ? 0.92 : 0.28,
-              strokeDasharray:
-                traceStyle === 'dashed' || cat.totalCount === 0 ? '5 4' : undefined,
-              filter:
-                traceStyle === 'glow' && cat.totalCount > 0
-                  ? `drop-shadow(0 0 6px ${cat.accent})`
-                  : undefined,
-            },
-            markerEnd: {
-              type: MarkerType.ArrowClosed,
-              color: cat.accent,
-              width: 13,
-              height: 13,
-            },
-          });
-        }
-      });
-    }
-
-    return { nodes: builtNodes, edges: builtEdges };
+    return {
+      nodes: builtNodes,
+      edges: builtEdges,
+      estimatedHeight: maxBottomY,
+      hasOpenResourceDetail: resourceDetailOpen,
+    };
   }, [
     site,
     section,
@@ -2199,14 +1872,14 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
     viewMode,
     innerSize,
     parentSize,
+    coversSpanWidth,
     tracePosition,
     traceStyle,
     optionMultiSelectMode,
     selectedOptionIds,
     selectedResourceKey,
-    copiedCmd,
     actionStatus,
-    handleCopyCommand,
+    setSelectedResourceKey,
     runLiveEndpointAction,
     onSelectMadre,
     onToggleOption,
@@ -2216,67 +1889,1594 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
     onOpenLightbox,
   ]);
 
-  const fitTrigger = `${viewMode}:${innerSize}:${parentSize}:${site.id}:${section?.id || 'root'}:${directChildren.length}:${diagramResources.length}:${selectedOptionIds.join(',')}:${selectedResourceKey || ''}`;
+  const handleHoverEnter = useCallback((id: string) => {
+    setHoveredNodeId((prev) => (prev === id ? prev : id));
+  }, []);
+
+  const handleHoverLeave = useCallback((id: string) => {
+    setHoveredNodeId((prev) => (prev === id ? null : prev));
+  }, []);
+
+  // Bidirectional hover highlight (matching Classico, zero-flicker):
+  // BOTH nodes AND edges stay 100% referentially stable in <ReactFlow>,
+  // while CoverSpatialNode, ResourceLogoNode, and CircuitTraceEdge read DiagramHoverContext!
+  const connectedNodeIds = useMemo(() => {
+    if (!hoveredNodeId) return EMPTY_HOVER_SET;
+    const connectedNodes = new Set<string>([hoveredNodeId]);
+    for (const edge of edges) {
+      if (edge.source === hoveredNodeId || edge.target === hoveredNodeId) {
+        connectedNodes.add(edge.source);
+        connectedNodes.add(edge.target);
+      }
+    }
+    return connectedNodes;
+  }, [edges, hoveredNodeId]);
+
+  const hoverContextValue = useMemo<DiagramHoverContextValue>(
+    () => ({
+      hoveredNodeId,
+      connectedNodeIds,
+      onHoverEnter: handleHoverEnter,
+      onHoverLeave: handleHoverLeave,
+    }),
+    [hoveredNodeId, connectedNodeIds, handleHoverEnter, handleHoverLeave]
+  );
+
+  const fitTrigger = `${viewMode}:${innerSize}:${parentSize}:${coversSpanWidth}:${site.id}:${section?.id || 'root'}:${directChildren.length}:${diagramResources.length}:${selectedOptionIds.join(',')}:${selectedResourceKey || ''}`;
+  const canvasHeight = hasOpenResourceDetail
+    ? Math.max(440, Math.min(1080, Math.round(estimatedHeight + 30)))
+    : Math.max(260, Math.min(960, Math.round(estimatedHeight + 22)));
 
   return (
-    <div className="ods-free-canvas" aria-label="Diagramma unificato Copertine e Card Opzione">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={UNIFIED_NODE_TYPES}
-        fitView
-        fitViewOptions={{ padding: 0.1 }}
-        minZoom={0.28}
-        maxZoom={1.7}
-        nodesDraggable
-        nodesConnectable={false}
-        elementsSelectable
-        proOptions={{ hideAttribution: true }}
+    <div
+      ref={canvasRef}
+      className={`ods-free-canvas ${viewMode === 'covers' ? 'is-covers-only' : 'is-split-covers'}`}
+      style={{ height: `${canvasHeight}px` }}
+      aria-label="Diagramma Copertine e Risorse"
+      onMouseLeave={() => setHoveredNodeId(null)}
+    >
+      <DiagramHoverContext.Provider value={hoverContextValue}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={UNIFIED_NODE_TYPES}
+          edgeTypes={UNIFIED_EDGE_TYPES}
+          fitView
+          fitViewOptions={{ padding: 0.03 }}
+          minZoom={0.28}
+          maxZoom={1.7}
+          zoomOnScroll={false}
+          zoomOnPinch={false}
+          zoomOnDoubleClick={false}
+          panOnScroll={false}
+          panOnDrag={false}
+          preventScrolling={false}
+          nodesDraggable
+          nodesConnectable={false}
+          elementsSelectable
+          proOptions={{ hideAttribution: true }}
+        >
+          <Controls showInteractive={false} className="ods-rf-controls" />
+          <FitOnChange triggerKey={fitTrigger} containerRef={canvasRef} />
+        </ReactFlow>
+      </DiagramHoverContext.Provider>
+    </div>
+  );
+};
+
+/* ==========================================================================
+   MAIN EXPORT — OrbitDiagramStudio (Zero Container Box, Free Over Background)
+   ========================================================================== */
+
+export const OrbitDiagramStudio: React.FC<OrbitDiagramStudioProps> = (props) => {
+  return (
+    <div className="ods-free-root">
+      <ReactFlowProvider>
+        <UnifiedDiagramInner {...props} />
+      </ReactFlowProvider>
+    </div>
+  );
+};
+
+/* ==========================================================================
+   BUILDER-CONNECTED BLUEPRINT OPTION CARDS
+   - USATO PER & COMANDI PRONTI: Warm Alabaster / Porcelain tactile style (Image 2-5)
+   - TASKS, NOTE, FUNZIONAMENTO, RISORSE & REPO, AI / MCP: Dark Neon Tutto style (Image 1)
+   All cards are 100% operational (inline +, check tasks, copy, edit & delete persisted live).
+   ========================================================================== */
+
+export interface OrbitBlueprintOptionCardsProps {
+  site: TradingVaultSite;
+  section?: TradingSectionItem | null;
+  layout: OverviewBuilderLayout | null;
+  optionMultiSelectMode?: boolean;
+  selectedOptionIds?: string[];
+  selectedResourceKey?: string | null;
+  onSelectResourceKey?: (key: string | null) => void;
+  getCardStyle: (cardId: BuilderCardId) => React.CSSProperties | undefined;
+  getListCols: (cardId: BuilderCardId) => number;
+  onMutateSite?: (updater: (site: TradingVaultSite) => TradingVaultSite, msg?: string) => void;
+}
+
+interface ReadyCommandEntry {
+  id: string;
+  howToId: string;
+  stepId?: string;
+  title: string;
+  command: string;
+  isSuggested?: boolean;
+}
+
+export const OrbitBlueprintOptionCards: React.FC<OrbitBlueprintOptionCardsProps> = ({
+  site,
+  section = null,
+  layout,
+  optionMultiSelectMode = false,
+  selectedOptionIds = [],
+  selectedResourceKey = null,
+  onSelectResourceKey,
+  getCardStyle,
+  getListCols,
+  onMutateSite,
+}) => {
+  const [activeInspector, setActiveInspector] = useState<OptionInspectorPayload | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const [addingCard, setAddingCard] = useState<BlueprintOptionCardKey | null>(null);
+  const [draftPrimary, setDraftPrimary] = useState('');
+  const [draftSecondary, setDraftSecondary] = useState('');
+  const [draftMeta, setDraftMeta] = useState('');
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editFieldA, setEditFieldA] = useState('');
+  const [editFieldB, setEditFieldB] = useState('');
+
+  const handleCopyCommand = useCallback((cmd: string) => {
+    void navigator.clipboard?.writeText(cmd);
+    setCopiedCmd(cmd);
+    window.setTimeout(() => setCopiedCmd((prev) => (prev === cmd ? null : prev)), 1500);
+  }, []);
+
+  const openInlineAdd = (key: BlueprintOptionCardKey) => {
+    setAddingCard((prev) => (prev === key ? null : key));
+    setDraftPrimary('');
+    setDraftSecondary('');
+    setDraftMeta('');
+  };
+
+  const optionData = useMemo(
+    () => computeScopeOptionData(site, section, optionMultiSelectMode, selectedOptionIds),
+    [site, section, optionMultiSelectMode, selectedOptionIds]
+  );
+
+  // Resolve the currently clicked resource icon from the diagram (if any)
+  const selectedResource = useMemo(() => {
+    if (!selectedResourceKey) return null;
+    const fromScope = optionData.resources.find((r) => normalizeResKey(r) === selectedResourceKey);
+    if (fromScope) return fromScope;
+    const allPool: TradingCompanionSite[] = [
+      ...(site.companions || []),
+      ...(site.sections || []).flatMap((s) => collectDirectResources(s)),
+    ];
+    return allPool.find((r) => normalizeResKey(r) === selectedResourceKey) || null;
+  }, [selectedResourceKey, optionData.resources, site.companions, site.sections]);
+
+  // Match helper shared by USATO PER and COMANDI PRONTI when a resource icon is clicked
+  const matchesSelectedResource = useCallback(
+    (haystack: string, linkedResKey?: string | null) => {
+      if (!selectedResource) return true;
+      if (linkedResKey && selectedResourceKey && linkedResKey === selectedResourceKey) return true;
+      const hay = haystack.toLowerCase();
+      const nameLower = (selectedResource.name || '').toLowerCase();
+      const resToken = nameLower.split(/[·(/]/)[0].trim();
+      const urlNeedle = (selectedResource.url || '')
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/\/$/, '');
+      return Boolean(
+        (urlNeedle && hay.includes(urlNeedle)) ||
+          (nameLower.length >= 4 && hay.includes(nameLower)) ||
+          (resToken.length >= 4 && hay.includes(resToken))
+      );
+    },
+    [selectedResource, selectedResourceKey]
+  );
+
+  // Flatten all copyable commands from howTos (filtered live when a resource icon is clicked!)
+  const readyCommands = useMemo<ReadyCommandEntry[]>(() => {
+    const out: ReadyCommandEntry[] = [];
+    const seen = new Set<string>();
+    const sourceHowTos = selectedResource
+      ? optionData.howTos.filter((h) => {
+          const hay = `${h.title} ${h.detail || ''} ${h.command || ''} ${(h.steps || [])
+            .map((st) => `${st.text} ${st.command || ''}`)
+            .join(' ')}`;
+          return matchesSelectedResource(hay, h.linkedResourceKey);
+        })
+      : optionData.howTos;
+
+    for (const h of sourceHowTos) {
+      let pushedAny = false;
+      const mainCmd = (h.command || '').trim();
+      if (mainCmd && !seen.has(mainCmd)) {
+        seen.add(mainCmd);
+        out.push({ id: `${h.id}::main`, howToId: h.id, title: h.title, command: mainCmd });
+        pushedAny = true;
+      }
+      for (const st of h.steps || []) {
+        const sc = (st.command || '').trim();
+        if (sc && !seen.has(sc)) {
+          seen.add(sc);
+          out.push({
+            id: `${h.id}::${st.id}`,
+            howToId: h.id,
+            stepId: st.id,
+            title: st.text || h.title,
+            command: sc,
+          });
+          pushedAny = true;
+        }
+      }
+      if (!pushedAny && (h.detail || h.title)) {
+        const fallbackText = (h.detail || h.title).trim();
+        if (fallbackText && !seen.has(fallbackText)) {
+          seen.add(fallbackText);
+          out.push({ id: `${h.id}::body`, howToId: h.id, title: h.title, command: fallbackText });
+        }
+      }
+    }
+
+    // When a specific resource icon is selected, mirror Image 3's ready fallback prompts if < 3 commands
+    if (selectedResource) {
+      const cleanUrl = (selectedResource.url || '').trim();
+      const pushSuggested = (idSuffix: string, title: string, command: string) => {
+        const c = command.trim();
+        if (!c || seen.has(c)) return;
+        seen.add(c);
+        out.push({
+          id: `suggested::${selectedResourceKey}::${idSuffix}`,
+          howToId: '',
+          title,
+          command: c,
+          isSuggested: true,
+        });
+      };
+      const targetLabel = section ? `${site.name} (${section.title})` : site.name;
+      if (out.length < 3) {
+        pushSuggested(
+          'use',
+          'Usa questa risorsa in chat',
+          `Usa ${selectedResource.name}${cleanUrl ? ` (${cleanUrl})` : ''} su ${targetLabel} e proponi l'azione migliore`
+        );
+      }
+      if (out.length < 3) {
+        pushSuggested(
+          'check',
+          'Verifica stato e integrazione',
+          `Analizza ${selectedResource.name}${cleanUrl ? ` (${cleanUrl})` : ''} e dimmi cosa è già attivo e cosa conviene usare ora su ${site.name}`
+        );
+      }
+      if (out.length < 3 && /github\.com\//i.test(cleanUrl)) {
+        pushSuggested('clone', 'Clona repository in locale', `git clone ${cleanUrl}`);
+      } else if (out.length < 3 && cleanUrl) {
+        pushSuggested('url', 'Endpoint / URL diretto', cleanUrl);
+      }
+    }
+
+    return out;
+  }, [optionData.howTos, selectedResource, selectedResourceKey, matchesSelectedResource, section, site.name]);
+
+  // Build USATO PER items (filtered live to the selected resource like Image 3 when clicked!)
+  const usageEntries = useMemo(() => {
+    if (selectedResource) {
+      const cleanUrl = (selectedResource.url || '').trim();
+      const safeUrl = cleanUrl
+        ? /^https?:\/\//i.test(cleanUrl)
+          ? cleanUrl
+          : `https://${cleanUrl}`
+        : undefined;
+      const entries: Array<{
+        id: string;
+        resourceId?: string;
+        title: string;
+        description: string;
+        kind: string;
+        status: string;
+        url?: string;
+      }> = [];
+      const seen = new Set<string>();
+      const pushEntry = (id: string, title: string, description: string, url?: string, resId?: string) => {
+        const txt = description.trim();
+        if (!txt) return;
+        const k = txt.toLowerCase();
+        if (seen.has(k)) return;
+        seen.add(k);
+        entries.push({
+          id,
+          resourceId: resId,
+          title,
+          description: txt,
+          kind: getKindBadge(selectedResource),
+          status: selectedResource.status || 'IN USO',
+          url,
+        });
+      };
+
+      const resDesc = (selectedResource.description || '').trim();
+      if (resDesc) {
+        pushEntry(`${selectedResource.id || selectedResource.name}::desc`, 'USATO PER', resDesc, safeUrl, selectedResource.id);
+      }
+      for (const w of optionData.workings) {
+        if (entries.length >= 3) break;
+        const srcTxt = (w.sources || []).map((s) => `${s.name || ''} ${s.url || ''}`).join(' ');
+        if (matchesSelectedResource(`${w.title} ${w.detail || ''} ${srcTxt}`)) {
+          pushEntry(
+            `${w.id}::w`,
+            entries.length === 0 ? 'USATO PER' : 'COME È STATO USATO',
+            w.detail?.trim() ? `${w.title}: ${w.detail.trim()}` : w.title,
+            entries.length === 0 ? safeUrl : undefined
+          );
+        }
+      }
+      for (const h of optionData.howTos) {
+        if (entries.length >= 3) break;
+        const hay = `${h.title} ${h.detail || ''} ${h.command || ''}`;
+        if (!matchesSelectedResource(hay, h.linkedResourceKey)) continue;
+        if (h.steps && h.steps.length > 0) {
+          for (const st of h.steps) {
+            if (entries.length >= 3) break;
+            pushEntry(
+              `${h.id}::${st.id}`,
+              entries.length === 0 ? 'USATO PER' : 'DETTAGLIO USO',
+              st.text,
+              entries.length === 0 ? safeUrl : undefined
+            );
+          }
+        } else if (h.detail?.trim() || h.title?.trim()) {
+          pushEntry(
+            `${h.id}::h`,
+            entries.length === 0 ? 'USATO PER' : 'DETTAGLIO USO',
+            h.detail?.trim() || h.title,
+            entries.length === 0 ? safeUrl : undefined
+          );
+        }
+      }
+      if (entries.length === 0) {
+        pushEntry(
+          `${selectedResource.id || selectedResource.name}::fallback`,
+          'USATO PER',
+          `Utilizzato in ${section ? section.title : site.name} (${getKindBadge(selectedResource)}).`,
+          safeUrl,
+          selectedResource.id
+        );
+      }
+      return entries;
+    }
+
+    const list: Array<{
+      id: string;
+      resourceId?: string;
+      title: string;
+      description: string;
+      kind: string;
+      status: string;
+      url?: string;
+    }> = [];
+    for (const r of optionData.resources) {
+      const safeUrl = (r.url || '').trim()
+        ? /^https?:\/\//i.test(r.url.trim())
+          ? r.url.trim()
+          : `https://${r.url.trim()}`
+        : undefined;
+      list.push({
+        id: r.id || r.name,
+        resourceId: r.id,
+        title: r.name,
+        description:
+          (r.description || '').trim() ||
+          `Collegato a ${section ? section.title : site.name} (${getKindBadge(r)}).`,
+        kind: getKindBadge(r),
+        status: r.status || 'IN USO',
+        url: safeUrl,
+      });
+    }
+    return list;
+  }, [selectedResource, optionData.resources, optionData.workings, optionData.howTos, matchesSelectedResource, section, site.name]);
+
+  const scopeTitle = section ? section.title : site.name;
+  const hiddenSet = new Set(layout?.hidden || []);
+
+  // ── Live Mutations (persist via updateActiveSite) ────────────────────────
+  const handleToggleTask = (taskId: string) => {
+    if (!onMutateSite) return;
+    onMutateSite((prev) => {
+      const flip = (items?: TradingChecklistItem[]) =>
+        (items || []).map((t) => (t.id === taskId ? { ...t, done: !t.done } : t));
+      return {
+        ...prev,
+        generalTasks: flip(prev.generalTasks),
+        checklist: flip(prev.checklist),
+        sections: (prev.sections || []).map((s) => ({
+          ...s,
+          tasks: flip(s.tasks),
+        })),
+      };
+    }, 'Task aggiornato');
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    if (!onMutateSite) return;
+    onMutateSite((prev) => {
+      const drop = (items?: TradingChecklistItem[]) => (items || []).filter((t) => t.id !== taskId);
+      return {
+        ...prev,
+        generalTasks: drop(prev.generalTasks),
+        checklist: drop(prev.checklist),
+        sections: (prev.sections || []).map((s) => ({ ...s, tasks: drop(s.tasks) })),
+      };
+    }, 'Task eliminato');
+  };
+
+  const handleUpdateTask = (taskId: string, nextText: string, nextTag?: string) => {
+    const clean = nextText.trim();
+    if (!onMutateSite || !clean) return;
+    onMutateSite((prev) => {
+      const patch = (items?: TradingChecklistItem[]) =>
+        (items || []).map((t) =>
+          t.id === taskId ? { ...t, text: clean, tag: nextTag?.trim() || undefined } : t
+        );
+      return {
+        ...prev,
+        generalTasks: patch(prev.generalTasks),
+        checklist: patch(prev.checklist),
+        sections: (prev.sections || []).map((s) => ({ ...s, tasks: patch(s.tasks) })),
+      };
+    }, 'Task modificato');
+    setEditingItemId(null);
+  };
+
+  const handleDeleteNote = (noteId: string) => {
+    if (!onMutateSite) return;
+    onMutateSite(
+      (prev) => ({ ...prev, notes: (prev.notes || []).filter((n) => n.id !== noteId) }),
+      'Nota eliminata'
+    );
+  };
+
+  const handleUpdateNote = (noteId: string, nextText: string, nextTag?: string) => {
+    const clean = nextText.trim();
+    if (!onMutateSite || !clean) return;
+    onMutateSite(
+      (prev) => ({
+        ...prev,
+        notes: (prev.notes || []).map((n) =>
+          n.id === noteId ? { ...n, text: clean, tag: nextTag?.trim() || undefined } : n
+        ),
+      }),
+      'Nota aggiornata'
+    );
+    setEditingItemId(null);
+  };
+
+  const handleDeleteCommand = (entry: ReadyCommandEntry) => {
+    if (!onMutateSite) return;
+    onMutateSite((prev) => {
+      const patchHowTos = (list?: TradingSectionHowToItem[]) =>
+        (list || [])
+          .map((h) => {
+            if (h.id !== entry.howToId) return h;
+            if (entry.stepId) {
+              return { ...h, steps: (h.steps || []).filter((st) => st.id !== entry.stepId) };
+            }
+            if ((h.steps || []).length > 0) {
+              return { ...h, command: undefined };
+            }
+            return null;
+          })
+          .filter((item): item is TradingSectionHowToItem => Boolean(item));
+      return {
+        ...prev,
+        overviewHowTos: patchHowTos(prev.overviewHowTos),
+        sections: (prev.sections || []).map((s) => ({ ...s, howTos: patchHowTos(s.howTos) })),
+      };
+    }, 'Comando eliminato');
+  };
+
+  const handleUpdateCommand = (entry: ReadyCommandEntry, nextTitle: string, nextCmd: string) => {
+    const cleanCmd = nextCmd.trim();
+    if (!onMutateSite || !cleanCmd) return;
+    const cleanTitle = nextTitle.trim() || entry.title;
+    onMutateSite((prev) => {
+      const patchHowTos = (list?: TradingSectionHowToItem[]) =>
+        (list || []).map((h) => {
+          if (h.id !== entry.howToId) return h;
+          if (entry.stepId) {
+            return {
+              ...h,
+              steps: (h.steps || []).map((st) =>
+                st.id === entry.stepId ? { ...st, text: cleanTitle, command: cleanCmd } : st
+              ),
+            };
+          }
+          return { ...h, title: cleanTitle, command: cleanCmd };
+        });
+      return {
+        ...prev,
+        overviewHowTos: patchHowTos(prev.overviewHowTos),
+        sections: (prev.sections || []).map((s) => ({ ...s, howTos: patchHowTos(s.howTos) })),
+      };
+    }, 'Comando aggiornato');
+    setEditingItemId(null);
+  };
+
+  const handleDeleteResource = (resId?: string, resName?: string) => {
+    if (!onMutateSite) return;
+    onMutateSite((prev) => {
+      const keep = (r: TradingCompanionSite) =>
+        resId ? r.id !== resId : r.name !== resName;
+      return {
+        ...prev,
+        companions: (prev.companions || []).filter(keep),
+        sections: (prev.sections || []).map((s) => ({
+          ...s,
+          websites: (s.websites || []).filter(keep),
+        })),
+      };
+    }, 'Risorsa rimossa');
+  };
+
+  const handleUpdateResource = (resId: string, nextName: string, nextDesc: string) => {
+    const cleanName = nextName.trim();
+    if (!onMutateSite || !cleanName) return;
+    onMutateSite((prev) => {
+      const patch = (list?: TradingCompanionSite[]) =>
+        (list || []).map((r) =>
+          r.id === resId ? { ...r, name: cleanName, description: nextDesc.trim() } : r
+        );
+      return {
+        ...prev,
+        companions: patch(prev.companions),
+        sections: (prev.sections || []).map((s) => ({ ...s, websites: patch(s.websites) })),
+      };
+    }, 'Risorsa aggiornata');
+    setEditingItemId(null);
+  };
+
+  const handleDeleteWorking = (workId: string) => {
+    if (!onMutateSite) return;
+    onMutateSite((prev) => {
+      const dropW = (w?: TradingVaultSite['workings']) =>
+        w ? { ...w, items: (w.items || []).filter((it) => it.id !== workId) } : w;
+      return {
+        ...prev,
+        workings: dropW(prev.workings),
+        sections: (prev.sections || []).map((s) => ({ ...s, workings: dropW(s.workings) })),
+      };
+    }, 'Blocco funzionamento eliminato');
+  };
+
+  const handleUpdateWorking = (workId: string, nextTitle: string, nextDetail: string) => {
+    const clean = nextTitle.trim();
+    if (!onMutateSite || !clean) return;
+    onMutateSite((prev) => {
+      const patchW = (w?: TradingVaultSite['workings']) =>
+        w
+          ? {
+              ...w,
+              items: (w.items || []).map((it) =>
+                it.id === workId ? { ...it, title: clean, detail: nextDetail.trim() } : it
+              ),
+            }
+          : w;
+      return {
+        ...prev,
+        workings: patchW(prev.workings),
+        sections: (prev.sections || []).map((s) => ({ ...s, workings: patchW(s.workings) })),
+      };
+    }, 'Funzionamento aggiornato');
+    setEditingItemId(null);
+  };
+
+  const handleSubmitInlineAdd = (cardKey: BlueprintOptionCardKey, e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onMutateSite) return;
+    const p = draftPrimary.trim();
+    const s = draftSecondary.trim();
+    const m = draftMeta.trim();
+    if (!p) return;
+    const uid = `${cardKey}-${Date.now().toString(36)}`;
+
+    if (cardKey === 'tasks') {
+      const newTask: TradingChecklistItem = { id: uid, text: p, tag: s || undefined, done: false };
+      onMutateSite((prev) => {
+        if (section) {
+          return {
+            ...prev,
+            sections: (prev.sections || []).map((sec) =>
+              sec.id === section.id ? { ...sec, tasks: [...(sec.tasks || []), newTask] } : sec
+            ),
+          };
+        }
+        return { ...prev, generalTasks: [...(prev.generalTasks || []), newTask] };
+      }, 'Task aggiunto');
+    } else if (cardKey === 'notes') {
+      const newNote: TradingNoteItem = {
+        id: uid,
+        text: p,
+        tag: s || undefined,
+        dateLabel: new Date().toLocaleDateString('it-IT', { day: '2-digit', month: 'short' }),
+        sectionId: section?.id,
+      };
+      onMutateSite((prev) => ({ ...prev, notes: [newNote, ...(prev.notes || [])] }), 'Nota aggiunta');
+    } else if (cardKey === 'howto') {
+      const newHowTo: TradingSectionHowToItem = {
+        id: uid,
+        title: s ? p : p.slice(0, 46),
+        command: s || p,
+        steps: [],
+        linkedResourceKey: selectedResourceKey || undefined,
+      };
+      onMutateSite((prev) => {
+        if (section) {
+          return {
+            ...prev,
+            sections: (prev.sections || []).map((sec) =>
+              sec.id === section.id ? { ...sec, howTos: [newHowTo, ...(sec.howTos || [])] } : sec
+            ),
+          };
+        }
+        return { ...prev, overviewHowTos: [newHowTo, ...(prev.overviewHowTos || [])] };
+      }, 'Comando pronto salvato');
+    } else if (cardKey === 'usato-per' || cardKey === 'resources') {
+      const rawUrl = cardKey === 'usato-per' ? m : s;
+      const desc = cardKey === 'usato-per' ? s : m;
+      const inferredKind = /github\.com/i.test(rawUrl)
+        ? 'repo'
+        : /mcp/i.test(`${p} ${rawUrl}`)
+        ? 'mcp'
+        : /skill/i.test(p)
+        ? 'skill'
+        : 'sito';
+      const newRes: TradingCompanionSite = {
+        id: uid,
+        name: p,
+        url: rawUrl || '',
+        badge: p.slice(0, 2).toUpperCase(),
+        color: inferredKind === 'mcp' ? '#38bdf8' : inferredKind === 'repo' ? '#a3e635' : '#f59e0b',
+        status: 'IN USO',
+        kind: inferredKind,
+        description: desc || undefined,
+        linkedSectionIds: section ? [section.id] : undefined,
+      };
+      onMutateSite((prev) => {
+        if (section) {
+          return {
+            ...prev,
+            sections: (prev.sections || []).map((sec) =>
+              sec.id === section.id ? { ...sec, websites: [...(sec.websites || []), newRes] } : sec
+            ),
+          };
+        }
+        return { ...prev, companions: [...(prev.companions || []), newRes] };
+      }, cardKey === 'usato-per' ? 'Uso salvato' : 'Risorsa aggiunta');
+    } else if (cardKey === 'funzionamento') {
+      const newWork: TradingWorkingsItem = {
+        id: uid,
+        title: p,
+        detail: s || undefined,
+        sources: [],
+      };
+      onMutateSite((prev) => {
+        const appendW = (w?: TradingVaultSite['workings']) => ({
+          summary: w?.summary || '',
+          sources: w?.sources || [],
+          items: [...getWorkingsItems(w), newWork],
+        });
+        if (section) {
+          return {
+            ...prev,
+            sections: (prev.sections || []).map((sec) =>
+              sec.id === section.id ? { ...sec, workings: appendW(sec.workings) } : sec
+            ),
+          };
+        }
+        return { ...prev, workings: appendW(prev.workings) };
+      }, 'Funzionamento aggiunto');
+    } else if (cardKey === 'ai-mcp') {
+      onMutateSite((prev) => {
+        if (!prev.aiBridge) return prev;
+        return {
+          ...prev,
+          aiBridge: {
+            ...prev.aiBridge,
+            commands: [
+              ...prev.aiBridge.commands,
+              { id: uid, title: p, toolName: m || 'mcp', promptTemplate: s || p, detail: '', costLabel: 'Locale' },
+            ],
+          },
+        };
+      }, 'Comando AI / MCP aggiunto');
+    }
+
+    setDraftPrimary('');
+    setDraftSecondary('');
+    setDraftMeta('');
+    setAddingCard(null);
+  };
+
+  const cards = useMemo(() => {
+    const { tasks, notes, resources, workings } = optionData;
+    const tasksDone = tasks.filter((t) => t.done).length;
+    const list: Array<{
+      cardKey: BlueprintOptionCardKey;
+      title: string;
+      accent: string;
+      countLabel: string;
+      totalCount: number;
+      summaryLine: string;
+      rows: BlueprintOptionRow[];
+    }> = [
+      {
+        cardKey: 'usato-per',
+        title: 'USATO PER',
+        accent: '#f59e0b',
+        countLabel: `${usageEntries.length}`,
+        totalCount: usageEntries.length,
+        summaryLine: `${usageEntries.length} risorse in uso`,
+        rows: [],
+      },
+      {
+        cardKey: 'howto',
+        title: 'COMANDI PRONTI',
+        accent: '#38bdf8',
+        countLabel: `${readyCommands.length}`,
+        totalCount: readyCommands.length,
+        summaryLine: `${readyCommands.length} comandi copiabili in chat`,
+        rows: [],
+      },
+      {
+        cardKey: 'tasks',
+        title: 'TASKS',
+        accent: '#06b6d4',
+        countLabel: `${tasksDone}/${tasks.length}`,
+        totalCount: tasks.length,
+        summaryLine: `${tasksDone} completate su ${tasks.length} tasks`,
+        rows: tasks.map((t) => ({
+          id: t.id,
+          label: t.text,
+          meta: t.tag || undefined,
+          done: t.done,
+        })),
+      },
+      {
+        cardKey: 'notes',
+        title: 'NOTE',
+        accent: '#f59e0b',
+        countLabel: `${notes.length}`,
+        totalCount: notes.length,
+        summaryLine: `${notes.length} note e promemoria`,
+        rows: notes.map((n) => ({
+          id: n.id,
+          label: n.text.replace(/\s+/g, ' '),
+          meta: n.tag || n.dateLabel || undefined,
+        })),
+      },
+      {
+        cardKey: 'resources',
+        title: 'RISORSE & REPO',
+        accent: '#f43f5e',
+        countLabel: `${resources.length}`,
+        totalCount: resources.length,
+        summaryLine: `${resources.length} repo, siti, MCP e skill`,
+        rows: resources.map((r, i) => ({
+          id: `${r.id || r.name}-${i}`,
+          label: r.name,
+          meta: getKindBadge(r),
+          href: r.url
+            ? /^https?:\/\//i.test(r.url)
+              ? r.url
+              : `https://${r.url}`
+            : undefined,
+        })),
+      },
+      {
+        cardKey: 'funzionamento',
+        title: 'FUNZIONAMENTO',
+        accent: '#10b981',
+        countLabel: `${workings.length}`,
+        totalCount: workings.length,
+        summaryLine: `${workings.length} blocchi di flusso e sorgenti`,
+        rows: workings.map((w) => ({
+          id: w.id,
+          label: w.title || w.detail || 'Workflow',
+          meta: w.sources?.length ? `${w.sources.length} fonti` : undefined,
+        })),
+      },
+    ];
+
+    if (!section && site.aiBridge) {
+      list.push({
+        cardKey: 'ai-mcp',
+        title: 'AI / MCP',
+        accent: '#38bdf8',
+        countLabel: `${site.aiBridge.commands.length}`,
+        totalCount: site.aiBridge.commands.length,
+        summaryLine: `${site.aiBridge.commands.length} comandi · ${site.aiBridge.rules.length} regole`,
+        rows: site.aiBridge.commands.map((c) => ({
+          id: c.id,
+          label: c.title,
+          meta: c.toolName,
+        })),
+      });
+    }
+
+    return list;
+  }, [optionData, readyCommands.length, usageEntries.length, section, site.aiBridge]);
+
+  const renderCardIcon = (cardKey: BlueprintOptionCardKey) => {
+    if (cardKey === 'tasks') return <CheckCircle2 size={16} />;
+    if (cardKey === 'notes') return <StickyNote size={16} />;
+    if (cardKey === 'howto') return <BookOpen size={16} />;
+    if (cardKey === 'resources') return <Link2 size={16} />;
+    if (cardKey === 'ai-mcp') return <Cpu size={16} />;
+    return <Workflow size={16} />;
+  };
+
+  const renderInlineAddForm = (cardKey: BlueprintOptionCardKey, isPorcelain = false) => {
+    if (addingCard !== cardKey) return null;
+    const pPlaceholder =
+      cardKey === 'tasks'
+        ? 'Nuovo task...'
+        : cardKey === 'notes'
+        ? 'Nuova nota...'
+        : cardKey === 'howto'
+        ? 'Titolo comando (es. Vela Markup BTC 1H)...'
+        : cardKey === 'usato-per'
+        ? 'Nome risorsa / tool...'
+        : cardKey === 'resources'
+        ? 'Nome repo / sito / MCP...'
+        : cardKey === 'ai-mcp'
+        ? 'Titolo comando AI / MCP...'
+        : 'Titolo blocco funzionamento...';
+    const sPlaceholder =
+      cardKey === 'tasks' || cardKey === 'notes'
+        ? 'Tag (opzionale)'
+        : cardKey === 'howto'
+        ? 'Testo comando pronto da copiare in chat...'
+        : cardKey === 'usato-per'
+        ? 'Come viene usato in questo progetto...'
+        : cardKey === 'resources'
+        ? 'https://... (opzionale)'
+        : cardKey === 'ai-mcp'
+        ? 'Prompt o comando da copiare...'
+        : 'Dettaglio workflow (opzionale)';
+
+    return (
+      <form
+        className={`ods-inline-add-form ${isPorcelain ? 'is-porcelain' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => handleSubmitInlineAdd(cardKey, e)}
       >
-        <Controls showInteractive={false} className="ods-rf-controls" />
-        <FitOnChange triggerKey={fitTrigger} />
-      </ReactFlow>
+        <input
+          type="text"
+          value={draftPrimary}
+          onChange={(e) => setDraftPrimary(e.target.value)}
+          placeholder={pPlaceholder}
+          autoFocus
+        />
+        <input
+          type="text"
+          value={draftSecondary}
+          onChange={(e) => setDraftSecondary(e.target.value)}
+          placeholder={sPlaceholder}
+        />
+        {cardKey === 'usato-per' && (
+          <input
+            type="text"
+            value={draftMeta}
+            onChange={(e) => setDraftMeta(e.target.value)}
+            placeholder="URL diretto (opzionale)"
+          />
+        )}
+        <div className="ods-inline-add-actions">
+          <button type="submit" className="ods-inline-save-btn">
+            <Check size={12} /> Salva
+          </button>
+          <button
+            type="button"
+            className="ods-inline-cancel-btn"
+            onClick={() => setAddingCard(null)}
+          >
+            Annulla
+          </button>
+        </div>
+      </form>
+    );
+  };
+
+  return (
+    <>
+      {cards.map((cat) => {
+        if (hiddenSet.has(cat.cardKey)) return null;
+        const listCols = getListCols(cat.cardKey);
+        const builderStyle = getCardStyle(cat.cardKey);
+
+        // ── PORCELAIN CARD 01: USATO PER (Image 2 & 3 warm alabaster style) ──
+        if (cat.cardKey === 'usato-per') {
+          const previewUsage = usageEntries.slice(0, listCols >= 2 ? 8 : 5);
+          return (
+            <section
+              key={cat.cardKey}
+              data-builder-card={cat.cardKey}
+              data-blueprint-card="true"
+              data-list-cols={listCols > 1 ? String(listCols) : undefined}
+              className={`ods-porcelain-opt-card is-usage ${usageEntries.length === 0 ? 'is-empty' : ''} ${
+                selectedResource ? 'is-resource-filtered' : ''
+              }`}
+              style={{ ...builderStyle, '--rd-accent': '#f59e0b' } as React.CSSProperties}
+              onClick={() =>
+                setActiveInspector({
+                  cardKey: cat.cardKey,
+                  title: selectedResource ? `USATO PER · ${selectedResource.name}` : cat.title,
+                  accent: cat.accent,
+                  countLabel: cat.countLabel,
+                })
+              }
+            >
+              <div className="ods-rdetail-head">
+                <span className="ods-rdetail-stamp" aria-hidden="true">01</span>
+                <div className="ods-rdetail-head-text">
+                  <span className="ods-rdetail-kicker">
+                    {selectedResource
+                      ? `${getKindBadge(selectedResource)} · ${selectedResource.name.toUpperCase()}`
+                      : "STATO D'USO · RISORSE"}
+                  </span>
+                  <strong className="ods-rdetail-title">USATO PER</strong>
+                </div>
+                <span className="ods-rdetail-status">
+                  {selectedResource?.status || 'IN USO'}
+                </span>
+                {onMutateSite && (
+                  <button
+                    type="button"
+                    className="ods-porcelain-add-btn"
+                    title="Aggiungi utilizzo risorsa"
+                    aria-label="Aggiungi utilizzo risorsa"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openInlineAdd('usato-per');
+                    }}
+                  >
+                    <Plus size={13} />
+                  </button>
+                )}
+                {selectedResource && onSelectResourceKey && (
+                  <button
+                    type="button"
+                    className="ods-rdetail-close"
+                    title="Mostra tutte le risorse"
+                    aria-label="Deseleziona risorsa"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectResourceKey(null);
+                    }}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+
+              <div className="ods-rdetail-body">
+                {renderInlineAddForm('usato-per', true)}
+                {previewUsage.length === 0 ? (
+                  <p className="ods-porcelain-empty">
+                    Nessuna risorsa collegata. Premi + per aggiungere dove e come la usi.
+                  </p>
+                ) : (
+                  <ol className="ods-rdetail-steps ods-porcelain-grid">
+                    {previewUsage.map((item, idx) => (
+                      <li key={item.id}>
+                        <span className="ods-rdetail-step-num">{idx + 1}.</span>
+                        <div className="ods-rdetail-step-body">
+                          <strong>{item.title}:</strong> {item.description}
+                          {item.url && (
+                            <div
+                              className="ods-rdetail-url-row ods-porcelain-url-inline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="ods-rdetail-url-pill"
+                                title={item.url}
+                              >
+                                <Link2 size={11} />
+                                <span>{item.url.replace(/^https?:\/\//i, '')}</span>
+                                <ExternalLink size={10} />
+                              </a>
+                              <button
+                                type="button"
+                                className={`ods-rdetail-mini-copy ${copiedCmd === item.url ? 'is-copied' : ''}`}
+                                title="Copia URL"
+                                aria-label={`Copia URL di ${item.title}`}
+                                onClick={() => handleCopyCommand(item.url!)}
+                              >
+                                {copiedCmd === item.url ? <Check size={11} /> : <Copy size={11} />}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {usageEntries.length > previewUsage.length && (
+                  <div className="ods-porcelain-more">+{usageEntries.length - previewUsage.length} altri →</div>
+                )}
+              </div>
+
+              <div className="ods-porcelain-foot">
+                <span>{scopeTitle} · {usageEntries.length}</span>
+                <span className="ods-porcelain-open">Apri <Maximize2 size={11} /></span>
+              </div>
+            </section>
+          );
+        }
+
+        // ── PORCELAIN CARD 02: COMANDI PRONTI (Images 2, 3, 4, 5 exact look) ─
+        if (cat.cardKey === 'howto') {
+          const previewCmds = readyCommands.slice(0, listCols >= 2 ? 12 : 6);
+          return (
+            <section
+              key={cat.cardKey}
+              data-builder-card={cat.cardKey}
+              data-blueprint-card="true"
+              data-list-cols={listCols > 1 ? String(listCols) : undefined}
+              className={`ods-porcelain-opt-card is-commands ${readyCommands.length === 0 ? 'is-empty' : ''} ${
+                selectedResource ? 'is-resource-filtered' : ''
+              }`}
+              style={{ ...builderStyle, '--rd-accent': '#38bdf8' } as React.CSSProperties}
+              onClick={() =>
+                setActiveInspector({
+                  cardKey: cat.cardKey,
+                  title: selectedResource ? `COMANDI · ${selectedResource.name}` : cat.title,
+                  accent: cat.accent,
+                  countLabel: cat.countLabel,
+                })
+              }
+            >
+              <div className="ods-rdetail-head">
+                <span className="ods-rdetail-stamp" aria-hidden="true">02</span>
+                <div className="ods-rdetail-head-text">
+                  <span className="ods-rdetail-kicker">
+                    {selectedResource
+                      ? `${selectedResource.name.toUpperCase()} · COPIA IN CHAT`
+                      : 'CLICCA PER COPIARE IN CHAT'}
+                  </span>
+                  <strong className="ods-rdetail-title">COMANDI PRONTI</strong>
+                </div>
+                <span className="ods-rdetail-status">{readyCommands.length}</span>
+                {onMutateSite && (
+                  <button
+                    type="button"
+                    className="ods-porcelain-add-btn"
+                    title="Aggiungi comando pronto"
+                    aria-label="Aggiungi comando pronto"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openInlineAdd('howto');
+                    }}
+                  >
+                    <Plus size={13} />
+                  </button>
+                )}
+                {selectedResource && onSelectResourceKey && (
+                  <button
+                    type="button"
+                    className="ods-rdetail-close"
+                    title="Mostra tutti i comandi"
+                    aria-label="Deseleziona risorsa"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectResourceKey(null);
+                    }}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+
+              <div className="ods-rdetail-body">
+                {renderInlineAddForm('howto', true)}
+                {previewCmds.length === 0 ? (
+                  <p className="ods-porcelain-empty">
+                    Nessun comando pronto. Premi + per crearne uno da copiare in chat.
+                  </p>
+                ) : (
+                  <div className="ods-rdetail-cmds ods-porcelain-grid">
+                    {previewCmds.map((item) => {
+                      const isCopied = copiedCmd === item.command;
+                      return (
+                        <div key={item.id} className="ods-rdetail-cmd-block">
+                          <span className="ods-rdetail-cmd-label">{item.title}</span>
+                          <button
+                            type="button"
+                            className={`ods-rdetail-cmd-box ${isCopied ? 'is-copied' : ''}`}
+                            title="Clicca per copiare in chat"
+                            aria-label={`Copia comando: ${item.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyCommand(item.command);
+                            }}
+                          >
+                            <code>{item.command}</code>
+                            <span className="ods-rdetail-copy-ico">
+                              {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {readyCommands.length > previewCmds.length && (
+                  <div className="ods-porcelain-more">+{readyCommands.length - previewCmds.length} altri comandi →</div>
+                )}
+              </div>
+
+              <div className="ods-porcelain-foot">
+                <span>{scopeTitle} · {readyCommands.length}</span>
+                <span className="ods-porcelain-open">Apri <Maximize2 size={11} /></span>
+              </div>
+            </section>
+          );
+        }
+
+        // ── DARK NEON OPTION CARDS (Exact Image 1 Tutto Style + Live Actions) ─
+        const maxPreviewRows = listCols >= 2 ? 12 : 8;
+        const previewRows = cat.rows.slice(0, maxPreviewRows);
+
+        return (
+          <section
+            key={cat.cardKey}
+            data-builder-card={cat.cardKey}
+            data-blueprint-card="true"
+            data-list-cols={listCols > 1 ? String(listCols) : undefined}
+            className={`ods-bp-card is-builder-native ${cat.totalCount === 0 ? 'is-empty' : ''}`}
+            style={
+              {
+                ...builderStyle,
+                '--bp-accent': cat.accent,
+              } as React.CSSProperties
+            }
+            onClick={() =>
+              setActiveInspector({
+                cardKey: cat.cardKey,
+                title: cat.title,
+                accent: cat.accent,
+                countLabel: cat.countLabel,
+              })
+            }
+            role="button"
+            tabIndex={0}
+            aria-label={`Apri ${cat.title} (${cat.countLabel})`}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveInspector({
+                  cardKey: cat.cardKey,
+                  title: cat.title,
+                  accent: cat.accent,
+                  countLabel: cat.countLabel,
+                });
+              }
+            }}
+          >
+            <span className="ods-bp-peg is-top" aria-hidden="true" />
+            <span className="ods-bp-peg is-bottom" aria-hidden="true" />
+            <span className="ods-bp-peg is-left" aria-hidden="true" />
+            <span className="ods-bp-peg is-right" aria-hidden="true" />
+
+            <div className="ods-bp-card-head">
+              <div className="ods-bp-card-title-row">
+                <span className="ods-bp-icon">{renderCardIcon(cat.cardKey)}</span>
+                <span className="ods-bp-title">{cat.title}</span>
+              </div>
+              <div className="ods-bp-head-actions">
+                {onMutateSite && (
+                  <button
+                    type="button"
+                    className="ods-bp-add-btn"
+                    title={`Aggiungi in ${cat.title}`}
+                    aria-label={`Aggiungi in ${cat.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openInlineAdd(cat.cardKey);
+                    }}
+                  >
+                    <Plus size={12} />
+                  </button>
+                )}
+                <span className="ods-bp-count-pill">{cat.countLabel}</span>
+              </div>
+            </div>
+
+            <div className="ods-bp-meta-summary">{cat.summaryLine}</div>
+
+            {renderInlineAddForm(cat.cardKey, false)}
+
+            <div className="ods-bp-table">
+              {previewRows.length === 0 ? (
+                <div className="ods-bp-empty-row">Nessun elemento in questo scope</div>
+              ) : (
+                previewRows.map((row) => (
+                  <div key={row.id} className="ods-bp-row">
+                    {typeof row.done === 'boolean' && (
+                      <button
+                        type="button"
+                        className={`ods-bp-check ods-bp-check-btn ${row.done ? 'is-done' : ''}`}
+                        title={row.done ? 'Segna come da fare' : 'Segna come completato'}
+                        aria-label={`Cambia stato task: ${row.label}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleTask(row.id);
+                        }}
+                      >
+                        {row.done ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                      </button>
+                    )}
+                    <span className={`ods-bp-row-label ${row.done ? 'is-done' : ''}`} title={row.label}>
+                      {row.label}
+                    </span>
+                    {row.meta && <span className="ods-bp-row-meta">{row.meta}</span>}
+                    {row.href && (
+                      <a
+                        href={row.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ods-bp-row-link"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Apri link"
+                      >
+                        <ExternalLink size={12} />
+                      </a>
+                    )}
+                  </div>
+                ))
+              )}
+              {cat.totalCount > previewRows.length && (
+                <div className="ods-bp-more-row">+{cat.totalCount - previewRows.length} altri →</div>
+              )}
+            </div>
+
+            <div className="ods-bp-card-foot">
+              <span className="ods-bp-foot-scope">
+                {scopeTitle} · {cat.countLabel}
+              </span>
+              <span className="ods-bp-foot-open" aria-hidden="true">
+                Apri <Maximize2 size={12} />
+              </span>
+            </div>
+          </section>
+        );
+      })}
 
       {activeInspector && (
         <NativeModalDialog
           className="orb-native-lightbox-dialog ods-inspector-dialog"
-          ariaLabel={`${activeInspector.title} — ${section ? section.title : site.name}`}
-          onClose={() => setActiveInspector(null)}
+          ariaLabel={`${activeInspector.title} — ${scopeTitle}`}
+          onClose={() => {
+            setActiveInspector(null);
+            setEditingItemId(null);
+          }}
         >
           <div
-            className="ods-inspector-panel"
+            className={`ods-inspector-panel ${
+              activeInspector.cardKey === 'howto' || activeInspector.cardKey === 'usato-per'
+                ? 'is-porcelain-modal'
+                : ''
+            }`}
             style={{ '--bp-accent': activeInspector.accent } as React.CSSProperties}
           >
             <div className="ods-inspector-head">
               <div className="ods-inspector-title-row">
                 <span className="ods-inspector-badge">{activeInspector.title}</span>
-                <strong>{section ? section.title : site.name}</strong>
+                <strong>{scopeTitle}</strong>
                 <span className="ods-bp-count-pill">{activeInspector.countLabel}</span>
               </div>
-              <button
-                type="button"
-                className="ods-inspector-close"
-                autoFocus
-                onClick={() => setActiveInspector(null)}
-              >
-                <X size={14} /> Chiudi
-              </button>
+              <div className="ods-inspector-head-btns">
+                {onMutateSite && (
+                  <button
+                    type="button"
+                    className="ods-inspector-add-btn"
+                    onClick={() => openInlineAdd(activeInspector.cardKey)}
+                  >
+                    <Plus size={13} /> Nuovo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ods-inspector-close"
+                  autoFocus
+                  onClick={() => {
+                    setActiveInspector(null);
+                    setEditingItemId(null);
+                  }}
+                >
+                  <X size={14} /> Chiudi
+                </button>
+              </div>
             </div>
 
             <div className="ods-inspector-body">
+              {renderInlineAddForm(
+                activeInspector.cardKey,
+                activeInspector.cardKey === 'howto' || activeInspector.cardKey === 'usato-per'
+              )}
+
+              {activeInspector.cardKey === 'usato-per' &&
+                (usageEntries.length === 0 ? (
+                  <p className="ods-inspector-empty">Nessuna risorsa in uso in questo scope.</p>
+                ) : (
+                  usageEntries.map((item, idx) => (
+                    <div key={item.id} className="ods-inspector-item is-block is-porcelain-row">
+                      {editingItemId === item.id && item.resourceId ? (
+                        <div className="ods-inline-edit-stack">
+                          <input
+                            type="text"
+                            value={editFieldA}
+                            onChange={(e) => setEditFieldA(e.target.value)}
+                            placeholder="Nome risorsa"
+                          />
+                          <textarea
+                            rows={2}
+                            value={editFieldB}
+                            onChange={(e) => setEditFieldB(e.target.value)}
+                            placeholder="Usato per..."
+                          />
+                          <div className="ods-inline-add-actions">
+                            <button
+                              type="button"
+                              className="ods-inline-save-btn"
+                              onClick={() => handleUpdateResource(item.resourceId!, editFieldA, editFieldB)}
+                            >
+                              <Check size={12} /> Salva
+                            </button>
+                            <button
+                              type="button"
+                              className="ods-inline-cancel-btn"
+                              onClick={() => setEditingItemId(null)}
+                            >
+                              Annulla
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="ods-inspector-item-top">
+                            <span className="ods-rdetail-step-num">{idx + 1}.</span>
+                            <strong>{item.title}</strong>
+                            <span className="ods-rdetail-status">{item.status}</span>
+                            <div className="ods-inspector-row-actions">
+                              {onMutateSite && item.resourceId && (
+                                <button
+                                  type="button"
+                                  className="ods-row-ico-btn"
+                                  title="Modifica"
+                                  onClick={() => {
+                                    setEditingItemId(item.id);
+                                    setEditFieldA(item.title);
+                                    setEditFieldB(item.description);
+                                  }}
+                                >
+                                  <Pencil size={12} />
+                                </button>
+                              )}
+                              {onMutateSite && (
+                                <button
+                                  type="button"
+                                  className="ods-row-ico-btn is-danger"
+                                  title="Elimina"
+                                  onClick={() => handleDeleteResource(item.resourceId, item.title)}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <p className="ods-porcelain-modal-desc">{item.description}</p>
+                          {item.url && (
+                            <div className="ods-rdetail-url-row">
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="ods-rdetail-url-pill"
+                              >
+                                <Link2 size={11} />
+                                <span>{item.url.replace(/^https?:\/\//i, '')}</span>
+                                <ExternalLink size={10} />
+                              </a>
+                              <button
+                                type="button"
+                                className={`ods-rdetail-mini-copy ${copiedCmd === item.url ? 'is-copied' : ''}`}
+                                onClick={() => handleCopyCommand(item.url!)}
+                                title="Copia URL"
+                              >
+                                {copiedCmd === item.url ? <Check size={11} /> : <Copy size={11} />}
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))
+                ))}
+
+              {activeInspector.cardKey === 'howto' &&
+                (readyCommands.length === 0 ? (
+                  <p className="ods-inspector-empty">Nessun comando pronto in questo scope.</p>
+                ) : (
+                  readyCommands.map((item) => {
+                    const isCopied = copiedCmd === item.command;
+                    return (
+                      <div key={item.id} className="ods-rdetail-cmd-block ods-porcelain-modal-cmd">
+                        {editingItemId === item.id ? (
+                          <div className="ods-inline-edit-stack">
+                            <input
+                              type="text"
+                              value={editFieldA}
+                              onChange={(e) => setEditFieldA(e.target.value)}
+                              placeholder="Titolo comando"
+                            />
+                            <textarea
+                              rows={3}
+                              value={editFieldB}
+                              onChange={(e) => setEditFieldB(e.target.value)}
+                              placeholder="Testo comando pronto..."
+                            />
+                            <div className="ods-inline-add-actions">
+                              <button
+                                type="button"
+                                className="ods-inline-save-btn"
+                                onClick={() => handleUpdateCommand(item, editFieldA, editFieldB)}
+                              >
+                                <Check size={12} /> Salva
+                              </button>
+                              <button
+                                type="button"
+                                className="ods-inline-cancel-btn"
+                                onClick={() => setEditingItemId(null)}
+                              >
+                                Annulla
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="ods-porcelain-cmd-top">
+                              <span className="ods-rdetail-cmd-label">{item.title}</span>
+                              {onMutateSite && !item.isSuggested && (
+                                <div className="ods-inspector-row-actions">
+                                  <button
+                                    type="button"
+                                    className="ods-row-ico-btn is-porcelain"
+                                    title="Modifica comando"
+                                    onClick={() => {
+                                      setEditingItemId(item.id);
+                                      setEditFieldA(item.title);
+                                      setEditFieldB(item.command);
+                                    }}
+                                  >
+                                    <Pencil size={12} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ods-row-ico-btn is-porcelain is-danger"
+                                    title="Elimina comando"
+                                    onClick={() => handleDeleteCommand(item)}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className={`ods-rdetail-cmd-box ${isCopied ? 'is-copied' : ''}`}
+                              onClick={() => handleCopyCommand(item.command)}
+                              title="Clicca per copiare in chat"
+                            >
+                              <code>{item.command}</code>
+                              <span className="ods-rdetail-copy-ico">
+                                {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                              </span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })
+                ))}
+
               {activeInspector.cardKey === 'tasks' &&
                 (optionData.tasks.length === 0 ? (
                   <p className="ods-inspector-empty">Nessuna task in questo scope.</p>
                 ) : (
                   optionData.tasks.map((t) => (
                     <div key={t.id} className="ods-inspector-item">
-                      <span className={`ods-bp-check ${t.done ? 'is-done' : ''}`}>
-                        {t.done ? <CheckCircle2 size={14} /> : <Circle size={14} />}
-                      </span>
-                      <div className="ods-inspector-item-main">
-                        <span className={t.done ? 'is-done' : ''}>{t.text}</span>
-                        {t.tag && <span className="ods-bp-row-meta">{t.tag}</span>}
-                      </div>
+                      {editingItemId === t.id ? (
+                        <div className="ods-inline-edit-stack" style={{ flex: 1 }}>
+                          <input
+                            type="text"
+                            value={editFieldA}
+                            onChange={(e) => setEditFieldA(e.target.value)}
+                            placeholder="Testo task"
+                          />
+                          <input
+                            type="text"
+                            value={editFieldB}
+                            onChange={(e) => setEditFieldB(e.target.value)}
+                            placeholder="Tag (opzionale)"
+                          />
+                          <div className="ods-inline-add-actions">
+                            <button
+                              type="button"
+                              className="ods-inline-save-btn"
+                              onClick={() => handleUpdateTask(t.id, editFieldA, editFieldB)}
+                            >
+                              <Check size={12} /> Salva
+                            </button>
+                            <button
+                              type="button"
+                              className="ods-inline-cancel-btn"
+                              onClick={() => setEditingItemId(null)}
+                            >
+                              Annulla
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className={`ods-bp-check ods-bp-check-btn ${t.done ? 'is-done' : ''}`}
+                            onClick={() => handleToggleTask(t.id)}
+                            title={t.done ? 'Segna da fare' : 'Segna completato'}
+                          >
+                            {t.done ? <CheckCircle2 size={15} /> : <Circle size={15} />}
+                          </button>
+                          <div className="ods-inspector-item-main">
+                            <span className={t.done ? 'is-done' : ''}>{t.text}</span>
+                            {t.tag && <span className="ods-bp-row-meta">{t.tag}</span>}
+                          </div>
+                          {onMutateSite && (
+                            <div className="ods-inspector-row-actions">
+                              <button
+                                type="button"
+                                className="ods-row-ico-btn"
+                                title="Modifica"
+                                onClick={() => {
+                                  setEditingItemId(t.id);
+                                  setEditFieldA(t.text);
+                                  setEditFieldB(t.tag || '');
+                                }}
+                              >
+                                <Pencil size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                className="ods-row-ico-btn is-danger"
+                                title="Elimina"
+                                onClick={() => handleDeleteTask(t.id)}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
                   ))
                 ))}
@@ -2287,54 +3487,68 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
                 ) : (
                   optionData.notes.map((n) => (
                     <div key={n.id} className="ods-inspector-item is-block">
-                      <div className="ods-inspector-item-top">
-                        <strong>{n.dateLabel || n.tag || 'Nota'}</strong>
-                        {n.tag && <span className="ods-bp-row-meta">{n.tag}</span>}
-                      </div>
-                      <p className="ods-inspector-note-text">{n.text}</p>
-                    </div>
-                  ))
-                ))}
-
-              {activeInspector.cardKey === 'howto' &&
-                (optionData.howTos.length === 0 ? (
-                  <p className="ods-inspector-empty">Nessuna guida "Come usarlo" in questo scope.</p>
-                ) : (
-                  optionData.howTos.map((h) => (
-                    <div key={h.id} className="ods-inspector-item is-block">
-                      <div className="ods-inspector-item-top">
-                        <strong>{h.title}</strong>
-                        {h.tag && <span className="ods-bp-row-meta">{h.tag}</span>}
-                      </div>
-                      {h.detail && <p className="ods-inspector-note-text">{h.detail}</p>}
-                      {h.command && (
-                        <button
-                          type="button"
-                          className="ods-inspector-cmd"
-                          onClick={() => handleCopyCommand(h.command!)}
-                        >
-                          <code>{h.command}</code>
-                          {copiedCmd === h.command ? <Check size={12} /> : <Copy size={12} />}
-                        </button>
-                      )}
-                      {h.steps && h.steps.length > 0 && (
-                        <ol className="ods-inspector-steps">
-                          {h.steps.map((st) => (
-                            <li key={st.id}>
-                              <span>{st.text}</span>
-                              {st.command && (
+                      {editingItemId === n.id ? (
+                        <div className="ods-inline-edit-stack">
+                          <textarea
+                            rows={3}
+                            value={editFieldA}
+                            onChange={(e) => setEditFieldA(e.target.value)}
+                          />
+                          <input
+                            type="text"
+                            value={editFieldB}
+                            onChange={(e) => setEditFieldB(e.target.value)}
+                            placeholder="Tag (opzionale)"
+                          />
+                          <div className="ods-inline-add-actions">
+                            <button
+                              type="button"
+                              className="ods-inline-save-btn"
+                              onClick={() => handleUpdateNote(n.id, editFieldA, editFieldB)}
+                            >
+                              <Check size={12} /> Salva
+                            </button>
+                            <button
+                              type="button"
+                              className="ods-inline-cancel-btn"
+                              onClick={() => setEditingItemId(null)}
+                            >
+                              Annulla
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="ods-inspector-item-top">
+                            <strong>{n.dateLabel || n.tag || 'Nota'}</strong>
+                            {n.tag && <span className="ods-bp-row-meta">{n.tag}</span>}
+                            {onMutateSite && (
+                              <div className="ods-inspector-row-actions">
                                 <button
                                   type="button"
-                                  className="ods-inspector-cmd is-mini"
-                                  onClick={() => handleCopyCommand(st.command!)}
+                                  className="ods-row-ico-btn"
+                                  title="Modifica"
+                                  onClick={() => {
+                                    setEditingItemId(n.id);
+                                    setEditFieldA(n.text);
+                                    setEditFieldB(n.tag || '');
+                                  }}
                                 >
-                                  <code>{st.command}</code>
-                                  {copiedCmd === st.command ? <Check size={11} /> : <Copy size={11} />}
+                                  <Pencil size={12} />
                                 </button>
-                              )}
-                            </li>
-                          ))}
-                        </ol>
+                                <button
+                                  type="button"
+                                  className="ods-row-ico-btn is-danger"
+                                  title="Elimina"
+                                  onClick={() => handleDeleteNote(n.id)}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          <p className="ods-inspector-note-text">{n.text}</p>
+                        </>
                       )}
                     </div>
                   ))
@@ -2352,21 +3566,81 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
                       : undefined;
                     return (
                       <div key={`${r.id || r.name}-${i}`} className="ods-inspector-item is-block">
-                        <div className="ods-inspector-item-top">
-                          <strong>{r.name}</strong>
-                          <span className="ods-bp-row-meta">{getKindBadge(r)}</span>
-                          {href && (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="ods-inspector-ext"
-                            >
-                              Apri <ExternalLink size={11} />
-                            </a>
-                          )}
-                        </div>
-                        {r.description && <p className="ods-inspector-note-text">{r.description}</p>}
+                        {editingItemId === r.id ? (
+                          <div className="ods-inline-edit-stack">
+                            <input
+                              type="text"
+                              value={editFieldA}
+                              onChange={(e) => setEditFieldA(e.target.value)}
+                            />
+                            <textarea
+                              rows={2}
+                              value={editFieldB}
+                              onChange={(e) => setEditFieldB(e.target.value)}
+                              placeholder="Descrizione..."
+                            />
+                            <div className="ods-inline-add-actions">
+                              <button
+                                type="button"
+                                className="ods-inline-save-btn"
+                                onClick={() => handleUpdateResource(r.id, editFieldA, editFieldB)}
+                              >
+                                <Check size={12} /> Salva
+                              </button>
+                              <button
+                                type="button"
+                                className="ods-inline-cancel-btn"
+                                onClick={() => setEditingItemId(null)}
+                              >
+                                Annulla
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="ods-inspector-item-top">
+                              <strong>{r.name}</strong>
+                              <span className="ods-bp-row-meta">{getKindBadge(r)}</span>
+                              {href && (
+                                <a
+                                  href={href}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="ods-inspector-ext"
+                                >
+                                  Apri <ExternalLink size={11} />
+                                </a>
+                              )}
+                              {onMutateSite && (
+                                <div className="ods-inspector-row-actions">
+                                  {r.id && (
+                                    <button
+                                      type="button"
+                                      className="ods-row-ico-btn"
+                                      title="Modifica"
+                                      onClick={() => {
+                                        setEditingItemId(r.id);
+                                        setEditFieldA(r.name);
+                                        setEditFieldB(r.description || '');
+                                      }}
+                                    >
+                                      <Pencil size={12} />
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="ods-row-ico-btn is-danger"
+                                    title="Elimina"
+                                    onClick={() => handleDeleteResource(r.id, r.name)}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            {r.description && <p className="ods-inspector-note-text">{r.description}</p>}
+                          </>
+                        )}
                       </div>
                     );
                   })
@@ -2378,32 +3652,104 @@ const UnifiedDiagramInner: React.FC<OrbitDiagramStudioProps> = ({
                 ) : (
                   optionData.workings.map((w) => (
                     <div key={w.id} className="ods-inspector-item is-block">
-                      <div className="ods-inspector-item-top">
-                        <strong>{w.title || 'Workflow'}</strong>
-                        {w.tag && <span className="ods-bp-row-meta">{w.tag}</span>}
-                      </div>
-                      {w.detail && <p className="ods-inspector-note-text">{w.detail}</p>}
+                      {editingItemId === w.id ? (
+                        <div className="ods-inline-edit-stack">
+                          <input
+                            type="text"
+                            value={editFieldA}
+                            onChange={(e) => setEditFieldA(e.target.value)}
+                          />
+                          <textarea
+                            rows={2}
+                            value={editFieldB}
+                            onChange={(e) => setEditFieldB(e.target.value)}
+                          />
+                          <div className="ods-inline-add-actions">
+                            <button
+                              type="button"
+                              className="ods-inline-save-btn"
+                              onClick={() => handleUpdateWorking(w.id, editFieldA, editFieldB)}
+                            >
+                              <Check size={12} /> Salva
+                            </button>
+                            <button
+                              type="button"
+                              className="ods-inline-cancel-btn"
+                              onClick={() => setEditingItemId(null)}
+                            >
+                              Annulla
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="ods-inspector-item-top">
+                            <strong>{w.title || 'Workflow'}</strong>
+                            {w.tag && <span className="ods-bp-row-meta">{w.tag}</span>}
+                            {onMutateSite && (
+                              <div className="ods-inspector-row-actions">
+                                <button
+                                  type="button"
+                                  className="ods-row-ico-btn"
+                                  title="Modifica"
+                                  onClick={() => {
+                                    setEditingItemId(w.id);
+                                    setEditFieldA(w.title || '');
+                                    setEditFieldB(w.detail || '');
+                                  }}
+                                >
+                                  <Pencil size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="ods-row-ico-btn is-danger"
+                                  title="Elimina"
+                                  onClick={() => handleDeleteWorking(w.id)}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          {w.detail && <p className="ods-inspector-note-text">{w.detail}</p>}
+                        </>
+                      )}
                     </div>
                   ))
                 ))}
+
+              {activeInspector.cardKey === 'ai-mcp' && site.aiBridge && (
+                site.aiBridge.commands.length === 0 ? (
+                  <p className="ods-inspector-empty">Nessun comando AI / MCP configurato.</p>
+                ) : (
+                  site.aiBridge.commands.map((cmd) => {
+                    const copyable = cmd.promptTemplate || cmd.toolName;
+                    return (
+                      <div key={cmd.id} className="ods-inspector-item is-block">
+                        <div className="ods-inspector-item-top">
+                          <strong>{cmd.title}</strong>
+                          <span className="ods-bp-row-meta">{cmd.toolName}</span>
+                        </div>
+                        {cmd.detail && <p className="ods-inspector-note-text">{cmd.detail}</p>}
+                        {copyable && (
+                          <button
+                            type="button"
+                            className="ods-inspector-cmd"
+                            onClick={() => handleCopyCommand(copyable)}
+                          >
+                            <code>{copyable}</code>
+                            {copiedCmd === copyable ? <Check size={12} /> : <Copy size={12} />}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+                )
+              )}
             </div>
           </div>
         </NativeModalDialog>
       )}
-    </div>
-  );
-};
-
-/* ==========================================================================
-   MAIN EXPORT — OrbitDiagramStudio (Zero Container Box, Free Over Background)
-   ========================================================================== */
-
-export const OrbitDiagramStudio: React.FC<OrbitDiagramStudioProps> = (props) => {
-  return (
-    <div className="ods-free-root">
-      <ReactFlowProvider>
-        <UnifiedDiagramInner {...props} />
-      </ReactFlowProvider>
-    </div>
+    </>
   );
 };
