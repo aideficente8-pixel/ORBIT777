@@ -34,8 +34,13 @@ import {
 } from '../data/orbitCatalog';
 import {
   discoveryMatchesProject,
-  discoveryNameKey,
-  discoveryUrlKey,
+  catalogResourceKey,
+  dedupeCatalogResources,
+  filterRankedResources,
+  getResourceDiscoveryFacets,
+  matchesResourceDiscoveryFacets,
+  buildResourceSearchHaystack,
+  rankedDiscoveryMeta,
   withDiscoveryResources,
 } from '../data/discoveryCatalog';
 import {
@@ -1243,27 +1248,12 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     }
   }, [customResources]);
 
-  const allCatalog = useMemo(() => {
-    const seenUrls = new Set<string>();
-    const seenNames = new Set<string>();
-    const addUnique = (items: CatalogResource[], out: CatalogResource[]) => {
-      for (const r of items) {
-        const urlKey = discoveryUrlKey(r.url) || normalizeUrlKey(r.url);
-        const nameKey = discoveryNameKey(r.name);
-        if (urlKey && seenUrls.has(urlKey)) continue;
-        if (!urlKey && nameKey && seenNames.has(nameKey)) continue;
-        if (urlKey) seenUrls.add(urlKey);
-        if (nameKey) seenNames.add(nameKey);
-        out.push(r);
-      }
-    };
-    const merged: CatalogResource[] = [];
-    addUnique(customResources, merged);
-    addUnique(githubStars, merged);
-    addUnique(bestRepos, merged);
-    addUnique(catalog, merged);
-    return withDiscoveryResources(merged);
-  }, [customResources, githubStars, bestRepos, catalog]);
+  const allCatalog = useMemo(
+    () => withDiscoveryResources(dedupeCatalogResources([
+      ...customResources, ...githubStars, ...bestRepos, ...catalog,
+    ])),
+    [customResources, githubStars, bestRepos, catalog]
+  );
 
   const trashedSet = useMemo(() => new Set(trashedResourceIds), [trashedResourceIds]);
 
@@ -1328,18 +1318,13 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   const rankedGithubResources = useMemo(() => {
     const liveByRepo = new Map<string, CatalogResource>();
     for (const item of activeCatalog) {
-      const n = (item.name || '').trim().toLowerCase();
-      if (n) liveByRepo.set(n, item);
-      const u = normalizeUrlKey(item.url);
-      if (u) liveByRepo.set(u, item);
+      if (item.url) liveByRepo.set(catalogResourceKey(item), item);
     }
 
     const out: Array<CatalogResource & { _rankScore: number; _rankProjectId: string }> = [];
     for (const group of GITHUB_AI_RANKINGS_BY_PROJECT) {
       for (const entry of group.entries) {
-        const liveMatch =
-          liveByRepo.get(entry.repo.toLowerCase()) ||
-          liveByRepo.get(normalizeUrlKey(entry.url));
+        const liveMatch = liveByRepo.get(catalogResourceKey({ id: '', url: entry.url }));
         const installedLabel = entry.installed
           ? entry.statusNote
             ? `✓ ${entry.statusNote}`
@@ -1362,12 +1347,13 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
           purpose: `Punteggio ${entry.score}/100 per ${group.label} — ${entry.reason}`,
           whenToUse: entry.reason,
           url: entry.url,
-          kind: 'github-star',
+          kind: liveMatch?.kind || 'github-star',
+          discovery: rankedDiscoveryMeta(liveMatch, entry.installed === true, group.label, entry.score, entry.reason),
           tags,
-          status: 'active',
+          status: entry.installed ? 'active' : 'candidate',
           notes: `Classifica ${group.label} #${entry.rank} · Voto ${entry.score}/100 (${installedLabel})`,
           strengths: `Voto ${entry.score}/100 · ${group.label} · ${installedLabel}`,
-          usedIn: [group.label],
+          usedIn: entry.installed ? [group.label] : [],
           folderId: 'github-ai-ranking',
           isFreeOrOpenSource: true,
           isGithubStar: true,
@@ -1448,10 +1434,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
   const projectResourcesByKey = useMemo(() => {
     const liveByRepo = new Map<string, CatalogResource>();
     for (const item of activeCatalog) {
-      const n = (item.name || '').trim().toLowerCase();
-      if (n) liveByRepo.set(n, item);
-      const u = normalizeUrlKey(item.url);
-      if (u) liveByRepo.set(u, item);
+      if (item.url) liveByRepo.set(catalogResourceKey(item), item);
     }
 
     const map = new Map<string, CatalogResource[]>();
@@ -1464,12 +1447,12 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
         : [];
       const rankByUrl = new Map<string, (typeof rankedGithubResources)[number]>();
       for (const r of rankForProject) {
-        const uk = normalizeUrlKey(r.url);
+        const uk = catalogResourceKey(r);
         if (uk) rankByUrl.set(uk, r);
       }
 
       const pushUnique = (res: CatalogResource) => {
-        const k = normalizeUrlKey(res.url) || `name:${(res.name || '').trim().toLowerCase()}`;
+        const k = catalogResourceKey(res);
         if (!k || seenKeys.has(k)) return;
         seenKeys.add(k);
         items.push(res);
@@ -1478,14 +1461,13 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
       // 1. Live resources saved inside this Project / Website in trading-vault.json
       if (opt.vaultSite) {
         const vs = opt.vaultSite;
+        let anonymousEntryIndex = 0;
         const collectEntry = (entry: VaultResourceEntry, originLabel: string) => {
           const url = (entry.url || '').trim();
           const name = (entry.name || '').trim();
           if (!url && !name) return;
-          const urlKey = normalizeUrlKey(url);
-          const liveMatch =
-            (urlKey ? liveByRepo.get(urlKey) : undefined) ||
-            liveByRepo.get(name.toLowerCase());
+          const urlKey = url ? catalogResourceKey({ id: '', url }) : '';
+          const liveMatch = urlKey ? liveByRepo.get(urlKey) : undefined;
           const rankMatch = urlKey ? rankByUrl.get(urlKey) : undefined;
           const entryTags = (entry.tags || []).map((t) => (t?.name || '').trim()).filter(Boolean);
           const mergedTags = Array.from(
@@ -1508,7 +1490,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                   ? 'github-star'
                   : 'website';
           pushUnique({
-            id: `vault:${vs.id}:${entry.id || urlKey || name}`,
+            id: `vault:${vs.id}:${entry.id || urlKey || `local:${originLabel}:${anonymousEntryIndex++}`}`,
             name: name.replace(/^Github\s*[·:\-]\s*/i, '') || liveMatch?.name || url,
             description:
               (entry.description || '').trim() ||
@@ -1525,6 +1507,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
               `Collegato a ${vs.name} (${originLabel}).`,
             url: url || liveMatch?.url || '',
             kind: mappedKind,
+            discovery: liveMatch?.discovery,
             tags: mergedTags,
             status: 'active',
             notes: `Salvato in ${vs.name} › ${originLabel}`,
@@ -1596,21 +1579,12 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     const kinds = new Set<string>();
     const compatibilities = new Set<string>();
     const installations = new Set<string>();
-    for (const res of activeCatalog) {
-      if (res.discovery?.category) categories.add(res.discovery.category);
-      if (res.kind) kinds.add(res.kind);
-      const compat =
-        res.discovery?.compatibility ||
-        (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
-          ? 'Verificata'
-          : 'Da verificare');
-      compatibilities.add(compat);
-      const inst =
-        res.discovery?.installation ||
-        (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
-          ? 'Verificato / In uso'
-          : 'Da verificare');
-      installations.add(inst);
+    for (const res of [...activeCatalog, ...rankedGithubResources]) {
+      const values = getResourceDiscoveryFacets(res);
+      categories.add(values.category);
+      kinds.add(values.kind);
+      compatibilities.add(values.compatibility);
+      installations.add(values.installation);
     }
     return {
       categories: Array.from(categories).sort((a, b) => a.localeCompare(b, 'it')),
@@ -1618,7 +1592,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
       compatibilities: Array.from(compatibilities).sort((a, b) => a.localeCompare(b, 'it')),
       installations: Array.from(installations).sort((a, b) => a.localeCompare(b, 'it')),
     };
-  }, [activeCatalog]);
+  }, [activeCatalog, rankedGithubResources]);
 
   const hasActiveDiscoveryFacet =
     categoryFilter !== 'all' ||
@@ -1626,43 +1600,18 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     compatibilityFilter !== 'all' ||
     installationFilter !== 'all';
 
-  const matchesDiscoveryFacets = useCallback(
-    (res: CatalogResource) => {
-      if (categoryFilter !== 'all') {
-        const resCat = res.discovery?.category || '';
-        if (resCat !== categoryFilter) return false;
-      }
-      if (kindFilter !== 'all') {
-        if ((res.kind || '').toLowerCase() !== kindFilter.toLowerCase()) return false;
-      }
-      if (compatibilityFilter !== 'all') {
-        const resCompat =
-          res.discovery?.compatibility ||
-          (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
-            ? 'Verificata'
-            : 'Da verificare');
-        if (resCompat !== compatibilityFilter) return false;
-      }
-      if (installationFilter !== 'all') {
-        const resInst =
-          res.discovery?.installation ||
-          (res.status === 'active' || (res.usedIn && res.usedIn.length > 0)
-            ? 'Verificato / In uso'
-            : 'Da verificare');
-        if (resInst !== installationFilter) return false;
-      }
-      return true;
-    },
-    [categoryFilter, kindFilter, compatibilityFilter, installationFilter]
-  );
+  const discoveryFilters = useMemo(() => ({
+    category: categoryFilter,
+    kind: kindFilter,
+    compatibility: compatibilityFilter,
+    installation: installationFilter,
+  }), [categoryFilter, kindFilter, compatibilityFilter, installationFilter]);
 
-  const buildSearchHaystack = (res: CatalogResource) => {
-    const disc = res.discovery;
-    const cmdText = Array.isArray(disc?.commands)
-      ? disc.commands.map((c) => `${c.label} ${c.command}`).join(' ')
-      : '';
-    return `${res.name} ${res.description} ${res.purpose} ${res.whenToUse} ${res.url} ${(res.tags || []).join(' ')} ${res.kind} ${disc?.category || ''} ${(disc?.suggestedProjects || []).join(' ')} ${disc?.compatibility || ''} ${disc?.installation || ''} ${disc?.process || ''} ${disc?.output || ''} ${cmdText}`.toLowerCase();
-  };
+  const matchesDiscoveryFacets = useCallback(
+    (res: CatalogResource) => matchesResourceDiscoveryFacets(res, discoveryFilters),
+    [discoveryFilters]
+  );
+  const buildSearchHaystack = buildResourceSearchHaystack;
 
   const visibleResources = useMemo(() => {
     const activeProjectOpt =
@@ -1673,28 +1622,18 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     const isRankingView =
       selectedFolder === 'github-ai-ranking' || selectedRankingProjectIds.length > 0;
     if (isRankingView) {
-      const q = search.trim().toLowerCase();
       const effectiveRankIds =
         selectedRankingProjectIds.length > 0
           ? selectedRankingProjectIds
           : activeProjectOpt?.rankingGroupId
             ? [activeProjectOpt.rankingGroupId]
             : [];
-      const filteredRanked = rankedGithubResources
-        .filter((res) => {
-          if (
-            effectiveRankIds.length > 0 &&
-            !effectiveRankIds.includes(res._rankProjectId)
-          ) {
-            return false;
-          }
-          if (q) {
-            const hay = `${res.name} ${res.description} ${res.purpose} ${res.whenToUse} ${res.url} ${(res.tags || []).join(' ')}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-          return true;
-        })
-        .sort((a, b) => b._rankScore - a._rankScore);
+      const filteredRanked = filterRankedResources(rankedGithubResources, {
+        projectIds: effectiveRankIds,
+        filters: discoveryFilters,
+        search,
+        freeOnly,
+      });
 
       if (starredKeySet.size === 0) return filteredRanked;
       const pinnedFirst: CatalogResource[] = [];
@@ -1818,6 +1757,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
     starredKeySet,
     freeOnly,
     matchesDiscoveryFacets,
+    discoveryFilters,
     projectFilter,
     projectFilterOptions,
     projectResourcesByKey,
@@ -3613,8 +3553,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
                   </div>
 
                   {res.discovery && (() => {
-                    const isVerified =
-                      res.status === 'active' || (Array.isArray(res.usedIn) && res.usedIn.length > 0);
+                    const isVerified = getResourceDiscoveryFacets(res).installation === 'Verificato / In uso';
                     return (
                       <div className="rhp-discovery-status-row">
                         <span className={`rhp-discovery-badge ${isVerified ? 'is-verified' : 'is-candidate'}`}>
@@ -4016,9 +3955,7 @@ export const ResourceHubRedesign: React.FC<ResourceHubRedesignProps> = ({
               </div>
 
               {selectedResource.discovery && (() => {
-                const isVerified =
-                  selectedResource.status === 'active' ||
-                  (Array.isArray(selectedResource.usedIn) && selectedResource.usedIn.length > 0);
+                const isVerified = getResourceDiscoveryFacets(selectedResource).installation === 'Verificato / In uso';
                 const d = selectedResource.discovery;
                 return (
                   <div className="rhp-insp-box">
