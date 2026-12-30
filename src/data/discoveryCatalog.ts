@@ -272,64 +272,140 @@ export const DISCOVERY_RESOURCES: readonly CatalogResource[] = SEEDS.map(
 );
 
 const byUrl = new Map<string, CatalogResource>();
-const byName = new Map<string, CatalogResource>();
+const byId = new Map<string, CatalogResource>();
 for (const res of DISCOVERY_RESOURCES) {
   const uk = discoveryUrlKey(res.url);
   if (uk && !byUrl.has(uk)) byUrl.set(uk, res);
-  const nk = discoveryNameKey(res.name);
-  if (nk && !byName.has(nk)) byName.set(nk, res);
+  byId.set(res.id, res);
 }
 
-/** Preserve existing IDs, usage, status and descriptions; attach candidate
- * metadata to matching URLs or names, or append each unique discovery candidate
- * exactly once. Existing unrelated resources are never deleted or rewritten. */
+/** A label is not an identity. Distinct local resources may have the same name. */
+export function catalogResourceKey(res: Pick<CatalogResource, 'id' | 'url'>): string {
+  const url = discoveryUrlKey(res.url) || String(res.url || '').trim().replace(/\/+$/, '').toLowerCase();
+  return url ? 'url:' + url : 'id:' + res.id;
+}
+
+/** First source wins for a known URL or ID; keep same-name resources distinct. */
+export function dedupeCatalogResources(resources: readonly CatalogResource[]): CatalogResource[] {
+  const seenKeys = new Set<string>();
+  const seenIds = new Set<string>();
+  return resources.filter((res) => {
+    const key = catalogResourceKey(res);
+    if (seenKeys.has(key) || seenIds.has(res.id)) return false;
+    seenKeys.add(key);
+    seenIds.add(res.id);
+    return true;
+  });
+}
+
+/** A GitHub star or discovered repository isn't evidence that it is installed. */
+function hasVerifiedUsage(res: CatalogResource): boolean {
+  return Boolean(res.usedIn?.length) ||
+    (res.status === 'active' && !res.isGithubStar && !res.isBestRepo && res.kind !== 'github-star');
+}
+
+/** Match discovery metadata by canonical URL or exact identity, never by name.
+ * Preserve existing IDs, usage, status and descriptions. */
 export function withDiscoveryResources(resources: readonly CatalogResource[]): CatalogResource[] {
-  const seenUrls = new Set<string>();
-  const seenNames = new Set<string>();
+  const seenKeys = new Set<string>();
+  const seenIds = new Set<string>();
 
   const result = resources.map((res) => {
-    const urlKey = discoveryUrlKey(res.url);
-    const nameKey = discoveryNameKey(res.name);
-    const seed = (urlKey ? byUrl.get(urlKey) : undefined) || (nameKey ? byName.get(nameKey) : undefined);
-
-    if (urlKey) seenUrls.add(urlKey);
-    if (nameKey) seenNames.add(nameKey);
-
+    const seed = byUrl.get(discoveryUrlKey(res.url)) || byId.get(res.id);
+    seenKeys.add(catalogResourceKey(res));
+    seenIds.add(res.id);
     if (!seed) return res;
 
-    const seedUrlKey = discoveryUrlKey(seed.url);
-    const seedNameKey = discoveryNameKey(seed.name);
-    if (seedUrlKey) seenUrls.add(seedUrlKey);
-    if (seedNameKey) seenNames.add(seedNameKey);
-
-    const isVerifiedUsage = res.status === 'active' || (Array.isArray(res.usedIn) && res.usedIn.length > 0);
+    seenKeys.add(catalogResourceKey(seed));
+    seenIds.add(seed.id);
+    const verified = hasVerifiedUsage(res);
     const mergedDiscovery: ResourceDiscoveryMeta = res.discovery ?? {
       ...seed.discovery!,
-      installation: isVerifiedUsage ? 'Verificato / In uso' : seed.discovery!.installation,
-      compatibility: isVerifiedUsage ? 'Verificata' : seed.discovery!.compatibility,
+      installation: verified ? 'Verificato / In uso' : seed.discovery!.installation,
+      compatibility: verified ? 'Verificata' : seed.discovery!.compatibility,
     };
-
     return {
       ...res,
       discovery: mergedDiscovery,
-      tags: Array.from(
-        new Set([...(res.tags || []), ...seed.tags.filter((tag) => tag !== 'Da valutare')])
-      ),
+      tags: Array.from(new Set([...(res.tags || []), ...seed.tags.filter((tag) => tag !== 'Da valutare')])),
     };
   });
 
   for (const seed of DISCOVERY_RESOURCES) {
-    const urlKey = discoveryUrlKey(seed.url);
-    const nameKey = discoveryNameKey(seed.name);
-    if ((urlKey && seenUrls.has(urlKey)) || (nameKey && seenNames.has(nameKey))) {
-      continue;
-    }
+    const key = catalogResourceKey(seed);
+    if (seenKeys.has(key) || seenIds.has(seed.id)) continue;
     result.push(seed);
-    if (urlKey) seenUrls.add(urlKey);
-    if (nameKey) seenNames.add(nameKey);
+    seenKeys.add(key);
+    seenIds.add(seed.id);
   }
 
   return result;
+}
+
+export interface ResourceDiscoveryFacets {
+  category: string;
+  kind: string;
+  compatibility: string;
+  installation: string;
+}
+
+export function getResourceDiscoveryFacets(res: CatalogResource): ResourceDiscoveryFacets {
+  const verified = hasVerifiedUsage(res);
+  return {
+    category: res.discovery?.category || 'Non classificata',
+    kind: res.kind || 'Non classificata',
+    compatibility: res.discovery?.compatibility || (verified ? 'Verificata' : 'Da verificare'),
+    installation: res.discovery?.installation || (verified ? 'Verificato / In uso' : 'Da verificare'),
+  };
+}
+
+export function matchesResourceDiscoveryFacets(res: CatalogResource, filters: ResourceDiscoveryFacets): boolean {
+  const values = getResourceDiscoveryFacets(res);
+  return (filters.category === 'all' || filters.category === values.category) &&
+    (filters.kind === 'all' || filters.kind.toLowerCase() === values.kind.toLowerCase()) &&
+    (filters.compatibility === 'all' || filters.compatibility === values.compatibility) &&
+    (filters.installation === 'all' || filters.installation === values.installation);
+}
+
+export function buildResourceSearchHaystack(res: CatalogResource): string {
+  const disc = res.discovery;
+  const commands = Array.isArray(disc?.commands) ? disc.commands.map(c => c.label + ' ' + c.command).join(' ') : '';
+  const facets = getResourceDiscoveryFacets(res);
+  return [
+    res.name, res.description, res.purpose, res.whenToUse, res.url, ...(res.tags || []),
+    ...Object.values(facets), ...(Array.isArray(disc?.suggestedProjects) ? disc.suggestedProjects : []), disc?.process || '',
+    disc?.output || '', commands,
+  ].join(' ').toLowerCase();
+}
+
+/** Ranking entries are recommendations, not proof of installation. */
+export function rankedDiscoveryMeta(
+  live: CatalogResource | undefined, installed: boolean, project: string, score: number,
+  reason: string
+): ResourceDiscoveryMeta {
+  const existing = live?.discovery;
+  return {
+    category: existing?.category || 'Non classificata',
+    suggestedProjects: Array.from(new Set([...(existing?.suggestedProjects || []), project])),
+    utilityScore: existing?.utilityScore ?? score,
+    compatibility: installed ? 'Verificata' : 'Da verificare',
+    installation: installed ? 'Verificato / In uso' : 'Da verificare',
+    process: existing?.process || reason,
+    output: existing?.output || reason,
+    commands: existing?.commands,
+  };
+}
+
+export function filterRankedResources<T extends CatalogResource & { _rankScore: number; _rankProjectId: string }>(
+  resources: readonly T[], options: { projectIds: readonly string[]; filters: ResourceDiscoveryFacets; search: string; freeOnly: boolean }
+): T[] {
+  const q = options.search.trim().toLowerCase();
+  return resources.filter(res =>
+    (!options.projectIds.length || options.projectIds.includes(res._rankProjectId)) &&
+    (!options.freeOnly || res.isFreeOrOpenSource === true) &&
+    matchesResourceDiscoveryFacets(res, options.filters) &&
+    (!q || buildResourceSearchHaystack(res).includes(q))
+  ).sort((a, b) => b._rankScore - a._rankScore);
 }
 
 /** Project suggestions are separate from actual linked/used-in projects. */
